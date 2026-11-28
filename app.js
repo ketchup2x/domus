@@ -1,0 +1,1191 @@
+/* Domus Orphanage — 동작 코드
+   1) 기본값  2) 데이터 연결  3) 공용 도구 · 언어  4) 로그인  5) 디자인 · 꾸미기 적용  6) 공통 틀
+   7) 화면(pages)  10) 길 안내   (8 수정 패널 · 9 관리자 패널은 edit.js)
+   화면 배치는 7) pages 안의 각 함수에 있고, 수정 화면(패널 · 꾸미기 · 계정 · 크롭)은 edit.js에 있습니다.
+   두 파일은 같은 이름들을 함께 씁니다(index.html에서 app.js 다음에 edit.js). */
+'use strict';
+
+/* ================= 1) 기본값 ================= */
+/* 관리자 패널에서 고를 수 있는 글꼴. 값이 null이면 컴퓨터 기본 글꼴(따로 불러오지 않음) */
+const FONTS = {
+  'IBM Plex Mono':'wght@400;500;600', 'IBM Plex Sans':'ital,wght@0,400;0,600;1,400', 'Archivo Narrow':'wght@500;600;700', 'Courier Prime':'ital,wght@0,400;0,700;1,400', 'Caveat':'wght@500;700',
+  'DM Mono':'wght@400;500', 'Space Mono':'wght@400;700', 'JetBrains Mono':'wght@400;600', 'Roboto Mono':'wght@400;600', 'Special Elite':'', 'Cutive Mono':'',
+  'Roboto Condensed':'wght@400;700', 'Barlow Condensed':'wght@500;700', 'Oswald':'wght@500;700', 'Instrument Sans':'wght@400;600', 'Inter':'wght@400;600',
+  'Garamond':null, 'EB Garamond':'ital,wght@0,400;0,700;1,400', 'Libre Baskerville':'ital,wght@0,400;0,700;1,400', 'Playfair Display':'wght@400;700',
+  'La Belle Aurore':'', 'Rock Salt':'', 'Homemade Apple':'', 'Reenie Beanie':'', 'Nothing You Could Do':'',
+  'Arial':null, 'Helvetica':null, 'Georgia':null, 'Times New Roman':null, 'Courier New':null,
+  'IBM Plex Sans KR':'wght@400;600', 'Nanum Gothic Coding':'wght@400;700', 'Nanum Myeongjo':'wght@400;700', 'Nanum Pen Script':'', 'Gowun Dodum':'', 'Gaegu':'wght@400;700'
+};
+/* 한글이 나올 때 대신 쓰는 글꼴(영문 글꼴에 한글이 없으므로). 구글 폰트가 한글이 있는 페이지에서만 내려받음 */
+const KR = {'f-mono':'Nanum Gothic Coding','f-type':'Nanum Gothic Coding','f-hand':'Nanum Pen Script','f-narrow':'IBM Plex Sans KR','f-form':'IBM Plex Sans KR','f-read':'IBM Plex Sans KR','f-title':'Nanum Myeongjo'};
+/* 디자인 변수: [키, 종류, 이름, 기본값, (크기 단위, 최소, 최대, 간격)] */
+const VARS = [
+  ['bg','color','Background','#EBEBEA'], ['ink','color','Ink','#161616'], ['muted','color','Muted text','#5C5C5C'],
+  ['line','color','Rules / lines','#C6C6C6'], ['accent','color','Accent (stamps)','#8E2A20'], ['act','color','Edit buttons','#2F55B4'], ['paper','color','Paper (main sheet)','#F4F4F1'],
+  ['f-mono','font','Interface','IBM Plex Mono'], ['f-narrow','font','Headings / labels','Archivo Narrow'], ['f-type','font','Typed values','Courier Prime'],
+  ['f-hand','font','Handwriting','Caveat'], ['f-form','font','Printed form','Arial'], ['f-read','font','Reading text (scripts)','IBM Plex Sans'], ['f-title','font','Title (gate)','Garamond'],
+  ['fs','size','Base text size',11,'px',9,16,.5], ['scale','size','Object size (file page)',100,'%',60,100,1]
+];
+const GENERIC = {'f-mono':'monospace','f-narrow':'sans-serif','f-type':'monospace','f-hand':'cursive','f-form':'sans-serif','f-read':'sans-serif','f-title':'serif'};
+const PAGES = [['common','All pages'],['gate','Gate'],['access','Access (sign in)'],['loading','Loading'],['wards','Wards'],['file','File'],['tapes','Tapes'],['notices','Notices'],['script','Script']];
+const PAGE_DEFAULTS = {file:{bg:'#EEEEEC'}, tapes:{paper:'#F6F6F4'}, notices:{paper:'#F6F6F4'}, script:{paper:'#F4F4F2'}};
+/* 이미지로 바꿀 수 있는 요소: [키, 페이지, 이름, PC 색을 곱할지] */
+const IMGS = [
+  ['seal','common','Seal (header)'],
+  ['folder','wards','Folder back',1], ['folder-front','wards','Folder front',1], ['folder-tab','wards','Folder tab',1], ['album','wards','Album sheet'], ['album-frame','wards','Album photo frame'],
+  ['rec-folder','file','Open folder',1], ['rec-folder-tab','file','Folder tab',1], ['rec-sheet','file','Record sheet (front)'],
+  ['rec-under1','file','Sheet behind 1'], ['rec-under2','file','Sheet behind 2'], ['rec-index','file','Index tab',1], ['rec-clip','file','Binder clip'],
+  ['rec-attach','file','Attachment sheet'], ['rec-print','file','Photo print frame'], ['rec-print2','file','Second print'], ['rec-paperclip','file','Paper clip'],
+  ['rec-tag','file','Hanging tag'], ['rec-card','file','Index card'], ['rec-cassette','file','Cassette (way to tapes)'],
+  ['tape-cas','tapes','Cassette — selected'], ['tape-vhs','tapes','VHS — selected'], ['tape-mini','tapes','Mini cassette — selected'], ['tape-cd','tapes','CD — selected'],
+  ['row-cas','tapes','Cassette — in stack'], ['row-vhs','tapes','VHS — in stack'], ['row-mini','tapes','Mini cassette — in stack'], ['row-cd','tapes','CD — in stack'],
+  ['tape-sheet','tapes','Transcript sheet'], ['n-strip','notices','Notice strip'], ['n-letter','notices','Letter paper'], ['s-panel','script','Script viewer panel']
+];
+/* 바꿀 수 있는 고정 문구: [키, 페이지, 이름, 기본값] */
+const TEXTS = [
+  ['phone','common','Telephone','+44 (0)1632 960 ###'], ['cable','common','Cable','DOMUS'], ['town','common','Town','DoL TOWN'],
+  ['guardian','common','Guardian','Bailey'], ['terminal','common','Copy','RCS · TERMINAL 03'],
+  ['gate-title','gate','Title','Domus Orphanage'], ['gate-sub','gate','Subtitle','RECORDS CONTROL SYSTEM'],
+  ['gate-ft','gate','Footer left','authorised access only'], ['gate-ft2','gate','Footer right',''],
+  ['address','access','Footer left','DOMUS ORPHANAGE · 24, DOMUS STREET, DoL TOWN, UK'], ['gate-ref','access','Footer right','ref. RCS / 000'],
+  ['loading-ft','loading','Footer left','do not remove files from the drawer'],
+  ['wards-addr','wards','Footer right','24 Domus Street, DoL Town, UK'],
+  ['tapes-ft','tapes','Footer left',"recordings are kept with the ward's file"],
+  ['notices-ft','notices','Footer left','notices are removed from the board after thirty days'], ['office','notices','Footer right','office of the registered manager'],
+  ['sign','notices','Signature','Bailey'], ['sign-role','notices','Signature title','Registered Manager'],
+  ['script-ft','script','Footer left','']
+];
+const SECTIONS = [['image','IMAGE','A · IMAGE'],['info','INFORMATION','B · INFORMATION'],['appearance','APPEARANCE','C · APPEARANCE'],['traits','TRAITS','D · TRAITS'],
+  ['rel','RELATIONSHIPS','E · RELATIONSHIPS'],['school','SCHOOL','F · SCHOOL'],['orph','ORPHANAGE','G · ORPHANAGE'],['med','MEDICAL','H · MEDICAL RECORD'],['feats','FEATS','I · FEATS']];
+const STAMPED = {info:'Stamp (e.g. MISSING) — also on the hanging tag', orph:'Stamp — first line in bold'};
+const MEDIA = {cas:['Cassette','cassettes','C-60'], vhs:['VHS','videotapes','VHS'], mini:['Mini cassette','mini cassettes','MC-60'], cd:['CD','discs','CD']};
+const FOLDER_COLORS = ['#B79E70','#7D8FA0','#6B2420','#83846F','#D6D3CB','#2C2C2C'];
+const FOLDER_SWATCH = [...new Set(['#B5B8B6','#8E9AA6','#6B2420','#2E2E2E',...FOLDER_COLORS])];
+const INDEX_SWATCH = ['#D5DADF','#C9CCC4','#B9A9A0','#E3E3E0'];
+const TAPE_BODIES = ['#1E1E1E','#E9E9E6','#2B2D31','#8E8E8C','#1E1E1E','#D9D9D6','#2B2D31','#E9E9E6'];
+
+const R = (k,v) => ({t:'r',k,v}), H = k => ({t:'h',k,v:''}), B = k => ({t:'b',k,v:''}), ph = k => R(k,'['+k.toLowerCase()+']');
+function newWard(name, caseNo){ return { name, caseNo, folderColor:'', indexColor:'', images:[], thumb:'', tapes:[], sections:{
+  info:{stamp:'', rows:[R('Case reference no.',caseNo||'[case no.]'),R('Name',name),ph('Sex / gender'),ph('Date of birth'),ph('Age'),ph('Date of admission'),ph('Age upon admission'),ph('Name of father'),ph('Name of mother')]},
+  appearance:{rows:[ph('Height'),ph('Eye colour'),ph('Skin tone'),ph('Hair colour'),ph('Build'),ph('Distinguishing marks')]},
+  traits:{rows:[ph('Trait'),ph('Trait'),ph('Trait')]},
+  rel:{rows:[R('Guardian / caretaker','Bailey'),R('[Name]','[relationship]')]},
+  school:{rows:[ph('Attendance'),ph('Academic performance'),ph('Behaviour in school'),ph('Other')]},
+  orph:{stamp:'', rows:[R('Guardian in charge','Bailey'),ph('Rent status'),ph('Current status'),B('Caretaker’s case notes')]},
+  med:{rows:[H('DIAGNOSIS'),ph('General'),ph('Mental / psychological'),H('DOCTOR’S NOTE'),R('Note','[doctor’s note]')]},
+  feats:{rows:[ph('Feat'),ph('Feat')]} } }; }
+
+const TL = (title,date,lead,stamp,body,medium='cas') => ({title,date,medium,stamp,body,lines:[{time:'00:00',text:lead},{time:'02:14',text:"[Write this chapter's transcript here.]"},{time:'05:40',text:'||recording damaged — inaudible||'}]});
+/* 체험 모드 예시: 디자인 시안의 Den Hill */
+const DEMO_PCS = [{id:'demo-den', sort:1, owner:'admin', updated_at:'2026-11-27T03:55:00Z', data:{
+  name:'Den Hill', caseNo:'D0-714-H', folderColor:'#B5B8B6', indexColor:'#D5DADF', thumb:'img/den.png',
+  images:[{src:'img/den.png', cap:'ON ADMISSION', note:'Den, on admission', date:'2008 . 12 . 09'}],
+  sections:{
+    info:{stamp:'MISSING', rows:[R('Case reference no.','D0-714-H'),R('Name','Den Hill'),R('Sex / gender','Intersex'),R('Date of birth','02 Oct 01'),R('Age','18+ / Adult'),
+      R('Date of admission','12 Dec 09'),R('Age upon admission','6'),R('Name of father','Unknown'),R('Name of mother','Catherine Denver'),
+      R('National Insurance no.','DH 71 49 88 A'),R('NHS number','493 082 1943'),R('Assets','2023 Husqvarna FE350 R')]},
+    appearance:{rows:[R('Height','178 cm (5′10″)'),R('Eye colour','Hazel'),R('Skin tone','Tanned'),R('Hair colour','Natural ash blonde'),R('Build','Athletic'),
+      R('Distinguishing marks','Surgical scars present on the chest due to repeated tissue removals and alterations.')]},
+    traits:{rows:[ph('Trait'),ph('Trait'),ph('Trait'),ph('Trait')]},
+    rel:{rows:[R('Guardian / caretaker','Bailey'),R('Mother','Catherine Denver'),R('Father','Unknown'),R('Physician','Dr. Harper'),R('[Name]','[relationship]')]},
+    school:{rows:[R('Attendance','Critical risk of academic failure due to chronic truancy.'),R('Academic performance','Perfect records in Mathematics, English, History.'),
+      R('Behaviour in school','Defiant but not problematic. Frequent physical altercations. Wilful uniform non-compliance.'),R('Other','Museum assistance.')]},
+    orph:{stamp:'DISCHARGED UPON ATTAINING MAJORITY\nAuthority: Child Welfare Act, as amended.\nStatus: Independent Living / Protection Terminated.',
+      rows:[R('Guardian in charge','Bailey'),R('Rent status','Default'),R('Current status','Missing'),R('Last update','2023.07.23 08:42:56'),B('Caretaker’s case notes')]},
+    med:{rows:[H('DIAGNOSIS'),R('General','High physical stamina. Abnormal pain tolerance.'),R('Mental / psychological','Severe insomnia. Severe hallucinations.'),
+      R('Hospitalisation','Involuntarily committed to psychiatric care under Dr. Harper. Absconded prematurely from the asylum.'),R('External risk factors','Highly self-destructive.'),
+      H('DOCTOR’S NOTE'),R('Note','[doctor’s note]')]},
+    feats:{rows:[ph('Feat'),ph('Feat'),ph('Feat')]}
+  },
+  tapes:[TL('Admission','12.12.09','Admitted to Domus at age six.','FILED','#1E1E1E'), TL('Truancy','[DATE]','Perfect marks. Almost never in class.','FILED','#E9E9E6'),
+    TL('Museum','[DATE]','Listed under etc.: museum assistance.','FILED','#2B2D31'), TL('Dr. Harper','[DATE]','Severe insomnia. Severe hallucinations.','RESTRICTED','#8E8E8C'),
+    TL('The Asylum','[DATE]','Committed to psychiatric care.','RESTRICTED','#1E1E1E'), TL('Absconded','[DATE]','Left the asylum before discharge.','FILED','#D9D9D6'),
+    TL('Missing','23.07.23','Status changed to MISSING, 08:42:56.','OPEN','#2B2D31'),
+    {title:'—', date:'unused', medium:'cas', stamp:'UNUSED', body:'#E9E9E6', lines:[{time:'00:00',text:'Nothing recorded on this tape.'}]}]
+}}];
+/* 체험판 테스트용 더미 고아 (실제 사이트에는 들어가지 않음: 체험 모드에서만 씀) */
+const DUMMY_NAMES = ['Ada Marsh','Bram Cole','Clara Finch','Dorian Vale','Edie Shaw','Felix Grey','Greta Lowe','Hugo Penn','Iris Hale','Jasper Wren','Kit Barrow','Lena Frost','Milo Reeve',
+  'Nell Carver','Otto Lark','Pippa Stone','Quinn Ashby','Rory Blythe','Sadie Holt','Theo Marsh','Una Pike','Vince Crane','Willa Dune','Xander Hollis','Yara Fenn','Zeke Rowan'];
+const DUMMY_PEEKS = [['doc'],['photo','doc'],['doc','cassette','photo'],['deco'],['cassette'],['photo','cassette'],['doc','deco']];
+const DEMO_ALL = DEMO_PCS.concat(DUMMY_NAMES.map((n,i)=>{ const w=n.split(' '), c=`${w[0][0]}${(i+3)%10}-${String(120+i*31).slice(-3)}-${w[1][0]}`;
+  const d=newWard(n,c); d.folderColor=FOLDER_SWATCH[i%FOLDER_SWATCH.length]; d.dummy=true; d.style={peek:{items:DUMMY_PEEKS[i%DUMMY_PEEKS.length], pos:String(1+i%5)}};
+  return {id:'demo-x'+String(i+2).padStart(2,'0'), sort:i+2, owner:'admin', updated_at:'2026-11-28T06:00:00Z', data:d}; }));
+/* 공지 기본 내용 (관리자가 고쳐 저장하면 그 내용으로 바뀜). 스크립트 기본 내용은 7) 화면의 스크립트 부분에 */
+const DEFAULT_NOTICES = [
+  {kind:'Missing ward', ref:'N-0714 / D0-714-H', dateShort:'23.07.23', date:'23 July 2023', subject:'NOTICE OF MISSING WARD', salutation:'To all staff,',
+   body:'The ward named below has been recorded as missing as of 08:42, 23 July 2023.\n\nThe ward absconded prematurely from psychiatric care under Dr. Harper. Any information is to be reported to this office.',
+   fields:'Name | Den Hill\nCase ref. | D0-714-H\nHeight | 178 cm (5′10″)\nHair | natural ash blonde\nEyes | hazel', stamp:'FILED'},
+  {kind:'Circular', ref:'C-[###]', dateShort:'[DATE]', date:'[DATE]', subject:'CIRCULAR — [SUBJECT]', salutation:'To all staff,', body:'[Body of the circular.]', fields:'', stamp:'ISSUED'},
+  {kind:'House rules', ref:'R-[###]', dateShort:'[DATE]', date:'[DATE]', subject:'HOUSE RULES', salutation:'To all wards,', body:'[Introduce the rules.]', fields:'1. | [rule]\n2. | [rule]\n3. | [rule]', stamp:'POSTED'},
+  {kind:'Memorandum', ref:'M-[###]', dateShort:'[DATE]', date:'[DATE]', subject:'MEMORANDUM — [SUBJECT]', salutation:'To: [NAME]', body:'[Body of the memo.]', fields:'', stamp:'READ'},
+  {kind:'Incident report', ref:'I-[###]', dateShort:'[DATE]', date:'[DATE]', subject:'INCIDENT REPORT', salutation:'Re: [WARD / CASE REF.]', body:'[What happened, where and when.]', fields:'Date | [DATE]\nLocation | [PLACE]\nReported by | [NAME]', stamp:'LOGGED'},
+  {kind:'Statement of rent', ref:'P-[###] / D0-714-H', dateShort:'[DATE]', date:'[DATE]', subject:'STATEMENT OF RENT', salutation:'To: Den Hill', body:'[Amount and due date.]', fields:'Case ref. | D0-714-H\nRent status | Default', stamp:'OVERDUE'}
+];
+/* ================= 2) 데이터 연결 ================= */
+const CFG = window.CONFIG || {};
+const live = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY && window.supabase);
+let sb = null;
+if (live) { try { sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY); } catch(e){ console.error(e); } }
+const clone = o => JSON.parse(JSON.stringify(o));
+const fail = m => { throw new Error(m); };
+const ERR = {denied:'비밀번호가 맞지 않거나 권한이 없습니다.', duplicate:'이미 다른 곳에서 쓰는 비밀번호입니다. 다른 비밀번호를 정해 주세요.',
+  short:'비밀번호는 4자 이상으로 정해 주세요.', busy:'지금 등록이 많습니다. 잠시 뒤 다시 해 주세요.', limit:'한도를 넘었습니다(고아 30명 · 이미지 30분에 120장). 잠시 뒤 다시 해 주세요.',
+  'too large':'내용이 너무 큽니다. 이미지 대신 글이 너무 길지 않은지 확인해 주세요.', 'bad type':'올릴 수 없는 형식입니다.'};
+const errMsg = m => { m=String(m||''); const k=Object.keys(ERR).find(k=>m.includes(k)); return k?ERR[k]:m; };
+
+/* 체험 모드: 이 브라우저(localStorage)에만 저장. 관리자 비밀번호 admin (Den Hill은 관리자 고아) */
+const demo = {
+  mem:null,
+  load(){ if(this.mem) return this.mem; try { this.mem = JSON.parse(localStorage.getItem('domus-demo-v7')||'null'); } catch(e){}
+    if(!this.mem) this.mem = {settings:{}, pcs:clone(DEMO_ALL), owners:{admin:{data:{},created_at:'2026-11-20T00:00:00Z'}}, pw:{admin:'admin'}};
+    return this.mem; },
+  save(){ try { localStorage.setItem('domus-demo-v7', JSON.stringify(this.mem)); } catch(e){ toast('브라우저 저장 공간이 가득 찼습니다(체험 모드). 이미지를 줄이거나 지워 주세요.'); } },
+  who(pw){ const s=this.load(); return pw ? Object.keys(s.pw).find(k=>s.pw[k]===pw) : undefined; },
+  caller(pw){ const k=this.who(pw); if(!k) fail(ERR.denied); return k; },
+  admin(pw){ if(this.who(pw)!=='admin') fail(ERR.denied); },
+  taken(pw, except){ const k=this.who(pw); if(k && k!==except) fail(ERR.duplicate); },
+  short(pw){ if(String(pw||'').length<4) fail(ERR.short); },
+  nextSort(){ return Math.max(0,...this.mem.pcs.map(p=>p.sort))+1; }
+};
+
+const api = live ? {
+  async settings(){ const {data,error}=await sb.from('settings').select('data').eq('id',1).maybeSingle(); if(error) throw error; return data?.data||{}; },
+  /* 목록에는 무거운 본문을 빼고 필요한 것만 가져옴 */
+  async list(){ const {data,error}=await sb.from('pcs').select('id,sort,owner,updated_at,name:data->name,caseNo:data->caseNo,folderColor:data->folderColor,thumb:data->thumb,style:data->style,link:data->link').order('sort'); if(error) throw error;
+    return data.map(r=>({id:r.id,sort:r.sort,owner:r.owner,updated_at:r.updated_at,data:{name:r.name||'',caseNo:r.caseNo||'',folderColor:r.folderColor||'',thumb:r.thumb||'',style:r.style||{},link:r.link||{}}})); },
+  async owners(){ const {data,error}=await sb.from('owners').select('id,created_at,data'); if(error) throw error; const o={}; data.forEach(r=>o[r.id]={data:r.data||{},created_at:r.created_at}); return o; },
+  async get(id){ const {data,error}=await sb.from('pcs').select('id,sort,owner,updated_at,data').eq('id',id).maybeSingle(); if(error) throw error; return data; },
+  async rpc(fn,args){ const {data,error}=await sb.rpc(fn,args); if(error) fail(errMsg(error.message)); return data; },
+  login(pw){ return this.rpc('login',{pw}); },
+  register(pw,data){ return this.rpc('register_owner',{new_pw:pw,new_data:data}); },
+  createPc(pw,data){ return this.rpc('create_pc',{pw,new_data:data}); },
+  savePc(id,pw,data){ return this.rpc('save_pc',{p_pc:id,pw,new_data:data}); },
+  saveOwner(pw,data){ return this.rpc('save_owner',{pw,new_data:data}); },
+  saveSettings(pw,data){ return this.rpc('save_settings',{pw,new_data:data}); },
+  deletePc(pw,id){ return this.rpc('delete_pc',{pw,p_pc:id}); },
+  deleteOwner(pw,o){ return this.rpc('delete_owner',{pw,p_owner:o}); },
+  setOwnerPw(pw,o,np){ return this.rpc('set_owner_password',{pw,p_owner:o,new_pw:np}); },
+  setAdminPw(pw,np){ return this.rpc('change_admin_password',{pw,new_pw:np}); },
+  setSort(pw,id,sort){ return this.rpc('set_pc_sort',{pw,p_pc:id,new_sort:sort}); },
+  /* 이미지 한 장 올리기: 비밀번호 확인 → 한 번 쓰는 파일 이름 받기 → 그 이름으로 저장소에 올림 */
+  async upload(pw, blob){ const ext=blob.type==='image/png'?'png':blob.type==='image/jpeg'?'jpg':'webp'; const path=await this.rpc('begin_upload',{pw,ext});
+    const {error}=await sb.storage.from('assets').upload(path, blob, {contentType:blob.type, upsert:false, cacheControl:'31536000'}); if(error) fail('이미지를 올리지 못했습니다: '+error.message);
+    return sb.storage.from('assets').getPublicUrl(path).data.publicUrl; }
+} : {
+  async settings(){ return clone(demo.load().settings); },
+  async list(){ return clone(demo.load().pcs).sort((a,b)=>a.sort-b.sort); },
+  async owners(){ return clone(demo.load().owners); },
+  async get(id){ return clone(demo.load().pcs.find(p=>p.id===id)||null); },
+  async login(pw){ const k=demo.who(pw); if(!k) return null; return k==='admin'?{role:'admin',id:'admin'}:{role:'owner',id:k}; },
+  async register(pw,data){ demo.load(); demo.short(pw); demo.taken(pw,''); const o='own-'+Date.now().toString(36), id='demo-'+Date.now().toString(36);
+    demo.mem.owners[o]={data:{},created_at:new Date().toISOString()}; demo.mem.pw[o]=pw; demo.mem.pcs.push({id,sort:demo.nextSort(),owner:o,data:clone(data),updated_at:new Date().toISOString()}); demo.save(); return {owner:o,id}; },
+  async createPc(pw,data){ const k=demo.caller(pw); const id='demo-'+Date.now().toString(36); demo.mem.pcs.push({id,sort:demo.nextSort(),owner:k,data:clone(data),updated_at:new Date().toISOString()}); demo.save(); return id; },
+  async savePc(id,pw,data){ const k=demo.caller(pw); const p=demo.mem.pcs.find(p=>p.id===id); if(!p||p.owner!==k) fail(ERR.denied); p.data=clone(data); p.updated_at=new Date().toISOString(); demo.save(); },
+  async saveOwner(pw,data){ const k=demo.caller(pw); demo.mem.owners[k]={...(demo.mem.owners[k]||{created_at:new Date().toISOString()}), data:clone(data)}; demo.save(); },
+  async saveSettings(pw,data){ demo.admin(pw); demo.mem.settings=clone(data); demo.save(); },
+  async deletePc(pw,id){ const k=demo.caller(pw); const p=demo.mem.pcs.find(p=>p.id===id); if(!p||(p.owner!==k&&k!=='admin')) fail(ERR.denied); demo.mem.pcs=demo.mem.pcs.filter(x=>x.id!==id); demo.save(); },
+  async deleteOwner(pw,o){ demo.admin(pw); if(o==='admin') fail(ERR.denied); demo.mem.pcs=demo.mem.pcs.filter(p=>p.owner!==o); delete demo.mem.owners[o]; delete demo.mem.pw[o]; demo.save(); },
+  async setOwnerPw(pw,o,np){ const k=demo.caller(pw); if(o==='admin'||!(k==='admin'||k===o)||!demo.mem.owners[o]) fail(ERR.denied); demo.short(np); demo.taken(np,o); demo.mem.pw[o]=np; demo.save(); },
+  async setAdminPw(pw,np){ demo.admin(pw); demo.short(np); demo.taken(np,'admin'); demo.mem.pw.admin=np; demo.save(); },
+  async setSort(pw,id,sort){ demo.admin(pw); demo.mem.pcs.find(p=>p.id===id).sort=sort; demo.save(); },
+  async upload(pw, blob){ demo.caller(pw); return await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(blob); }); }
+};
+
+/* ================= 3) 공용 도구 ================= */
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const app = $('#app');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* 값 표시: ||글자|| 는 검게 가린 글자, [ 로 시작하면 빈칸(회색) */
+const fmt = v => { const s=String(v??''); const h=esc(s).replace(/\|\|(.+?)\|\|/g,'<span class="redact">$1</span>'); return s.trim().startsWith('[') ? `<span style="color:#5C5C5C">${h}</span>` : h; };
+const U = n => `calc(${n} * var(--u))`;
+const pad = (n,l=2) => String(n).padStart(l,'0');
+const safeColor = c => /^#[0-9a-f]{3,8}$/i.test(c||'') ? c : '';
+const safeSrc = u => (typeof u==='string' && (/^data:image\//.test(u) || /^https:\/\//.test(u) || /^img\/[\w.-]+$/.test(u))) ? u : '';
+const num = (v,d,lo,hi) => { v=+v; if(!isFinite(v)) v=d; return Math.max(lo,Math.min(hi,v)); };
+let S = {}, PCS = [], OWNERS = {}, page = '', cleanups = [];
+function toast(m){ const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(),2800); }
+const nameOf = p => p?.data?.name || 'Unnamed';
+const surname = n => { const w=String(n||'').trim().split(/\s+/); return w.length>1 ? w[w.length-1] : w[0]||''; };
+const shortName = n => { const w=String(n||'').trim().split(/\s+/); return w.length>1 ? `${w[w.length-1].toUpperCase()}, ${w[0][0].toUpperCase()}.` : String(n||'').toUpperCase(); };
+const fileName = n => { const w=String(n||'').trim().split(/\s+/); return w.length>1 ? `${w[w.length-1].toUpperCase()}, ${w.slice(0,-1).join(' ')}` : String(n||''); };
+const secData = (d,key) => (d.sections && d.sections[key]) || {rows:[]};
+/* 고정 문구도 {en,ko} 가능: 디자인 창에서 쓰는 언어를 ko로 바꿔 입력 */
+const txt = k => esc(L(S.design?.texts?.[k] ?? (TEXTS.find(t=>t[0]===k)||[])[3] ?? ''));
+const fmtMod = s => { const d=new Date(s); if(isNaN(d)) return '—'; const M=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  return `${pad(d.getUTCDate())} ${M[d.getUTCMonth()]} ${d.getUTCFullYear()} · ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} GMT`; };
+const fmtDay = s => { const d=new Date(s); if(isNaN(d)) return '—'; return `${pad(d.getDate())} ${['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][d.getMonth()]} ${d.getFullYear()}`; };
+const lastMod = () => fmtMod(PCS.reduce((m,p)=>p.updated_at>m?p.updated_at:m, S._updated||''));
+const ordered = () => PCS.slice().sort((a,b)=>a.sort-b.sort);
+const findCase = c => PCS.find(p=>(p.data.caseNo||'').toLowerCase()===String(c).toLowerCase());
+
+/* ----- 한국어 / 영어 내용 -----
+   글 하나는 그냥 글자이거나 {en:'…', ko:'…'}. 고르는 언어로 적힌 게 없으면 적힌 쪽을 보여 줌.
+   화면의 고정 문구(UI)는 바꾸지 않고, 고아 기록 · 공지 · 스크립트 같은 '내용'에만 적용 */
+let LANG = 'en';
+try { LANG = localStorage.getItem('domus-lang') || ((navigator.language||'').toLowerCase().startsWith('ko') ? 'ko' : 'en'); } catch(e){}
+if(LANG!=='ko' && LANG!=='en') LANG='en';
+const isLV = v => !!v && typeof v==='object' && !Array.isArray(v) && Object.keys(v).length>0 && Object.keys(v).every(k=>k==='en'||k==='ko');
+const hasKo = s => /[ㄱ-ㆎ가-힣]/.test(String(s||''));
+const L = (v, lang=LANG) => isLV(v) ? String(v[lang] || v[lang==='ko'?'en':'ko'] || '') : v;
+const loc = o => isLV(o) ? L(o) : Array.isArray(o) ? o.map(loc) : (o && typeof o==='object') ? Object.fromEntries(Object.entries(o).map(([k,v])=>[k,loc(v)])) : o;
+/* 수정 화면용: 지금 쓰는 언어(edit)의 글 / 다른 언어의 글 / 고쳐 넣기 */
+const LGet = (v, lang) => isLV(v) ? String(v[lang]??'') : (v==null||v==='' ? '' : ((hasKo(v)?'ko':'en')===lang || !otherLangOK(v) ? String(v) : ''));
+const otherLangOK = v => /[A-Za-z가-힣]/.test(String(v)); // 숫자·기호만 있는 값은 두 언어 공통
+const LOther = (v, lang) => { const o=lang==='ko'?'en':'ko'; if(isLV(v)) return String(v[o]??''); return LGet(v,lang)==='' ? String(v??'') : ''; };
+function LSet(old, lang, val){
+  if(!isLV(old)){ const s=old==null?'':String(old); if(s===''||!otherLangOK(s)) return val; const base=hasKo(s)?'ko':'en'; if(base===lang) return val; if(val==='') return s; return {[base]:s,[lang]:val}; }
+  const n={...old}; if(val==='') delete n[lang]; else n[lang]=val; const ks=Object.keys(n); return ks.length===0 ? '' : ks.length===1 ? n[ks[0]] : n;
+}
+
+/* ================= 화면 글자 (en / ko) =================
+   [페이지, 영어(기본)]. 한국어는 기본값 없음: 관리자가 페이지 디자인 창의 '화면 글자'에서 둘 다 고칠 수 있음(S.design.ui).
+   화면에 그려진 글자 중 이 목록과 똑같은 것을 골라 바꿈 → 화면 코드는 영어 그대로 두고 번역만 얹음 */
+const UI_TEXT = [
+  ['common gate access loading wards file tapes notices script','Telephone:'],['common gate access loading wards file tapes notices script','Cable:'],['common gate access loading wards file tapes notices script','Guardian:'],['common gate access loading wards file tapes notices script','LAST MODIFIED'],['common gate access loading wards file tapes notices script','CLASSIFICATION'],['common gate access loading wards file tapes notices script','SECURED'],
+  ['common gate access loading wards file tapes notices script','ACCESS'],['common gate access wards file','NOT SIGNED IN'],['common gate access loading wards file tapes notices script','ADMIN'],['common gate access wards','GUEST'],['common gate access wards file','log in'],['common gate access loading wards file tapes notices script','log out'],
+  ['common gate access loading','COPY'],['common wards file tapes notices script','wards'],['common wards file tapes notices script','notices'],['common wards file tapes notices script','script'],['common access wards file tapes notices script','← back'],['common file tapes notices script','edit'],
+  ['common gate access loading wards file tapes notices script','page design — colour · type · size · images'],['gate','access'],['gate access','enter as guest'],['access','ward records'],['access','sign in'],['access','signed in'],
+  ['access','password'],['access','Password'],['access','admin'],['access','guest'],['access','records · design'],['access script','read only'],
+  ['access gate','continue'],['access','checking…'],['access','access denied — check the password'],['loading','loading records'],['loading','mount archive volume'],['loading','verify terminal'],
+  ['loading','index ward folders'],['loading','decrypt sealed notes'],['loading','check out last file'],['loading','ok'],['loading','open index'],['wards','manage wards'],
+  ['wards','my wards'],['wards','register a ward'],['wards','view:'],['wards','folders'],['wards','album'],['wards','the drawer is empty.'],
+  ['wards','DOMUS ORPHANAGE — WARD PHOTOGRAPHS / DRAWER A'],['wards','SHEET 01'],['wards','PHOTOGRAPHS TAKEN ON ADMISSION. NOT TO BE REMOVED FROM THIS SHEET.'],['wards file','WARD CARE RECORD'],['file','customise'],['file','IMAGE'],
+  ['file','INFORMATION'],['file','APPEARANCE'],['file','TRAITS'],['file','RELATIONSHIPS'],['file','SCHOOL'],['file','ORPHANAGE'],
+  ['file','MEDICAL'],['file','FEATS'],['file','A · IMAGE'],['file','B · INFORMATION'],['file','C · APPEARANCE'],['file','D · TRAITS'],
+  ['file','E · RELATIONSHIPS'],['file','F · SCHOOL'],['file','G · ORPHANAGE'],['file','H · MEDICAL RECORD'],['file','I · FEATS'],['file','RESIDENTIAL CHILD CARE FACILITY'],
+  ['file','FORM WC-2 (REV. 03)'],['file','CONFIDENTIAL — WHEN COMPLETED'],['file','ATTACHMENT A — IMAGE'],['file','PHOTOGRAPH ON ADMISSION'],['file','replace image'],['file','add image'],
+  ['file','image 02'],['file','B . school reports'],['file','C . medical correspondence'],['file','sealed'],['tapes','select a recording'],['tapes','TRANSCRIPT OF RECORDING'],
+  ['tapes','FORM AR-4'],['tapes','TAPE'],['tapes','SIDE'],['tapes','DATE'],['tapes','FILE'],['tapes','TIME'],
+  ['tapes','CONTENT'],['tapes','recording damaged — inaudible'],['tapes','TRANSCRIBED BY ________'],['notices','OFFICE OF THE REGISTERED MANAGER'],['notices','no notices on file'],['script','format:'],
+  ['script','viewer'],['script','register'],['script','explorer'],['script','terminal'],['script','NPC INDEX'],['script','READ ONLY'],
+  ['script','ROLE'],['script','LOCATION'],['script','LAST EDIT'],['script','PROFILE'],['script','RELATIONS'],['script','CHOICES'],
+  ['script','NPC SCRIPT'],['script','REGISTER'],['script','One entry per character. Each entry holds the full script — every event, line and branch — in a single document you read top to bottom.'],['script','FIND A NAME OR PLACE'],['script','ENTRIES'],['script','WRITTEN'],
+  ['script','not yet'],['script','find:'],['script','in: all entries'],['script','entry text only — read it in the text pane.'],['script','RCS SCRIPT EXPLORER'],['script','not written'],
+  ['script','close search'],['script','no hits.'],['script','DATA SET'],['script','MEMBERS'],['script','UPDATED'],['script','STATUS'],
+  ['common wards file notices','DOMUS ORPHANAGE'],['common gate access loading wards file tapes notices script','DOMUS ORPHANAGE · DOL TOWN · RCS ·'],['common wards','\\\\DOMUS\\RECORDS\\WARDS\\'],['access loading wards tapes notices script','{n} ward'],['access wards','{n} wards'],['loading','file {n}/{total}'],
+  ['wards','DRAWER-{d}'],['wards','drawer {d} of {last}'],['wards','drawer {d}'],['wards loading tapes notices','{n} file'],['wards loading','{n} files'],['wards','drawer {d} of {last} · {n} folders · scroll'],
+  ['wards','drawer {d} · {n} folders · scroll'],['wards','drawer {d} · keep scrolling for drawer {next} ↓'],['wards','↑ scroll up for drawer {prev} · drawer {d}'],['wards','{id} · open file ↵'],['wards file','VIDEO CASSETTE · SP'],['file','{n} sections'],['file','No. {id} / Maintained in accordance with the official guidelines for residential care records.'],['file','Section {n} / {total}'],
+  ['file','ATTACHMENTS — {id}'],['file','A . images ({n})'],['file','D . media — recordings ({n})'],['tapes','{n} cassettes'],['tapes','{n} videotapes'],['tapes','{n} mini cassettes'],
+  ['tapes','{n} discs'],['tapes file','{n} recordings'],['tapes','no recordings'],['tapes','AUDIO'],['tapes','AUDIO — {id}'],['tapes','box {n} of {total}'],
+  ['tapes','box {n}'],['tapes','nothing recorded yet'],['notices','\\\\DOMUS\\NOTICES\\'],['notices','{n} on file'],['notices','24, Domus Street, DoL Town'],['script','\\\\DOMUS\\RECORDS\\SCRIPTS\\'],
+  ['script','npc scripts · {n} entries'],['script','explorer · {n} entries'],['script','npc scripts · {n} data sets'],['script','entry {no} · {n} events · read in full'],['script','data set {name} · {n} members'],['script','NOTES'],
+  ['script','Source: {x}'],['script','RCS / SCRIPT VIEWER — {no} / {name}'],['script','NPC'],['script','END OF ENTRY · {no}'],['script','{n} LINES'],['script','{n} events'],
+  ['script','ENTRY {no}'],['script','CONTENTS'],['script','↑ top of entry'],['script','EVENTS'],['script','entry text'],['script','requires {x}'],
+  ['script','passage {x}'],['script','IF'],['script','{n} HITS'],['script','TEXT · {id}'],['script','{n} lines'],['script','WHERE'],
+  ['script','WHEN'],['script','NEEDS'],['script','PASSAGE'],['script','RCS SCRIPT EXPLORER — SEARCH'],['script','RCS  DOMUS RECORDS CONTROL SYSTEM'],['script','SCRIPT LIBRARY · VOL DOM001'],
+  ['script','TERM 04 · {who} · {time}'],['script','COMMAND ===>'],['script','SCROLL ===>'],['script','PAGE'],['script','CSR'],['script','ROW {n} OF {total}'],
+  ['script','Line commands:  B Browse   F Find   P Print'],['script','OPEN'],['script','EMPTY'],['script','END OF DATA SET LIST'],['script','One data set per NPC. Each member is one event, stored in full and read with BROWSE.'],['script','RCS0021I  {n} DATA SETS LISTED.'],
+  ['script','RCS0404E  {x} NOT FOUND.'],['script','RCS0001I  TYPE A NAME OR ROW NUMBER, THEN ENTER. F3 EXIT.'],['script','END OF EVENT {id}'],['script','BROWSE  {name}'],['script','LINE {n}  COL 001 080'],['script','MEMBERS  {n}'],
+  ['script','TOP OF MEMBER {id}'],['script','BOTTOM OF MEMBER {id}'],['script','F11 continues with {id} — the whole data set reads straight through.'],['script','END OF DATA SET.'],['script','RCS0051I  MEMBER {id} · {n} LINES · BROWSE.'],['script','F1=HELP'],
+  ['script','F3=EXIT'],['script','F5=FIND'],['script','F5=RFIND'],['script','F7=UP'],['script','F8=DOWN'],['script','F10=PREV MEMBER'],
+  ['script','F11=NEXT MEMBER'],['script','F12=CANCEL']
+];
+const uiEdits = () => S.design?.ui || {};
+/* 영어 원문 하나를 지금 언어로 */
+/* 한국어는 관리자가 직접 넣은 것만. 비어 있으면 영어 그대로 */
+function T(en){ const o=uiEdits()[en]; if(LANG==='ko') return (o&&o.ko) || (o&&o.en) || en; return (o&&o.en) || en; }
+/* 숫자 · 이름이 들어가는 글자: {n} 같은 자리에 값을 넣음. 값은 넘기기 전에 esc 해 둠. raw=1이면 textContent용(이스케이프 안 함) */
+function TT(en, v={}, raw){ const t=raw?T(en):esc(T(en)); return t.replace(/\{(\w+)\}/g,(m,k)=>k in v?String(v[k]):m); }
+const P_WARDS='\\\\DOMUS\\RECORDS\\WARDS\\', P_SCRIPTS='\\\\DOMUS\\RECORDS\\SCRIPTS\\', P_NOTICES='\\\\DOMUS\\NOTICES\\';
+const UI_SET = new Set(UI_TEXT.map(x=>x[1]));
+function trUI(t){
+  if(UI_SET.has(t)) return T(t);
+  let m=t.match(/^\[(.+)\]$/); if(m && UI_SET.has(m[1])) return '['+T(m[1])+']';
+  m=t.match(/^(.+?) ↵$/); if(m && UI_SET.has(m[1])) return T(m[1])+' ↵';
+  return t;
+}
+function translateUI(node){
+  if(!Object.keys(uiEdits()).length) return;
+  const one = n => { const raw=n.nodeValue, t=raw.replace(/\s+/g,' ').trim(); if(!t||!/[A-Za-z]/.test(t)) return; const r=trUI(t); if(r!==t) n.nodeValue=raw.match(/^\s*/)[0]+r+raw.match(/\s*$/)[0]; };
+  if(node.nodeType===3){ one(node); return; } if(node.nodeType!==1) return;
+  const w=document.createTreeWalker(node, NodeFilter.SHOW_TEXT); let n; while(n=w.nextNode()) one(n);
+  [node, ...node.querySelectorAll('[placeholder]')].forEach(el=>{ const ph=el.getAttribute?.('placeholder'); if(ph){ const r=trUI(ph); if(r!==ph) el.setAttribute('placeholder',r); } });
+}
+/* ================= 4) 로그인 ================= */
+/* 비밀번호 하나로 관리자(A) 또는 등록자(B)를 판별. 화면에는 둘 다 ADMIN으로 보이고, 고칠 수 있는 범위만 다름.
+   이 탭을 닫기 전까지 유지 */
+let auth = null; // {role:'admin'|'owner', id, pw}
+let entered = false; // 게스트로 들어왔는지
+try { auth = JSON.parse(sessionStorage.getItem('domus-auth')||'null'); entered = sessionStorage.getItem('domus-entered')==='1'; } catch(e){}
+if(auth && auth.role!=='admin' && auth.role!=='owner') auth = null; // v3 세션 정리
+const saveAuth = () => { try { auth ? sessionStorage.setItem('domus-auth', JSON.stringify(auth)) : sessionStorage.removeItem('domus-auth'); sessionStorage.setItem('domus-entered', entered?'1':''); } catch(e){} };
+const isAdmin = () => auth?.role==='admin';
+const meKey = () => auth ? (isAdmin() ? 'admin' : auth.id) : null;
+const canEdit = p => !!auth && !!p && (p.owner||'admin') === meKey();
+const myWards = () => ordered().filter(p=>(p.owner||'admin')===meKey());
+const accessLine = () => auth ? 'ADMIN' : entered ? 'GUEST' : 'NOT SIGNED IN';
+function logout(){ auth=null; entered=true; saveAuth(); closePanel(true); arrange=null; route(); }
+/* 로그인 화면으로: 끝나면 돌아올 곳을 기억 */
+function toLogin(){ const h=location.hash; try { sessionStorage.setItem('domus-return', /^#(access|loading)?$/.test(h)||h==='' ? '' : h); } catch(e){} location.hash='#access'; }
+const takeReturn = () => { let r=''; try { r=sessionStorage.getItem('domus-return')||''; sessionStorage.removeItem('domus-return'); } catch(e){} return r; };
+const peekReturn = () => { try { return sessionStorage.getItem('domus-return')||''; } catch(e){ return ''; } };
+
+/* ================= 5) 디자인 적용 ================= */
+function D(){ S.design = S.design || {}; S.design.vars = S.design.vars || {}; S.design.images = S.design.images || {}; S.design.texts = S.design.texts || {}; S.design.ui = S.design.ui || {};
+  /* 예전 형식 이름(07 viewer · A register …)에 넣어 둔 글자는 새 이름(viewer …)으로 옮김. 앞의 번호 · 글자는 화면이 붙임 */
+  const ui=S.design.ui; [['07 viewer','viewer'],['A register','register'],['B explorer','explorer'],['C terminal','terminal']].forEach(([o,n])=>{ if(!ui[o]) return; if(!ui[n]){ const v={}; for(const l in ui[o]) v[l]=String(ui[o][l]).replace(/^\S+\s+/,''); ui[n]=v; } delete ui[o]; });
+  return S.design; }
+const VDEF = k => VARS.find(v=>v[0]===k)[3];
+const varOf = (pg,k) => { const v=D().vars; return v[pg]?.[k] ?? v.common?.[k] ?? PAGE_DEFAULTS[pg]?.[k] ?? VDEF(k); };
+const IMG = k => safeSrc(D().images[k]);
+function fontStack(name, role){ if(!(name in FONTS)) name=VDEF(role); return `'${name}','${KR[role]||'IBM Plex Sans KR'}',${GENERIC[role]}`; }
+const wardFonts = new Set();
+function loadFonts(){
+  const used=new Set([...Object.values(KR), ...wardFonts]);
+  for(const [pg] of PAGES) for(const v of VARS) if(v[1]==='font') used.add(varOf(pg,v[0]));
+  const fam=[...used].filter(f=>f in FONTS && FONTS[f]!==null).sort().map(f=>'family='+f.replace(/ /g,'+')+(FONTS[f]?':'+FONTS[f]:''));
+  const url='https://fonts.googleapis.com/css2?'+fam.join('&')+'&display=swap';
+  const l=$('#font-link'); if(l && l.href!==url) l.href=url;
+}
+function applyFrame(el, pg){
+  for(const v of VARS){ const val=varOf(pg,v[0]);
+    if(v[1]==='color') el.style.setProperty('--'+v[0], safeColor(val)||v[3]);
+    else if(v[1]==='font') el.style.setProperty('--'+v[0], fontStack(val,v[0]));
+    else if(v[0]==='fs') el.style.setProperty('--fs', (+val||11)+'px');
+    else if(v[0]==='scale') el.style.setProperty('--scale', ((+val||100)/100).toFixed(2)); }
+  const bg=IMG('bg@'+pg)||IMG('bg'); el.style.backgroundImage = bg?`url("${bg}")`:'';
+  document.body.style.background = safeColor(varOf(pg,'bg'))||'#EBEBEA';
+  applyImgs(el);
+}
+/* 요소 이미지: data-src(그 고아만의 이미지) → 이 페이지 고아의 꾸미기 이미지 → 관리자 기본 이미지 */
+let pageImgs = {}, lastHash = null;
+/* 라벨 글자가 칸보다 길거나 글꼴이 크면 잘리지 않게 글자 크기를 줄임 */
+function fitText(root){
+  $$('[data-fit]', root).forEach(el=>{ if(el.dataset.fs0===undefined) el.dataset.fs0=el.style.fontSize||''; el.style.fontSize=el.dataset.fs0;
+    let fs=parseFloat(getComputedStyle(el).fontSize)||12; const min=fs*.5;
+    while(el.scrollWidth>el.clientWidth+1 && fs>min){ fs-=.5; el.style.fontSize=fs+'px'; } });
+}
+const fitSoon = root => { requestAnimationFrame(()=>fitText(root)); try { document.fonts.ready.then(()=>fitText(root)); } catch(e){} };
+function applyImgs(root){ fitSoon(root);
+  $$('[data-img]', root).forEach(el=>{ const k=el.dataset.img, src=safeSrc(el.dataset.src)||(WARD_IMGS.has(k)&&safeSrc(pageImgs[k]))||IMG(k);
+    el.classList.toggle('has-img', !!src); el.style.backgroundImage = src?`url("${src}")`:(el.dataset.pat||''); });
+}
+
+/* ----- 고아별 꾸미기 (등록자 B · 관리자 자기 고아) -----
+   data.style = { look{색 · 무늬 · 글꼴}, images{요소 이미지}, layout{pos{요소:{x,y,r}}, stickers[]}, tape{cas{…}, font, lc} }
+   data.link = { look:true, … } 이면 그 부분은 등록자의 다른 고아와 함께 씀(owners.data.shared) */
+const STYLE_GROUPS = [['look','Look — colours, pattern, type'],['images','Element images'],['layout','Arrangement & stickers'],['tape','Cassettes & tapes'],['peek','Folder peek (hover)']];
+const WARD_IMGS = new Set(IMGS.filter(x=>['wards','file','tapes'].includes(x[1]) && x[0]!=='album').map(x=>x[0]));
+const ownerData = o => OWNERS[o||'admin']?.data || {};
+function effStyle(p){
+  if(p?._preview) return p._preview;
+  const s=p?.data?.style||{}, ln=p?.data?.link||{}, sh=ownerData(p?.owner).shared||{}, out={};
+  for(const [g] of STYLE_GROUPS) out[g] = clone((ln[g] && sh[g]) ? sh[g] : (s[g]||{}));
+  return out;
+}
+const lookOf = p => effStyle(p).look||{};
+const fcolor = (p,i=0) => safeColor(lookOf(p).folder) || safeColor(p?.data?.folderColor) || FOLDER_COLORS[i % FOLDER_COLORS.length];
+const icolor = p => safeColor(lookOf(p).index) || safeColor(p?.data?.indexColor) || '#D5DADF';
+/* 폴더 무늬: CSS로 그린 무늬 또는 올린 타일 이미지 */
+const PATTERNS = [['none','none'],['lines','lines'],['grid','grid'],['dots','dots'],['stripes','stripes'],['check','check'],['cross','cross-hatch'],['image','own tile']];
+function patternBG(look, z=n=>n+'px'){
+  const t=look.pattern||'none'; if(t==='none') return '';
+  const c=safeColor(look.patColor)||'#000000', a=num(look.patAlpha,18,0,100)/100, s=num(look.patSize,24,6,160);
+  const rgba=(()=>{ const h=c.length===4?c.replace(/#(.)(.)(.)/,'#$1$1$2$2$3$3'):c.slice(0,7); const n=parseInt(h.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; })();
+  const S2=z(s), S1=z(Math.max(1,s/12));
+  if(t==='image'){ const u=safeSrc(look.patImg); return u?`url("${u}") 0 0 / ${S2} ${S2} repeat`:''; }
+  if(t==='lines') return `repeating-linear-gradient(0deg, ${rgba} 0 ${S1}, transparent ${S1} ${S2})`;
+  if(t==='grid') return `repeating-linear-gradient(0deg, ${rgba} 0 ${S1}, transparent ${S1} ${S2}), repeating-linear-gradient(90deg, ${rgba} 0 ${S1}, transparent ${S1} ${S2})`;
+  if(t==='dots') return `radial-gradient(circle, ${rgba} ${z(Math.max(1.2,s/8))}, transparent ${z(Math.max(1.6,s/8+.6))}) 0 0 / ${S2} ${S2}`;
+  if(t==='stripes') return `repeating-linear-gradient(45deg, ${rgba} 0 ${z(s/3)}, transparent ${z(s/3)} ${S2})`;
+  if(t==='check') return `repeating-conic-gradient(${rgba} 0 25%, transparent 0 50%) 0 0 / ${S2} ${S2}`;
+  if(t==='cross') return `repeating-linear-gradient(45deg, ${rgba} 0 ${S1}, transparent ${S1} ${z(s/2)}), repeating-linear-gradient(-45deg, ${rgba} 0 ${S1}, transparent ${S1} ${z(s/2)})`;
+  return '';
+}
+/* 무늬는 background 묶음으로 넣되, 요소 이미지가 있으면 이미지가 이김(applyImgs) */
+const patAttr = (look,z) => { const b=patternBG(look,z); return b?` data-pat="${esc(b)}"`:''; };
+/* 고아 화면 감싸개에 넣는 변수: 용지색 · 글꼴 · 도장색 · 손글씨 잉크 */
+function lookVars(look){
+  const v=[]; const c=(k,n)=>{ const x=safeColor(look[k]); if(x) v.push(`${n}:${x}`); }; const f=(k,role)=>{ if(look[k] && look[k] in FONTS){ v.push(`--${role}:${fontStack(look[k],role)}`); } };
+  c('paper','--paper'); c('attach','--att'); c('card','--card'); c('under1','--und1'); c('under2','--und2'); c('accent','--accent'); c('ink','--hink'); c('label','--lbl'); c('tag','--tag'); c('stamp2','--stamp2');
+  f('fType','f-type'); f('fHand','f-hand'); f('fNarrow','f-narrow'); f('fForm','f-form');
+  return v.join(';');
+}
+function noteFonts(st){ const add=f=>{ if(f && f in FONTS && FONTS[f]!==null) wardFonts.add(f); }; const l=st.look||{}; ['fType','fHand','fNarrow','fForm'].forEach(k=>add(l[k])); const t=st.tape||{}; add(t.font); add(t.cas?.font); }
+
+/* ================= 6) 공통 틀 ================= */
+const sealSVG = id => `<svg class="deco" viewBox="0 0 60 60" role="img" aria-label="Domus Orphanage seal"><defs><path id="${id}" d="M30,30 m-21,0 a21,21 0 1,1 42,0 a21,21 0 1,1 -42,0"></path></defs><circle cx="30" cy="30" r="28.5" fill="none" stroke="currentColor" stroke-width="1"></circle><circle cx="30" cy="30" r="15" fill="none" stroke="currentColor" stroke-width="0.8"></circle><text font-family="IBM Plex Mono, monospace" font-size="4.8" letter-spacing="0.7" fill="currentColor"><textPath href="#${id}">DOMUS ORPHANAGE · DOL TOWN · RCS ·</textPath></text><text x="30" y="35.5" text-anchor="middle" font-family="Archivo Narrow, sans-serif" font-weight="700" font-size="15" fill="currentColor">D</text></svg>`;
+/* 헤더는 모든 페이지에서 같은 줄 구성 · 같은 위치. 네 번째 줄만 페이지에 따라 메뉴(nav) 또는 COPY */
+function header(nav){
+  const lang = `<span class="lang" role="group" aria-label="Content language">${['en','ko'].map(l=>`<button type="button" data-lang="${l}" aria-pressed="${l===LANG}">${l===LANG?`[${l}]`:l}</button>`).join('')}</span>`;
+  const n = nav ? `<nav class="nav" aria-label="Primary">${[['wards','#wards'],['notices','#notices'],['script','#script']].map(([k,h])=>k===nav?`<a href="${h}" class="on">[${k}]</a>`:`<a href="${h}">${k}</a>`).join('')}${lang}</nav>`
+    : `<span class="mute mt6">COPY</span><span class="mt6">${txt('terminal')}</span>`;
+  return `<div class="gl-v"></div><div class="gl-h"></div><div class="screw"></div>
+<header class="hd"><a class="hd-home" href="#" aria-label="Domus Orphanage — back to the gate"></a>
+<div class="hd-l"><span class="seal" data-img="seal">${sealSVG('sealRing')}</span>
+<div class="kv"><span>Telephone:</span><span>${txt('phone')}</span><span>Cable:</span><span>${txt('cable')}</span><span></span><span>${txt('town')}</span><span class="mt6">Guardian:</span><span class="mt6">${txt('guardian')}</span></div></div>
+<div class="hd-r"><span class="mute">LAST MODIFIED</span><span>${lastMod()}</span><span class="mute">CLASSIFICATION</span><span>SECURED</span><span class="mute">ACCESS</span><span class="acc"><span data-acc>${accessLine()}</span>${auth?'<a href="#" data-act="logout">log out</a>':page==='access'?'':'<a href="#access" data-act="login">log in</a>'}</span>${n}</div></header>`;
+}
+const footer = (l,r) => `<div class="ft-wrap"><div class="ft"><span>${l}</span><span>${r}</span></div></div>`;
+const adminBar = () => isAdmin() ? `<div class="adm"><button class="mk" data-act="design">[page design — colour · type · size · images]</button></div>` : '';
+function mount(pg, cls, html, imgs){
+  page = pg; pageImgs = imgs || {};
+  app.innerHTML = `<div class="frame ${cls}">${html}${adminBar()}</div>`;
+  const f = app.firstElementChild; applyFrame(f, pg);
+  $$('[data-act=logout]', f).forEach(a=>a.onclick=e=>{ e.preventDefault(); logout(); });
+  $$('[data-act=login]', f).forEach(a=>a.onclick=e=>{ e.preventDefault(); toLogin(); });
+  $$('[data-act=design]', f).forEach(a=>a.onclick=()=>openDesign());
+  $$('[data-lang]', f).forEach(b=>b.onclick=()=>{ LANG=b.dataset.lang; try { localStorage.setItem('domus-lang',LANG); } catch(e){} route(true); });
+  if(location.hash!==lastHash){ lastHash=location.hash; window.scrollTo(0,0); }
+  return f;
+}
+function refreshFrame(){ const f=app.firstElementChild; if(f) applyFrame(f, page); }
+
+/* ================= 7) 화면 ================= */
+const pages = {};
+let loadTimer = null;
+
+/* ----- 01 게이트 (시안 E04) ----- */
+pages.gate = () => {
+  const go = auth ? `<button type="button" class="lnk" data-go>continue</button>` : `<button type="button" class="lnk" data-guest>enter as guest</button>`;
+  const f = mount('gate','gate', `${header()}<div class="gbox e4">
+    <h1 class="g-title">${txt('gate-title')}</h1>
+    <span class="mute g-sub">${txt('gate-sub')}</span>
+    <div class="g-rule" aria-hidden="true"></div>
+    <div class="g-row"><a class="lnk" href="#access" data-access style="text-decoration:underline;text-underline-offset:3px">access</a><span class="mute" aria-hidden="true">/</span>${go}</div></div>
+    ${footer(txt('gate-ft'), txt('gate-ft2'))}`);
+  $('[data-access]',f).onclick=e=>{ e.preventDefault(); try { sessionStorage.setItem('domus-return',''); } catch(x){} location.hash='#access'; };
+  $('[data-go]',f)?.addEventListener('click', ()=>showLoading());
+  $('[data-guest]',f)?.addEventListener('click', ()=>{ entered=true; saveAuth(); showLoading(); });
+};
+
+/* ----- 01-1 로그인 (access를 누르면 나오는 화면 = 예전 게이트) ----- */
+pages.access = () => {
+  const back = peekReturn() || '#';
+  const roles = `<div class="roles"><div class="row"><span>admin</span><span>records · design</span></div><div class="row"><span>guest</span><span>read only</span></div></div>`;
+  const box = auth
+    ? `<div class="row"><span>ward records</span><span>signed in</span></div>
+       <div class="row" style="border-bottom:1px solid var(--line);padding-bottom:6px"><span>admin</span><span class="mute">${TT(myWards().length===1?'{n} ward':'{n} wards',{n:myWards().length})}</span></div>
+       ${roles}<div class="gfoot"><button type="button" data-go>continue ↵</button><span style="display:flex;gap:16px"><a href="#" class="mute" data-act="logout">log out</a><a href="${esc(back)}" class="mute" data-back>← back</a></span></div>`
+    : `<div class="row"><span>ward records</span><span>sign in</span></div>
+       <form class="gform" id="gform"><label for="pw" class="vh">Password</label><input id="pw" type="password" placeholder="password" autocomplete="current-password"><button aria-label="Sign in">↵</button></form>
+       <div class="err" id="gerr" role="alert"></div>${roles}
+       <div class="gfoot"><button type="button" data-guest>enter as guest ↵</button><a href="${esc(back)}" class="mute" data-back>← back</a></div>`;
+  const f = mount('access','gate', `${header()}<div class="gbox">${box}</div>${footer(txt('address'), txt('gate-ref'))}`);
+  /* 다른 페이지에서 왔으면 그 페이지로 바로, 게이트에서 왔으면 로딩을 거쳐 목록으로 */
+  const done = () => { const r=takeReturn(); if(r) location.hash=r; else showLoading(); };
+  $('[data-back]',f).onclick=e=>{ e.preventDefault(); const r=takeReturn(); location.hash=r||'#'; };
+  $('[data-go]',f)?.addEventListener('click', done);
+  $('[data-guest]',f)?.addEventListener('click', ()=>{ entered=true; saveAuth(); done(); });
+  $('#pw',f)?.focus();
+  $('#gform',f)?.addEventListener('submit', async e=>{ e.preventDefault(); const pw=$('#pw').value; if(!pw) return; const er=$('#gerr'); er.textContent='checking…';
+    try { const r=await api.login(pw); if(!r){ er.textContent='access denied — check the password'; return; }
+      auth={role:r.role, id:r.id, pw}; entered=true; saveAuth(); OWNERS=await api.owners(); done();
+    } catch(err){ er.textContent=err.message; } });
+};
+
+/* ----- 02 로딩 (2초 안: 1.4초 진행 + 0.3초 멈춤) ----- */
+/* 페이지 디자인에서 로딩 탭을 보는 동안에는 다음 화면으로 넘어가지 않음 */
+let loadHold = false;
+function showLoading(){
+  clearInterval(loadTimer); clearTimeout(loadTimer);
+  const steps=[['mount archive volume',10],['verify terminal',30],['index ward folders',55],['decrypt sealed notes',80],['check out last file',98]];
+  const f = mount('loading','gate', `${header()}<div class="gbox">
+    <div class="row" role="status" aria-live="polite"><span>loading records</span><span style="font-variant-numeric:tabular-nums" id="lp">000%</span></div>
+    <div class="bar" aria-hidden="true"><i id="lb" style="width:0"></i></div>
+    <div class="roles" id="ll"></div><div style="min-height:28px;margin-top:10px" id="ld"></div></div>
+    ${footer(txt('loading-ft'), '<span id="lf">'+TT('file {n}/{total}',{n:'000',total:'999'})+'</span>')}`);
+  let p=0; const draw=()=>{ $('#lp',f).textContent=pad(p,3)+'%'; $('#lb',f).style.width=p+'%';
+    $('#ll',f).innerHTML=steps.map(([l,at])=>`<div class="row" style="color:${p>=at-20?'var(--ink)':'var(--faint)'}"><span>${l}</span><span>${p>=at?'ok':p>=at-20?'...':''}</span></div>`).join('');
+    $('#lf',f).innerHTML=TT('file {n}/{total}',{n:pad(Math.min(999,Math.round(p*7.14)),3),total:'999'}); };
+  draw();
+  const t0=performance.now();
+  loadTimer=setInterval(()=>{ p=Math.min(100,Math.round((performance.now()-t0)/14)); draw(); if(p>=100){ clearInterval(loadTimer); $('#ld',f).innerHTML='<a href="#wards">open index ↵</a>'; loadTimer=setTimeout(()=>{ if(page==='loading' && !loadHold) location.hash='#wards'; },300); } },14);
+}
+
+/* ----- 03 파일 목록 ----- */
+pages.wards = async () => {
+  const list = ordered(); let view='folders'; try { view=localStorage.getItem('domus-view')||'folders'; } catch(e){}
+  const N = list.length; /* 등록된 고아 폴더만 보임 (VACANT 없음) */
+  list.forEach(p=>noteFonts(effStyle(p))); loadFonts();
+  const acts = isAdmin() ? '<button class="mk" data-act="accounts">[manage wards]</button>' : auth ? '<button class="mk" data-act="mine">[my wards]</button>' : '<button class="mk" data-act="register">[register a ward]</button>';
+  const f = mount('wards','', `${header('wards')}<main class="mainw">
+    <div class="crumb"><span><a href="#">← back</a>&nbsp;&nbsp;&nbsp;\\\\DOMUS\\RECORDS\\WARDS\\<span id="dpath">${TT('DRAWER-{d}',{d:'A'})}</span>\\</span>
+      <span style="display:flex;align-items:baseline;gap:18px">${acts}
+      <span class="view" role="group" aria-label="View"><span>view:</span><button type="button" data-v="folders">folders</button><button type="button" data-v="album">album</button></span></span></div>
+    <div id="wv"></div></main>${footer(`<span id="dft">${wardsFt(0,1,list.length)}</span>`, txt('wards-addr'))}`);
+  $('[data-act=accounts]',f)?.addEventListener('click', ()=>openManage());
+  $('[data-act=mine]',f)?.addEventListener('click', ()=>openMine());
+  $('[data-act=register]',f)?.addEventListener('click', ()=>openRegister());
+  const draw = () => { $$('.view button',f).forEach(b=>{ const on=b.dataset.v===view; b.setAttribute('aria-pressed',on); b.textContent=on?`[${b.dataset.v}]`:b.dataset.v; });
+    cleanups.forEach(c=>c()); cleanups=[];
+    if(!list.length) $('#wv',f).innerHTML='<p class="hint" style="margin-top:80px;text-align:center">the drawer is empty.</p>'; else if(view==='album') drawAlbum($('#wv',f), list); else drawStack($('#wv',f), list, (d,nd)=>{ $('#dpath',f).innerHTML=TT('DRAWER-{d}',{d:drawerL(d)}); $('#dft',f).innerHTML=wardsFt(d,nd,list.length); });
+    applyImgs(f); };
+  $$('.view button',f).forEach(b=>b.onclick=()=>{ view=b.dataset.v; try { localStorage.setItem('domus-view',view); } catch(e){} draw(); });
+  draw();
+};
+/* 파일 목록 폴더 한 장 (탭 · 몸체 · 빼꼼 내용물) */
+const FD_TABS=['2%','33%','64%','18%','49%','6%'];
+function folderInner(p, i, es=p?effStyle(p):{}){
+  const c=p?fcolor(p,i):FOLDER_COLORS[i%6], no=pad(i+1,3), wi=es.images||{}, ds=k=>wi[k]&&safeSrc(wi[k])?` data-src="${esc(safeSrc(wi[k]))}"`:'';
+  return `<div class="fd-tab" data-img="folder-tab"${ds('folder-tab')} data-tint style="left:${FD_TABS[i%6]};background-color:${c}"><span class="fd-lbl"><span data-fit style="min-width:0;white-space:nowrap">${esc(p?nameOf(p).toUpperCase():'VACANT')}</span><small>${no}</small></span></div><div class="fd-back" data-img="folder"${ds('folder')}${p?patAttr(es.look||{}):''} data-tint style="background-color:${c}"></div>${p?peekHTML(p,es,i):''}<div class="fd-body" data-img="folder-front"${ds('folder-front')}${p?patAttr(es.look||{}):''} data-tint style="background-color:${c}"><i class="deco"></i></div>`;
+}
+/* 마우스를 올리면 폴더 안에서 빼꼼 나오는 것: 고아마다 최대 3개 (style.peek.items). 여러 개면 부채꼴로 */
+const PEEK_KINDS = [['photo','Registered image'],['deco','Decoration (sticker)'],['doc','Record sheet'],['cassette','Cassette'],['upload','Extra upload']];
+const PEEK_MAX = 3, PEEK_ROOM = 130;
+/* 빼꼼 배치 시안 1~5 (찹이 고름). [가로 위치 %, 올라오는 높이 px, 기울기 deg] — 고른 순서대로 1·2·3번째 물건 */
+const PEEK_POS = {
+  1:{1:[[38,-138,-5]], 2:[[34,-148,-6],[46,-108,5]], 3:[[30,-150,-6],[42,-112,5],[78,-100,9]]},      /* 둘은 겹치고 하나는 오른쪽에 따로 */
+  2:{1:[[64,-138,5]], 2:[[58,-150,3],[70,-104,10]], 3:[[24,-110,-8],[64,-152,3],[76,-104,10]]},     /* 하나는 왼쪽에 따로, 둘은 겹침 */
+  3:{1:[[50,-156,-2]], 2:[[50,-160,-2],[38,-90,-12]], 3:[[50,-160,-2],[37,-92,-12],[63,-86,11]]},    /* 큰 것 하나 뒤에 높이, 작은 둘이 발치에 */
+  4:{1:[[48,-112,-36]], 2:[[44,-118,-38],[58,-150,6]], 3:[[44,-118,-38],[56,-150,6],[64,-96,-4]]},  /* 하나는 거의 눕고, 둘이 그 위를 가로지름 */
+  5:{1:[[24,-128,-15]], 2:[[56,-140,4],[22,-126,-15]], 3:[[60,-146,4],[50,-108,-6],[22,-128,-15]]}   /* 둘은 겹치고, 하나는 멀리서 크게 기울어 튀어나옴 */
+};
+const PEEK_NAMES = {1:'둘 겹침 + 오른쪽 하나',2:'왼쪽 하나 + 둘 겹침',3:'뒤에 하나 높이',4:'하나 눕힘',5:'하나 튀어나옴'};
+const peekPos = es => PEEK_POS[es.peek?.pos] ? String(es.peek.pos) : '1';
+/* 물건 폭(폴더 폭 대비 %) — 이름 탭을 피할 때 씀 */
+const PEEK_W = {doc:40, photo:20, cassette:28, deco:16, upload:30};
+const peekItems = es => { const it=es.peek?.items; return (Array.isArray(it)?it:['doc']).filter(k=>PEEK_KINDS.some(x=>x[0]===k)).slice(0,PEEK_MAX); };
+function peekOne(k, p, es){
+  const d=p.data, l=es.look||{}, wi=es.images||{}, ds=x=>wi[x]&&safeSrc(wi[x])?` data-src="${esc(safeSrc(wi[x]))}"`:'';
+  if(k==='photo'){ const src=safeSrc(d.images?.[0]?.src)||safeSrc(d.thumb);
+    return `<span class="pk-photo" data-img="rec-print"${ds('rec-print')}>${src?`<img src="${esc(src)}" alt="">`:'<i></i>'}</span>`; }
+  if(k==='doc') return `<span class="pk-doc deco-all" data-img="rec-sheet"${ds('rec-sheet')} style="background-color:${safeColor(l.paper)||'#F4F4F1'}"><b>DOMUS ORPHANAGE</b><em>WARD CARE RECORD</em><i></i><i></i><i></i><i></i><small>${esc(nameOf(p))} · ${esc(d.caseNo||'')}</small></span>`;
+  if(k==='deco'){ const st=stickers(es)[0];
+    if(st) return `<img class="pk-stk" src="${esc(safeSrc(st.src))}" alt="" draggable="false"${st.flip?' style="transform:scaleX(-1)"':''}>`;
+    return `<span class="pk-tag" data-img="rec-tag"${ds('rec-tag')} style="background-color:${safeColor(l.tag)||'#E8E8E5'}"><i class="deco"></i><b class="deco">${esc(d.caseNo||'')}</b></span>`; }
+  if(k==='cassette') return cassetteLink(p, n=>(n*.6).toFixed(1)+'px', 'position:relative', es).replace(/^<a class="obj" href="[^"]*"/,'<span class="pk-cas"').replace(/ aria-label="[^"]*"/,'').replace(/<\/a>\s*$/,'</span>');
+  if(k==='upload'){ const src=safeSrc(es.peek?.img); return src?`<img class="pk-up" src="${esc(src)}" alt="" draggable="false">`:''; }
+  return '';
+}
+function peekHTML(p, es, fi=0){
+  const ks=peekItems(es).map(k=>[k,peekOne(k,p,es)]).filter(x=>x[1]); if(!ks.length) return '';
+  const pos=peekPos(es), base=PEEK_POS[pos][ks.length];
+  /* 랜덤함: 고아마다 정해진 씨앗(seed)으로 위치 · 높이 · 기울기를 조금씩 흔듦. '다시 섞기'를 누르면 씨앗이 바뀜 */
+  let seed=(es.peek?.seed ?? [...String(p.id)].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0, 7))>>>0;
+  const rnd=()=>{ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296*2-1; };
+  const it=ks.map(([k],j)=>({k, w:PEEK_W[k]||24, x:base[j][0]+rnd()*5, y:Math.round(base[j][1]+rnd()*14), r:Math.round((base[j][2]+rnd()*5)*10)/10}));
+  /* 이름 탭 피하기: 폴더마다 탭 자리가 달라서, 좌우로 밀거나 · 간격을 좁히거나 · 뒤집어 보고(1 · 2번은 뒤집지 않음) 탭을 가장 덜 가리는 배치를 고름 */
+  const tL=parseFloat(FD_TABS[fi%6]), tR=tL+36;
+  let best=null;
+  const cx=it.reduce((a,o)=>a+o.x,0)/it.length;
+  for(const m of (pos==='1'||pos==='2')?[false]:[false,true]) for(const sp of [1,.8,.62]) for(const sh of [0,-6,6,-12,12,-18,18,-24,24,-30,30]){
+    const xs=it.map(o=>{ const x0=m?100-o.x:o.x, c0=m?100-cx:cx; return Math.min(100-o.w/2-1, Math.max(o.w/2+1, c0+(x0-c0)*sp+sh)); });
+    const cover=it.reduce((a,o,q)=>a+Math.max(0, Math.min(xs[q]+o.w/2,tR)-Math.max(xs[q]-o.w/2,tL)),0);
+    const cost=Math.max(0,cover-4)*10+Math.abs(sh)*.6+(m?4:0)+(1-sp)*60;
+    if(!best||cost<best.cost) best={cost,xs,m};
+  }
+  return `<span class="pk-wrap" aria-hidden="true">${ks.map(([k,h],q)=>{ const o=it[q], x=Math.round(best.xs[q]), r=best.m?-o.r:o.r; return `<span class="pk pk-${k}-w" style="--x:${x}%;--y:${o.y}px;--r:${r}deg;--i:${q};z-index:${200+o.y}">${h}</span>`; }).join('')}</span>`;
+}
+/* 서랍: 한 서랍에 DRAWER_SIZE개. 서랍 끝에서 더 스크롤하면 서랍을 닫고 다음 서랍을 엶 (클릭 없음) */
+const DRAWER_SIZE = 12;
+let drawerNo = (()=>{ try { return +sessionStorage.getItem('domus-drawer')||0; } catch(e){ return 0; } })();
+const drawerL = d => String.fromCharCode(65 + d);
+const wardsFt = (d,nd,n) => (nd>1?TT('drawer {d} of {last}',{d:drawerL(d),last:drawerL(nd-1)}):TT('drawer {d}',{d:drawerL(d)}))+' · '+TT(n===1?'{n} file':'{n} files',{n});
+function drawStack(box, list, onDrawer){
+  const STEP=52, PAD=26+PEEK_ROOM, ND=Math.max(1, Math.ceil(list.length/DRAWER_SIZE));
+  drawerNo=Math.min(Math.max(0,drawerNo), ND-1);
+  box.innerHTML = `<div class="stackw"><div class="stack" role="list" aria-label="Ward folders"></div></div><p class="hint" id="hint"></p>`;
+  const st=$('.stack',box), hint=$('#hint',box);
+  let fds=[], sub=[], pos=0, target=0, raf=null, hover=-1, drag=null, wasDrag=false, snapT, over=0, overT, busy=false;
+  let spread=1, shift=0, alpha=1, anim=null;
+  /* 마우스를 올린 폴더: 용수철처럼 살짝 넘치며 올라오고, 앞쪽 폴더들은 조금 밀려 내려감 */
+  let hv=[], hvv=[], hraf=null;
+  const hstep = () => { let moving=false; fds.forEach((el,i)=>{ const t=i===hover?1:0; hvv[i]=((hvv[i]||0)+(t-(hv[i]||0))*.16)*.74; hv[i]=(hv[i]||0)+hvv[i]; if(Math.abs(hvv[i])>.001||Math.abs(t-hv[i])>.001) moving=true; else hv[i]=t; });
+    layout(); hraf = moving ? requestAnimationFrame(hstep) : null; };
+  const hkick = () => { if(!hraf) hraf=requestAnimationFrame(hstep); };
+  const max = () => sub.length-1;
+  const idle = () => {
+    if(target>=max() && drawerNo<ND-1) return TT('drawer {d} · keep scrolling for drawer {next} ↓',{d:drawerL(drawerNo),next:drawerL(drawerNo+1)},1);
+    if(target<=0 && drawerNo>0) return TT('↑ scroll up for drawer {prev} · drawer {d}',{prev:drawerL(drawerNo-1),d:drawerL(drawerNo)},1);
+    return ND>1 ? TT('drawer {d} of {last} · {n} folders · scroll',{d:drawerL(drawerNo),last:drawerL(ND-1),n:pad(sub.length,3)},1) : TT('drawer {d} · {n} folders · scroll',{d:drawerL(drawerNo),n:pad(sub.length,3)},1); };
+  const setHint = () => { if(hover<0) hint.textContent=idle(); };
+  const layout = () => { st.style.opacity=alpha; let push=0; fds.forEach((el,i)=>{ const sl=i-pos, t=Math.min(1,Math.max(0,-sl)), h=sl>-.5?(hv[i]||0):0, lift=-18*h+push, inset=Math.min(25,Math.max(0,5-Math.max(sl,0))*5);
+    el.style.cssText=`left:${inset}px;right:${inset}px;transform:translateY(${shift+(sl>=0?PAD+sl*STEP*spread+lift:PAD-30*t+lift)}px) rotateX(${sl>=0?0:70*t}deg);opacity:${sl>=0?1:1-t};z-index:${sl>=0?100+Math.round(sl*10):1};pointer-events:${sl<-.5?'none':'auto'}`; push+=14*h; }); };
+  const tick = () => { const d=target-pos; if(Math.abs(d)<.001){ pos=target; raf=null; layout(); setHint(); return; } pos+=d*.2; layout(); raf=requestAnimationFrame(tick); };
+  const kick = () => { if(!raf) raf=requestAnimationFrame(tick); };
+  /* 닫기 · 열기 모션: 폴더가 한데 모이며 가라앉았다가(닫힘) 다음 서랍에서 올라오며 펼쳐짐(열림) */
+  const tween = (to, ms, done) => { cancelAnimationFrame(anim); const from={spread,shift,alpha}, t0=performance.now();
+    const step = now => { const k=Math.min(1,(now-t0)/ms), e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+      spread=from.spread+(to.spread-from.spread)*e; shift=from.shift+(to.shift-from.shift)*e; alpha=from.alpha+(to.alpha-from.alpha)*e; layout();
+      if(k<1) anim=requestAnimationFrame(step); else done&&done(); };
+    anim=requestAnimationFrame(step); };
+  const build = (d, atEnd) => {
+    sub=list.slice(d*DRAWER_SIZE, d*DRAWER_SIZE+DRAWER_SIZE);
+    st.innerHTML=sub.map((p,k)=>{ const i=d*DRAWER_SIZE+k, no=pad(i+1,3);
+      return `<div class="fd" role="listitem"><a class="fd-a" href="#file/${esc(p.id)}" data-i="${k}" aria-label="Open folder ${no}, ${esc(nameOf(p))}">${folderInner(p,i)}</a></div>`; }).join('');
+    applyImgs(st);
+    fds=[...st.children]; hover=-1; hv=[]; hvv=[]; pos=target=atEnd?max():0;
+    $$('a.fd-a',st).forEach(a=>{ const k=+a.dataset.i, p=sub[k];
+      const on=()=>{ if(busy) return; hover=k; hint.textContent=TT('{id} · open file ↵',{id:p.data.caseNo||pad(d*DRAWER_SIZE+k+1,3)},1); hkick(); }, off=()=>{ if(hover===k){ hover=-1; setHint(); hkick(); } };
+      a.addEventListener('mouseenter',on); a.addEventListener('mouseleave',off); a.addEventListener('focus',on); a.addEventListener('blur',off);
+      a.addEventListener('click',e=>{ if(wasDrag||busy){ e.preventDefault(); wasDrag=false; } }); });
+    onDrawer&&onDrawer(d, ND);
+  };
+  const go = dir => { const d=drawerNo+dir; if(busy||d<0||d>=ND) return; busy=true; over=0; hover=-1; layout();
+    hint.textContent=`closing drawer ${drawerL(drawerNo)} …`;
+    tween({spread:.1, shift:dir>0?70:-40, alpha:0}, 340, ()=>{
+      drawerNo=d; try { sessionStorage.setItem('domus-drawer', d); } catch(e){}
+      spread=.1; shift=dir>0?-50:60; alpha=0; build(d, dir<0); layout();
+      hint.textContent=`drawer ${drawerL(d)}`;
+      tween({spread:1, shift:0, alpha:1}, 460, ()=>{ busy=false; layout(); setHint(); }); }); };
+  const onWheel = e => { e.preventDefault(); if(busy) return;
+    const atEnd = e.deltaY>0 && target>=max(), atTop = e.deltaY<0 && target<=0;
+    if(atEnd || atTop){ if(((atEnd&&drawerNo<ND-1)||(atTop&&drawerNo>0)) && Math.abs(pos-target)<.05){ over+=Math.abs(e.deltaY); clearTimeout(overT); overT=setTimeout(()=>{ over=0; },420); if(over>360) go(atEnd?1:-1); } return; }
+    over=0; target=Math.max(0,Math.min(max(),target+e.deltaY/110)); kick();
+    clearTimeout(snapT); snapT=setTimeout(()=>{ target=Math.round(target); kick(); },140); };
+  st.addEventListener('wheel', onWheel, {passive:false});
+  st.addEventListener('pointerdown', e=>{ if(busy) return; drag={y:e.clientY, base:target, moved:false, ov:0}; });
+  st.addEventListener('pointermove', e=>{ if(!drag) return; const dy=drag.y-e.clientY; if(Math.abs(dy)>6) drag.moved=true; const raw=drag.base+dy/52; drag.ov=raw>max()?(raw-max())*52:raw<0?raw*52:0; target=Math.max(0,Math.min(max(),raw)); kick(); });
+  const up = () => { if(!drag) return; wasDrag=drag.moved; const ov=drag.ov; drag=null; target=Math.round(target); kick(); if(ov>120) go(1); else if(ov<-120) go(-1); };
+  st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up); st.addEventListener('pointerleave', up);
+  build(drawerNo, false); layout(); setHint();
+  cleanups.push(()=>{ cancelAnimationFrame(raf); cancelAnimationFrame(anim); clearTimeout(snapT); clearTimeout(overT); });
+}
+function drawAlbum(box, list){
+  const tilts=['-0.6deg','0.4deg','-0.2deg','0.7deg','-0.5deg','0.3deg','-0.8deg','0.5deg','-0.3deg','0.6deg','-0.4deg','0.2deg','-0.7deg','0.4deg','-0.2deg'];
+  const slots=list.length; /* 등록된 고아만 (빈 칸 없음) */
+  box.innerHTML = `<div class="albw"><div class="alb" data-img="album"><div class="holes deco" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <div class="alb-h"><span>DOMUS ORPHANAGE — WARD PHOTOGRAPHS / DRAWER A</span><span class="mute">SHEET 01</span></div>
+    <div class="alb-g" role="list" aria-label="Ward photographs">${Array.from({length:slots},(_,i)=>{ const p=list[i], no=pad(i+1,3), tilt=tilts[i%15], vac=!p&&i<list.length+5;
+      if(p){ const src=safeSrc(p.data.thumb), af=safeSrc(effStyle(p).images?.['album-frame']); return `<div role="listitem" style="display:flex;flex-direction:column;gap:8px"><a class="ph" data-img="album-frame"${af?` data-src="${esc(af)}"`:''} href="#file/${esc(p.id)}" aria-label="Open file ${no}, ${esc(nameOf(p))}" style="transform:rotate(${tilt})">${src?`<img src="${esc(src)}" alt="">`:''}</a><span class="ph-n"><b>${esc(surname(nameOf(p)))}</b><span>${esc(p.data.caseNo||no)}</span></span></div>`; }
+      return `<div role="listitem" style="display:flex;flex-direction:column;gap:8px"><div class="ph" data-img="album-frame" aria-hidden="true" style="transform:rotate(${tilt});opacity:${vac?1:.55}">${vac?`<svg viewBox="0 0 120 160" style="filter:blur(${i%2?2:5}px)"><circle cx="60" cy="64" r="24" fill="#2A1A16" fill-opacity="0.7"></circle><path d="M12 160c4-36 22-54 48-54s44 18 48 54z" fill="#2A1A16" fill-opacity="0.7"></path></svg>`:''}</div><span class="ph-n"><b>${vac?'vacant':''}</b><span>${no}</span></span></div>`; }).join('')}</div>
+    <p style="margin:30px 0 0;font-size:9.5px;color:var(--muted);letter-spacing:.06em">PHOTOGRAPHS TAKEN ON ADMISSION. NOT TO BE REMOVED FROM THIS SHEET.</p></div></div>`;
+}
+
+/* ----- 04 파일 열람 ----- */
+let recSec = 1, recId = '', curFile = null;
+/* 꾸미기의 '배치' 탭이 열려 있으면 {id, sel}: 책상 위 물건을 끌어 옮김 */
+let arrange = null, onArrange = null;
+/* 옮길 수 있는 물건: [기본 left, top, 회전] (책상 좌표, 폭 1194) */
+const MV = {attach:[44,118,-2.2], print2:[338,430,7], tag:[470,98,-7], card:[58,650,2.4], cassette:[430,730,-11], clip:[820,66,-3]};
+const MV_NAMES = {attach:'Attachment sheet', print2:'Second print', tag:'Hanging tag', card:'Index card', cassette:'Cassette', clip:'Binder clip'};
+const mvPos = (es,k) => { const q=es.layout?.pos?.[k]; const b=MV[k]; return q ? {x:num(q.x,b[0],-200,1300), y:num(q.y,b[1],-100,1050), r:num(q.r,b[2],-180,180)} : {x:b[0],y:b[1],r:b[2]}; };
+const mvStyle = (es,k,z) => { const q=mvPos(es,k); return `left:${z(q.x)};top:${z(q.y)};transform:rotate(${q.r}deg)`; };
+const MAX_STICKERS = 16;
+const stickers = es => (es.layout?.stickers||[]).slice(0,MAX_STICKERS).filter(s=>safeSrc(s.src));
+function stickerHTML(s, i, z){ return `<img class="stk" data-stk="${i}" src="${esc(safeSrc(s.src))}" alt="" draggable="false" style="position:absolute;left:${z(num(s.x,500,-200,1300))};top:${z(num(s.y,400,-100,1050))};width:${z(num(s.w,120,10,900))};transform:rotate(${num(s.r,0,-180,180)}deg);${s.flip?'scale:-1 1;':''}">`; }
+const viewOf = p => ({...p, data:loc(p.data)});
+
+pages.file = async id => {
+  const p = await api.get(id); if(!p){ return notFound(); }
+  if(recId!==id){ recId=id; recSec=1; if(arrange && arrange.id!==id) arrange=null; }
+  curFile = p; drawFile(p);
+};
+function drawFile(p){
+  const me=canEdit(p), v=viewOf(p), d=v.data, name=nameOf(p), es=effStyle(p);
+  noteFonts(es); loadFonts();
+  const f = mount('file','', `${header('wards')}<main class="mainw">
+    <div class="crumb"><span><a href="#wards">← back</a>&nbsp;&nbsp;&nbsp;${TT(P_WARDS)}${esc(d.caseNo||'')}\\</span><span>${esc(fileName(name))} · ${TT('{n} sections',{n:pad(SECTIONS.length)})}</span></div>
+    ${recDesk(v,me,es)}${recMob(v,me,es)}</main>`, es.images);
+  $$('[data-sec]',f).forEach(b=>b.onclick=()=>{ recSec=+b.dataset.sec; drawFile(p); });
+  const arr = arrange && arrange.id===p.id && p._preview;
+  if(!arr) $$('.obj',f).forEach(a=>{ const s=a.style.transform; a.addEventListener('mouseenter',()=>a.style.transform=s+' translateY(-10px)'); a.addEventListener('mouseleave',()=>a.style.transform=s); });
+  if(!me) return;
+  $$('[data-act=customise]',f).forEach(b=>b.onclick=()=>customise(p));
+  $$('[data-act=edit-sec]',f).forEach(b=>b.onclick=()=>SECTIONS[recSec][0]==='image'?editImages(p):editSection(p,recSec));
+  $$('[data-act=replace-img]',f).forEach(b=>b.onclick=()=>quickImage(p,'replace'));
+  $$('[data-act=add-img]',f).forEach(b=>b.onclick=()=>quickImage(p,'add'));
+  if(arr) bindArrange(f, p);
+}
+/* 배치 모드: 물건과 스티커를 끌어서 옮김. 좌표는 책상 단위로 저장 */
+function bindArrange(f, p){
+  const stage=$('.lay-desk .stage',f); if(!stage) return;
+  const st=p._preview; st.layout=st.layout||{}; const Lo=st.layout; Lo.pos=Lo.pos||{}; Lo.stickers=Lo.stickers||[];
+  $$('[data-mv],[data-stk]',stage).forEach(el=>{
+    const k=el.dataset.mv, si=el.dataset.stk, key=k||('stk:'+si);
+    if(arrange.sel===key) el.classList.add('sel');
+    el.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); },true);
+    el.addEventListener('pointerdown',e=>{ if(e.button>0) return; e.preventDefault(); e.stopPropagation();
+      const u=stage.getBoundingClientRect().width/1194;
+      const cur = k ? mvPos(st,k) : Lo.stickers[+si]; if(!cur) return;
+      const sx=e.clientX, sy=e.clientY, ox=+cur.x||0, oy=+cur.y||0;
+      try { el.setPointerCapture(e.pointerId); } catch(x){}
+      const mv=ev=>{ cur.x=Math.round(num(ox+(ev.clientX-sx)/u,0,-200,1300)); cur.y=Math.round(num(oy+(ev.clientY-sy)/u,0,-100,1050)); el.style.left=U(cur.x); el.style.top=U(cur.y); };
+      const up=()=>{ el.removeEventListener('pointermove',mv); el.removeEventListener('pointerup',up); el.removeEventListener('pointercancel',up);
+        if(k) Lo.pos[k]={x:cur.x,y:cur.y,r:cur.r}; arrange.sel=key; onArrange&&onArrange(); };
+      el.addEventListener('pointermove',mv); el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up); });
+  });
+}
+/* 오른쪽 서류(섹션) 내용: 데스크톱은 z=U(배율), 모바일은 z=px */
+function sheet(p, z, mob, me){
+  const d=p.data, s=SECTIONS[recSec], key=s[0], sd=secData(d,key);
+  let body='';
+  if(key==='image'){
+    const ims=(d.images||[]).slice(); while(ims.length<4) ims.push(null);
+    body = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:${z(18)}">${ims.map((im,k)=>`<div style="display:flex;flex-direction:column;gap:${z(6)}">
+      <div style="aspect-ratio:332/388;background:#A2A2A0;border:${z(1)} solid #1C1C1C;position:relative;overflow:hidden">${im&&safeSrc(im.src)?`<img src="${esc(safeSrc(im.src))}" alt="${esc(im.cap||'')}" loading="lazy" style="display:block;width:100%;height:100%;object-fit:cover;filter:grayscale(.55) contrast(1.05)">`:''}</div>
+      <div style="display:flex;justify-content:space-between;font-size:${z(8.5)};letter-spacing:.06em"><span>${esc(im?im.cap||'':'[IMAGE]')}</span><span style="font-family:var(--f-type);font-size:${z(11)};letter-spacing:0">${pad(k+1)}</span></div></div>`).join('')}</div>`;
+  } else if((sd.rows||[]).length){
+    const bars=`<span style="padding:${z(8)};display:flex;flex-direction:column;gap:${z(6)}"><span style="height:${z(13)};width:92%;background:#121212"></span><span style="height:${z(13)};width:70%;background:#121212"></span><span style="height:${z(13)};width:48%;background:#121212"></span></span>`;
+    body = `<div style="border:${z(1.5)} solid #1C1C1C;border-bottom:none">${sd.rows.map(r=> r.t==='h'
+      ? `<div style="background:#1C1C1C;color:#F4F4F1;font-size:${z(9)};font-weight:700;letter-spacing:.12em;padding:${z(4)} ${z(8)};border-bottom:${z(1)} solid #1C1C1C">${esc(r.k)}</div>`
+      : `<div style="display:grid;grid-template-columns:${mob?'108px':z(150)} minmax(0,1fr);border-bottom:${z(1)} solid #1C1C1C"><span style="padding:${z(7)} ${z(8)};border-right:${z(1)} solid #1C1C1C;font-size:${z(8.5)};letter-spacing:.06em;text-transform:uppercase">${esc(r.k)}</span>${r.t==='b'?bars:`<span style="padding:${z(5)} ${z(8)} ${z(6)};font-family:var(--f-type);font-size:${z(13.5)};line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere">${fmt(r.v)}</span>`}</div>`).join('')}</div>`;
+  }
+  if(key==='orph' && sd.stamp){ const L=String(sd.stamp).split('\n');
+    body += `<div aria-hidden="true" style="margin:${z(26)} ${z(14)} ${z(10)} auto;width:max-content;max-width:calc(100% - ${z(28)});transform:rotate(-5deg);border:${z(2)} solid var(--stamp2,#2B3E8C);color:var(--stamp2,#2B3E8C);padding:${z(8)} ${z(14)};text-align:center;font-size:${z(10)};line-height:1.5;font-style:italic;opacity:.82;mix-blend-mode:multiply"><b style="font-style:normal;letter-spacing:.06em">${esc(L[0])}</b>${L.slice(1).map(l=>'<br>'+esc(l)).join('')}</div>`; }
+  const stamp = key==='info' && sd.stamp ? `<span aria-hidden="true" style="position:absolute;right:${z(40)};top:${z(96)};border:${z(3)} double var(--accent);color:var(--accent);padding:${z(2)} ${z(12)};font-family:var(--f-type);font-weight:700;font-size:${z(20)};letter-spacing:.22em;transform:rotate(-10deg);opacity:.72;mix-blend-mode:multiply;pointer-events:none">${esc(sd.stamp)}</span>` : '';
+  return `<div style="display:flex;justify-content:space-between;gap:${z(16)};padding-bottom:${z(8)};border-bottom:${z(2.5)} solid #1C1C1C;font-size:${z(9)};line-height:1.45;letter-spacing:.04em"><div><b style="font-size:${z(11)};letter-spacing:.1em">DOMUS ORPHANAGE</b><br>RESIDENTIAL CHILD CARE FACILITY</div><div style="text-align:right">FORM WC-2 (REV. 03)<br>CONFIDENTIAL — WHEN COMPLETED</div></div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:${z(12)};padding:${z(12)} 0"><span style="font-weight:700;font-size:${z(17)};letter-spacing:.04em">WARD CARE RECORD</span><span style="font-size:${z(9)};letter-spacing:.06em">${s[2]}${me?`<button class="mk" data-act="edit-sec" style="font-size:${z(11)};margin-left:${z(8)}">[edit]</button>`:''}</span></div>
+    <div style="${mob?'':'flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;'}">${body}</div>${stamp}
+    <div style="margin-top:${mob?z(18):'auto'};border-top:${z(2.5)} solid #1C1C1C;padding-top:${z(6)};display:flex;justify-content:space-between;gap:${z(12)};font-size:${z(8.5)}"><span>${TT('No. {id} / Maintained in accordance with the official guidelines for residential care records.',{id:esc(d.caseNo||'')})}</span><span style="white-space:nowrap">${TT('Section {n} / {total}',{n:pad(recSec+1),total:pad(SECTIONS.length)})}</span></div>`;
+}
+const SH = z => `${z(1)} ${z(2)} ${z(2)} rgba(0,0,0,0.16), ${z(3)} ${z(9)} ${z(16)} rgba(0,0,0,0.14)`;
+const clipSVG = `<svg viewBox="0 0 24 70" style="display:block;width:100%;height:100%"><path d="M7 64V12a5 5 0 0 1 10 0v46a8 8 0 0 1-16 0V18" fill="none" stroke="#8E8E8A" stroke-width="2.6" stroke-linecap="round"></path></svg>`;
+/* 테이프 위 스티커 하나: 위치 · 크기는 테이프 폭에 대한 % */
+const tapeSticker = s => s && safeSrc(s.src) ? `<img class="tstk" src="${esc(safeSrc(s.src))}" alt="" draggable="false" style="position:absolute;left:${num(s.x,60,-20,120)}%;top:${num(s.y,20,-20,120)}%;width:${num(s.w,30,4,120)}%;transform:translate(-50%,-50%) rotate(${num(s.r,0,-180,180)}deg);pointer-events:none;z-index:3">` : '';
+const tfont = (f,role='f-hand') => f && f in FONTS ? fontStack(f,role) : `var(--${role})`;
+function cassetteLink(p, z, style, es, mv=''){
+  const d=p.data, n=(d.tapes||[]).length, c=(es.tape||{}).cas||{}, lc=safeColor(c.lc)||'#F2F2EF', body=safeColor(c.body)||'#1B1B1B';
+  const scr = pos => `<span class="deco" style="position:absolute;${pos};width:${z(6)};height:${z(6)};border-radius:50%;background:#7A7A7A"></span>`;
+  const reel = k => `<span style="width:${z(28)};height:${z(28)};border-radius:50%;background:#4A4440;box-shadow:inset 0 0 0 ${z(k)} #3B3632;display:flex;align-items:center;justify-content:center"><span style="width:${z(11)};height:${z(11)};border-radius:50%;border:${z(2)} solid #D8D8D5;box-sizing:border-box"></span></span>`;
+  return `<a class="obj" href="#tapes/${esc(p.id)}" data-img="rec-cassette"${mv} aria-label="Open the narratives of ${esc(nameOf(p))}" style="${style};width:${z(248)};height:${z(158)};display:block;background:${body};border-radius:${z(5)};transition:transform 160ms ease-out;box-shadow:${z(1)} ${z(3)} ${z(3)} rgba(0,0,0,0.25), ${z(4)} ${z(12)} ${z(20)} rgba(0,0,0,0.22)">
+    ${scr(`left:${z(7)};top:${z(7)}`)}${scr(`right:${z(7)};top:${z(7)}`)}${scr(`left:${z(7)};bottom:${z(7)}`)}${scr(`right:${z(7)};bottom:${z(7)}`)}${scr(`left:${z(121)};bottom:${z(7)}`)}
+    <span style="position:absolute;left:${z(18)};right:${z(18)};top:${z(13)};height:${z(64)};background:${lc};border-radius:${z(2)};padding:${z(6)} ${z(10)};display:flex;flex-direction:column;justify-content:space-between;color:#1C1C1C">
+      <span style="display:flex;justify-content:space-between;align-items:baseline;gap:${z(6)}"><span data-fit style="font-family:${tfont(c.font)};font-weight:700;font-size:${z(21)};line-height:1.25;white-space:nowrap;min-width:0;flex:0 1 auto;color:var(--hink,#1C1C1C)">${esc(L(c.text)||nameOf(p))}</span><span style="font-family:var(--f-type);font-size:${z(10)}">${esc(d.caseNo||'')}</span></span>
+      <span style="height:${z(1)};background:#1C1C1C"></span>
+      <span style="display:flex;justify-content:space-between;font-family:var(--f-form);font-size:${z(8)};letter-spacing:.12em"><span>${esc(L(c.sub)||'VIDEO CASSETTE · SP')}</span><span style="font-family:var(--f-type);font-size:${z(10)};letter-spacing:0">${n?'1':'0'} / ${n}</span></span></span>
+    <span class="deco" style="position:absolute;left:${z(66)};right:${z(66)};top:${z(87)};height:${z(40)};background:#333331;border:${z(3)} solid #101010;border-radius:${z(4)};display:flex;align-items:center;justify-content:space-between;padding:0 ${z(8)}">${reel(5)}${reel(9)}</span>
+    <span class="deco" style="position:absolute;left:${z(16)};right:${z(16)};bottom:${z(20)};height:${z(7)};background:repeating-linear-gradient(90deg,#2A2A2A 0 ${z(3)},#1B1B1B ${z(3)} ${z(6)})"></span>${tapeSticker(c.stk)}</a>`;
+}
+function polaroid(p, z){
+  const im=(p.data.images||[])[0], src=im&&safeSrc(im.src);
+  return `<div data-img="rec-print" style="position:relative;margin:${z(22)} auto 0;width:${z(252)};padding:${z(11)} ${z(11)} ${z(34)};background:#FBFBFA;box-shadow:${z(1)} ${z(2)} ${z(3)} rgba(0,0,0,0.2)">
+    ${src?`<img src="${esc(src)}" alt="${esc(im.note||'Admission photograph')}" style="display:block;width:${z(230)};height:${z(269)};object-fit:cover;filter:grayscale(.55) contrast(1.05)">`:`<div style="width:${z(230)};height:${z(269)};background:#A2A2A0"></div>`}
+    <span style="position:absolute;left:${z(12)};bottom:${z(8)};font-family:var(--f-hand);font-size:${z(19)};line-height:1;color:var(--hink,inherit)">${esc(im?.note||'')}</span>
+    <span data-img="rec-paperclip" class="deco-all" aria-hidden="true" style="position:absolute;left:${z(30)};top:${z(-28)};width:${z(22)};height:${z(66)}">${clipSVG}</span></div>`;
+}
+/* 파일 페이지 인덱스 탭: 탭마다 가로 위치(px) · 기울기(deg). 꾸미기 → 배치에서 고아마다 바꿀 수 있음 (es.layout.tabs) */
+const TAB_DEF_X=[2,0,3,1,0,2,4,1,0], TAB_DEF_R=[-0.4,0.3,-0.2,0.5,-0.3,0.2,-0.5,0.4,-0.1];
+/* 기본값은 관리자 페이지 디자인(파일 탭)의 S.design.idx, 고아마다 꾸미기에서 바꾼 값이 우선 */
+const tabAdj = (es,k) => { const t=(es?.layout?.tabs||{})[k]||{}, d=(D().idx?.tabs||{})[k]||{}; return {x:num(t.x??d.x,TAB_DEF_X[k],-20,60), r:num(t.r??d.r,TAB_DEF_R[k],-15,15)}; };
+const IDX_SZ = [['w','폭',128,80,240,1],['h','높이',48,28,90,1],['fs','글자 크기',13,7,24,.5]];
+const idxSize = es => { const a=D().idx||{}, b=es?.layout?.tabSize||{}; return Object.fromEntries(IDX_SZ.map(([k,,def,lo,hi])=>[k,num(b[k]??a[k],def,lo,hi)])); };
+function recDesk(p, me, es){
+  const d=p.data, fc=fcolor(p), ic=icolor(p), cn=esc(d.caseNo||''), z=U, ims=d.images||[], i1=ims[1], st=secData(d,'info').stamp, look=es.look||{};
+  const arr = arrange && arrange.id===p.id;
+  const mv = k => ` data-mv="${k}"`, ms = k => mvStyle(es,k,z);
+  const stk = stickers(es).map((s,i)=>({s,i})), back = stk.filter(x=>x.s.back).map(x=>stickerHTML(x.s,x.i,z)).join(''), front = stk.filter(x=>!x.s.back).map(x=>stickerHTML(x.s,x.i,z)).join('');
+  const tabs = SECTIONS.map((x,k)=>{ const on=k===recSec, ta=tabAdj(es,k), sz=idxSize(es); const ml=ta.x+(on?14:0), top=[0,80,142,208,290,353,418,498,562][k], rot=ta.r;
+    return `<button type="button" role="tab" class="rec-tab" data-sec="${k}" data-img="rec-index" data-tint aria-selected="${on}" style="left:${z(ml)};top:${z(top)};width:${z(sz.w)};height:${z(sz.h)};transform:rotate(${rot}deg);padding:0 ${z(8)} 0 ${z(36*sz.w/128)};border-radius:0 ${z(5)} ${z(5)} 0;background-color:${on?'var(--paper)':ic};box-shadow:${z(1)} ${z(2)} ${z(2)} rgba(0,0,0,0.16);gap:${z(2)}"><span style="font-family:var(--f-type);font-size:${z(sz.fs*11/13)}">${pad(k+1)}</span><span data-fit style="font-family:var(--f-narrow);font-weight:700;font-size:${z(sz.fs)};letter-spacing:.04em;white-space:nowrap;max-width:100%;min-width:0">${x[1]}</span></button>`; }).join('');
+  const tapesN=(d.tapes||[]).length;
+  /* 책상(폭 1194)과 오른쪽 인덱스 탭(1292까지)을 합친 폭이 본문 칸에 꼭 맞도록 --u 를 정함 → 폴더 왼쪽 = 본문 왼쪽 */
+  return `<div class="lay-desk${arr?' arr':''}" style="padding:calc(clamp(48px,7vw,96px) - 44px) 0 40px;${lookVars(look)}"><div class="ustage"><div class="stage" style="position:relative;width:${z(1194)};height:${z(990)}">
+  <div data-img="rec-folder-tab" data-tint style="position:absolute;left:${z(897)};top:${z(44)};width:${z(196)};height:${z(34)};background-color:${fc};border-radius:${z(6)} ${z(6)} 0 0;padding:${z(6)} ${z(10)} 0">
+    <div style="height:${z(22)};background:var(--lbl,#F6F6F4);display:flex;align-items:center;justify-content:space-between;padding:0 ${z(8)};font-family:var(--f-narrow);font-weight:700;font-size:${z(12)};letter-spacing:.06em;box-shadow:0 0 0 ${z(1)} rgba(0,0,0,0.06)"><span>${esc(shortName(nameOf(p)))}</span><span style="font-family:var(--f-type);font-weight:400;font-size:${z(11)}">${cn}</span></div></div>
+  <div data-img="rec-folder"${patAttr(look,z)} data-tint style="position:absolute;left:0;top:${z(70)};width:${z(1194)};height:${z(800)};background-color:${fc};box-shadow:${SH(z)}"><div class="deco" style="position:absolute;left:${z(596)};top:0;bottom:0;width:${z(2)};background:rgba(0,0,0,0.13);box-shadow:${z(1)} 0 0 rgba(255,255,255,0.25)"></div></div>
+  ${me?`<button class="mk" data-act="customise" style="position:absolute;left:${z(1100)};top:${z(52)};font-size:${z(11)}">[customise]</button>`:''}
+  ${back}
+  <div data-img="rec-under2" style="position:absolute;left:${z(640)};top:${z(106)};width:${z(540)};height:${z(764)};background:var(--und2,#DCE2E8);transform:rotate(1.7deg);box-shadow:${SH(z)}"></div>
+  <div data-img="rec-under1" style="position:absolute;left:${z(630)};top:${z(98)};width:${z(540)};height:${z(764)};background:var(--und1,#E4E4E1);transform:rotate(-1.1deg);box-shadow:${SH(z)}"></div>
+  <div role="tablist" aria-label="Record items" style="position:absolute;left:${z(1140)};top:${z(100)};width:${z(152)};height:${z(770)}">${tabs}</div>
+  <article data-img="rec-sheet" style="position:absolute;left:${z(622)};top:${z(92)};width:${z(540)};height:${z(764)};background:var(--paper);transform:rotate(0.5deg);box-shadow:${SH(z)};padding:${z(46)} ${z(34)} ${z(26)};color:#1C1C1C;font-family:var(--f-form);display:flex;flex-direction:column">${sheet(p,z,false,me)}</article>
+  <div data-img="rec-clip"${mv('clip')} class="deco-all" aria-hidden="true" style="position:absolute;${ms('clip')};width:${z(78)};height:${z(56)}"><svg viewBox="0 0 78 56" style="display:block;width:100%;height:100%"><path d="M24 22 L18 2 M54 22 L60 2" stroke="#B5B5B1" stroke-width="3" fill="none" stroke-linecap="round"></path><path d="M18 2 h42" stroke="#B5B5B1" stroke-width="3" stroke-linecap="round"></path><path d="M8 22 h62 l-6 30 h-50 z" fill="#1A1A1A"></path><path d="M12 25 h54" stroke="#3B3B3B" stroke-width="2"></path></svg></div>
+  <div data-img="rec-attach"${mv('attach')} style="position:absolute;${ms('attach')};width:${z(366)};height:${z(520)};background:var(--att,#F2F2EF);box-shadow:${SH(z)};padding:${z(20)} ${z(22)};color:#1C1C1C;font-family:var(--f-form)">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:${z(2)} solid #1C1C1C;padding-bottom:${z(5)};font-size:${z(9)};letter-spacing:.08em"><b style="font-size:${z(10.5)}">ATTACHMENT A — IMAGE</b><span>${cn}</span></div>
+    ${polaroid(p,z)}
+    <div style="margin-top:${z(14)};display:flex;justify-content:space-between;font-size:${z(8.5)};letter-spacing:.06em"><span>PHOTOGRAPH ${esc(ims[0]?.cap||'')}</span><span style="font-family:var(--f-type);font-size:${z(12)};letter-spacing:0">${esc(ims[0]?.date||'')}</span></div>
+    ${me&&!arr?`<button class="mk" data-act="replace-img" style="margin-top:${z(8)};font-size:${z(11)}">[replace image]</button>`:''}</div>
+  <div data-img="rec-print2"${mv('print2')} style="position:absolute;${ms('print2')};width:${z(196)};height:${z(236)};padding:${z(10)} ${z(10)} ${z(30)};background:#FBFBFA;box-shadow:${SH(z)}">
+    ${i1&&safeSrc(i1.src)?`<img src="${esc(safeSrc(i1.src))}" alt="${esc(i1.cap||'')}" draggable="false" style="display:block;width:100%;height:100%;object-fit:cover;filter:grayscale(.55) contrast(1.05)">`:`<div style="width:100%;height:100%;background:#9E9E9C;display:flex;align-items:flex-end;padding:${z(6)};font-size:${z(10)};color:#EEEEEC">[image 02]</div>`}
+    ${me&&!arr?`<button class="mk" data-act="add-img" style="position:absolute;left:${z(10)};bottom:${z(7)};font-size:${z(11)}">[add image]</button>`:''}</div>
+  <div${mv('tag')} aria-hidden="true" style="position:absolute;${ms('tag')};display:flex;flex-direction:column;align-items:center">
+    <svg class="deco" viewBox="0 0 30 46" style="width:${z(30)};height:${z(46)}"><path d="M15 46 C 4 30, 26 18, 12 0" fill="none" stroke="#5C5C5C" stroke-width="1"></path></svg>
+    <div data-img="rec-tag" style="width:${z(60)};height:${z(156)};background:var(--tag,#E8E8E5);box-shadow:${SH(z)};clip-path:polygon(22% 0,78% 0,100% 9%,100% 100%,0 100%,0 9%);display:flex;flex-direction:column;align-items:center;padding-top:${z(12)};gap:${z(10)}">
+      <span style="width:${z(9)};height:${z(9)};border-radius:50%;background:${fc};box-shadow:inset 0 ${z(1)} ${z(1)} rgba(0,0,0,0.3)"></span>
+      <span style="writing-mode:vertical-rl;font-family:var(--f-narrow);font-weight:700;font-size:${z(13)};letter-spacing:.1em">${cn}</span>
+      ${st?`<span style="writing-mode:vertical-rl;font-size:${z(10)};letter-spacing:.14em;color:var(--accent)">${esc(st)}</span>`:''}</div></div>
+  <div data-img="rec-card"${mv('card')} style="position:absolute;${ms('card')};width:${z(330)};height:${z(196)};background-color:var(--card,#FAFAF8);background-image:repeating-linear-gradient(to bottom,transparent 0,transparent ${z(25)},#C9D3DC ${z(25)},#C9D3DC ${z(26)});background-position:0 ${z(40)};box-shadow:${SH(z)};padding:${z(12)} ${z(18)};font-family:var(--f-type);font-size:${z(13)};line-height:${z(26)};color:#1C1C1C">
+    <div style="font-size:${z(11)};letter-spacing:.06em;line-height:1.4;border-bottom:${z(1.5)} solid var(--accent);padding-bottom:${z(8)};display:flex;justify-content:space-between"><span>${TT('ATTACHMENTS — {id}',{id:cn})}</span><span>1/1</span></div>
+    <div style="padding-top:${z(4)}">${TT('A . images ({n})',{n:ims.length})}</div><div>B . school reports</div><div>C . medical correspondence <span class="redact">sealed</span></div><div>${TT('D . media — recordings ({n})',{n:tapesN})}</div>
+    <span data-img="rec-paperclip" class="deco-all" aria-hidden="true" style="position:absolute;right:${z(26)};top:${z(-26)};width:${z(20)};height:${z(60)}">${clipSVG}</span></div>
+  ${cassetteLink(p, z, `position:absolute;${ms('cassette')}`, es, mv('cassette'))}
+  ${front}
+  </div></div></div>`;
+}
+function recMob(p, me, es){
+  const d=p.data, fc=fcolor(p), ic=icolor(p), cn=esc(d.caseNo||''), z=n=>n+'px', look=es.look||{};
+  return `<div class="lay-mob" style="padding:calc(clamp(48px,7vw,96px) + 28px) 0 40px;${lookVars(look)}">
+  <div data-img="rec-folder"${patAttr(look,n=>(n*.5)+'px')} data-tint style="background-color:${fc};padding:46px 14px 30px;position:relative;box-shadow:${SH(z)}">
+    <div data-img="rec-folder-tab" data-tint style="position:absolute;right:14px;top:-28px;width:170px;height:34px;background-color:${fc};border-radius:6px 6px 0 0;padding:6px 10px 0">
+      <div style="height:22px;background:var(--lbl,#F6F6F4);display:flex;align-items:center;justify-content:space-between;padding:0 8px;font-family:var(--f-narrow);font-weight:700;font-size:12px;letter-spacing:.06em"><span>${esc(shortName(nameOf(p)))}</span><span style="font-family:var(--f-type);font-weight:400;font-size:11px">${cn}</span></div></div>
+    ${me?`<div style="display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:flex-end;margin:-30px 0 14px;font-size:11px"><button class="mk" data-act="customise">[customise]</button><button class="mk" data-act="replace-img">[replace image]</button><button class="mk" data-act="add-img">[add image]</button></div>`:''}
+    <div data-img="rec-attach" style="width:80%;margin:0 auto;background:var(--att,#F2F2EF);transform:rotate(-2deg);box-shadow:${SH(z)};padding:16px 16px 20px;font-family:var(--f-form);color:#1C1C1C">
+      <div style="display:flex;justify-content:space-between;border-bottom:2px solid #1C1C1C;padding-bottom:5px;font-size:9px;letter-spacing:.08em"><b>ATTACHMENT A — IMAGE</b><span>${cn}</span></div>
+      <div style="max-width:100%;overflow:hidden">${polaroid(p,z).replace('width:252px','width:min(252px,100%)').replace('width:230px','width:100%')}</div></div>
+    <div role="tablist" aria-label="Record items" style="margin-top:34px;display:flex;gap:4px;overflow-x:auto;padding:0 2px">${SECTIONS.map((x,k)=>`<button type="button" role="tab" class="rec-mtab" data-sec="${k}" data-img="rec-index" data-tint aria-selected="${k===recSec}" style="background-color:${k===recSec?'var(--paper)':ic}">${x[1]}</button>`).join('')}</div>
+    <article data-img="rec-sheet" style="position:relative;background:var(--paper);box-shadow:${SH(z)};padding:26px 16px 18px;color:#1C1C1C;font-family:var(--f-form);display:flex;flex-direction:column;min-height:520px">${sheet(p,z,true,me)}</article>
+    <div style="margin-top:40px;display:flex;justify-content:center">${cassetteLink(p, z, 'position:relative;transform:rotate(-6deg)', es)}</div>
+  </div></div>`;
+}
+
+/* ----- 05 테이프 ----- */
+let tapeSel = 0, tapeId = '';
+pages.tapes = async id => {
+  const p = await api.get(id); if(!p) return notFound();
+  if(tapeId!==id){ tapeId=id; tapeSel=0; }
+  drawTapes(p);
+};
+const tapeBody = (t,i) => safeColor(t.body) || TAPE_BODIES[i % TAPE_BODIES.length];
+function bigTape(t, i, cn, es={}){
+  const m = MEDIA[t.medium] ? t.medium : 'cas', body = tapeBody(t,i), no = pad(i+1), title = esc(t.title||'Untitled'), date = esc(t.date||'');
+  const ts=es.tape||{}, lc=safeColor(t.lc)||safeColor(ts.lc)||'#F4F4F2', hf=tfont(t.font||ts.font), own=safeSrc(t.img), ds=own?` data-src="${esc(own)}"`:'', stk=tapeSticker(t.stk);
+  const screw = pos => `<span class="deco" style="position:absolute;${pos};width:8px;height:8px;border-radius:50%;background:#8A8A8A"></span>`;
+  const screws = screw('left:8px;top:8px')+screw('right:8px;top:8px')+screw('left:8px;bottom:8px')+screw('right:8px;bottom:8px');
+  const win = w => `<span class="deco" style="position:absolute;left:50%;top:54px;transform:translateX(-50%);width:${w}px;height:42px;border-radius:21px;background:#2A2A2A;display:flex;align-items:center;justify-content:space-between;padding:0 10px"><span style="width:24px;height:24px;border-radius:50%;border:3px solid #E6E6E3"></span><span style="width:46px;height:16px;background:#4A4A48"></span><span style="width:24px;height:24px;border-radius:50%;border:3px solid #E6E6E3"></span></span>`;
+  const base = 'position:relative;z-index:2;margin-left:24px;transform:rotate(-4deg);box-shadow:0 8px 16px rgba(0,0,0,0.3)';
+  if(m==='vhs') return `<div data-img="tape-vhs"${ds} aria-hidden="true" style="${base};width:330px;height:190px;background:${body};border-radius:6px">
+    <span style="position:absolute;left:20px;right:20px;top:14px;height:66px;background:${lc};border-radius:2px;color:#1C1C1C;padding:8px 12px;display:flex;flex-direction:column;justify-content:space-between">
+      <span style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span data-fit style="font-family:${hf};font-weight:700;color:var(--hink,inherit);font-size:26px;line-height:1.25;white-space:nowrap;min-width:0">${title}</span><span style="font-size:9px;white-space:nowrap">${cn} · ${no}</span></span>
+      <span style="display:flex;justify-content:space-between;border-top:1px solid #1C1C1C;padding-top:4px;font-size:9px"><span>VIDEO CASSETTE · SP</span><span>${date}</span></span></span>
+    <span class="deco" style="position:absolute;left:62px;right:62px;top:96px;height:58px;background:#2A2A2A;border:3px solid #101010;border-radius:4px;display:flex;align-items:center;justify-content:space-between;padding:0 14px"><span style="width:40px;height:40px;border-radius:50%;background:#4A4440;box-shadow:inset 0 0 0 8px #3B3632"></span><span style="width:40px;height:40px;border-radius:50%;background:#4A4440;box-shadow:inset 0 0 0 14px #3B3632"></span></span>
+    <span class="deco" style="position:absolute;left:18px;right:18px;bottom:12px;height:8px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 3px,transparent 3px 6px)"></span>${stk}</div>`;
+  if(m==='cd') return `<div data-img="tape-cd"${ds} aria-hidden="true" style="${base};width:236px;height:212px;background:linear-gradient(135deg,#EEF0F2,#C9CDD1);border:1px solid rgba(0,0,0,.25);border-radius:3px;overflow:hidden">
+    <span class="deco" style="position:absolute;left:0;top:0;bottom:0;width:16px;background:rgba(0,0,0,.12);border-right:1px solid rgba(0,0,0,.18)"></span>
+    <span style="position:absolute;left:26px;right:12px;top:12px;bottom:12px;background:${lc};color:#1C1C1C;padding:12px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 0 0 1px rgba(0,0,0,.08)">
+      <span data-fit style="font-family:${hf};font-weight:700;color:var(--hink,inherit);font-size:28px;line-height:1">${title}</span>
+      <span class="deco" style="align-self:center;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle,#F4F4F2 0 10px,#C9CCD0 11px 14px,#E4E6E8 15px,#D3D6DA 70%,#BFC3C7 100%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)"></span>
+      <span style="display:flex;justify-content:space-between;font-size:9px"><span>${cn} · ${no}</span><span>${date}</span></span></span>${stk}</div>`;
+  const mini = m==='mini', w = mini?220:300, h = mini?140:190;
+  return `<div data-img="tape-${m}"${ds} aria-hidden="true" style="${base};width:${w}px;height:${h}px;background:${body};border-radius:8px">${screws}
+    <span style="position:absolute;left:${mini?16:22}px;right:${mini?16:22}px;top:${mini?12:16}px;height:${mini?92:118}px;background:${lc};border-radius:3px;color:#1C1C1C">
+      <span style="position:absolute;left:12px;right:12px;top:8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span data-fit style="font-family:${hf};font-weight:700;color:var(--hink,inherit);font-size:${mini?20:26}px;line-height:1.25;white-space:nowrap;min-width:0">${title}</span><span style="font-size:9px;white-space:nowrap">${cn} · ${no}</span></span>
+      <span style="position:absolute;left:12px;right:12px;top:${mini?32:40}px;height:1px;background:#1C1C1C"></span>
+      <span class="deco" style="position:absolute;left:12px;top:${mini?44:64}px;font-family:var(--f-narrow);font-weight:700;font-size:${mini?20:28}px;line-height:1">A</span>
+      ${mini?`<span class="deco" style="position:absolute;left:50%;top:40px;transform:translateX(-50%);width:104px;height:32px;border-radius:16px;background:#2A2A2A;display:flex;align-items:center;justify-content:space-between;padding:0 8px"><span style="width:18px;height:18px;border-radius:50%;border:3px solid #E6E6E3"></span><span style="width:18px;height:18px;border-radius:50%;border:3px solid #E6E6E3"></span></span>`:win(148)}
+      <span style="position:absolute;right:12px;top:${mini?74:102}px;font-size:9px">${date}</span></span>
+    <span class="deco" style="position:absolute;left:${mini?48:66}px;right:${mini?48:66}px;bottom:0;height:${mini?24:34}px;background:rgba(0,0,0,0.35);clip-path:polygon(9% 0,91% 0,100% 100%,0 100%)"></span>${stk}</div>`;
+}
+function drawTapes(p){
+  const me=canEdit(p), d=loc(p.data), es=effStyle(p), ts=es.tape||{}, tapes=d.tapes||[], cn=esc(d.caseNo||''), n=tapes.length;
+  noteFonts(es); (p.data.tapes||[]).forEach(t=>{ if(t.font && FONTS[t.font]!==null && t.font in FONTS) wardFonts.add(t.font); }); loadFonts();
+  if(tapeSel>=n) tapeSel=Math.max(0,n-1);
+  const kinds=[...new Set(tapes.map(t=>MEDIA[t.medium]?t.medium:'cas'))];
+  const what = n ? TT('{n} '+(kinds.length===1?MEDIA[kinds[0]][1]:'recordings'),{n}) : TT('no recordings');
+  const offs=[[10,4],[4,10],[0,14],[12,2],[6,8],[2,12],[8,6],[14,0]];
+  const H={cas:[56,32,24],vhs:[64,38,26],mini:[46,26,20],cd:[40,24,18]};
+  const rows = tapes.map((t,i)=>{ const m=MEDIA[t.medium]?t.medium:'cas', on=i===tapeSel, o=offs[i%8], h=H[m], restricted=String(t.stamp||'').toUpperCase()==='RESTRICTED', dt=String(t.date||'');
+    return `<div role="listitem" style="padding-left:${o[0]}%;padding-right:${o[1]}%"><button type="button" class="tp-row" data-img="row-${m}" data-t="${i}" aria-pressed="${on}" aria-label="Tape ${pad(i+1)}, ${esc(t.title)}" style="height:${h[0]}px;transform:translateX(${on?'-24px':'0'})">
+      <span style="display:flex;align-items:center;height:100%;background:${tapeBody(t,i)};padding:0 12px;gap:12px"><span class="tp-lbl" style="height:${h[1]}px;background:${safeColor(t.lc)||safeColor(ts.lc)||'#F4F4F2'}"><span class="m">${cn} · ${pad(i+1)}</span><span class="t" data-fit style="font-size:${h[2]}px;font-family:${tfont(t.font||ts.font)};color:var(--hink,inherit)">${esc(t.title||'Untitled')}</span><span class="m" style="color:${dt.startsWith('[')?'#5C5C5C':'#1C1C1C'}">${esc(dt)}</span></span>
+      <span aria-hidden="true" style="width:6px;height:6px;border-radius:50%;background:${restricted?'var(--accent)':'transparent'}"></span></span></button></div>`; }).join('');
+  const t=tapes[tapeSel], m=t&&(MEDIA[t.medium]?t.medium:'cas');
+  const sheetH = t ? `<div style="flex:1 1 420px;max-width:480px;display:flex;flex-direction:column;align-items:flex-start">${bigTape(t,tapeSel,cn,es)}
+    <article data-img="tape-sheet" style="position:relative;z-index:1;margin-top:-40px;width:100%;background:var(--paper);box-shadow:0 1px 3px rgba(0,0,0,0.25);padding:64px 28px 26px;color:#1C1C1C;font-family:var(--f-form);transform:rotate(0.6deg)">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2.5px solid #1C1C1C;padding-bottom:6px"><b style="font-size:13px;letter-spacing:.06em">TRANSCRIPT OF RECORDING</b><span style="font-size:9px">FORM AR-4</span></div>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1.5px solid #1C1C1C;border-top:none">${[['TAPE',`${pad(tapeSel+1)} / ${pad(n)}`],[m==='cas'||m==='mini'?'SIDE':'MEDIUM',m==='cas'||m==='mini'?'A':MEDIA[m][2]],['DATE',esc(t.date||'')],['FILE',cn]].map(([k,v],j)=>`<div style="${j<3?'border-right:1px solid #1C1C1C;':''}padding:5px 8px 7px;min-width:0"><div style="font-size:8.5px;letter-spacing:.06em">${k}</div><div style="font-family:var(--f-type);font-size:14px;margin-top:3px;overflow-wrap:anywhere">${v}</div></div>`).join('')}</div>
+      <div style="margin-top:16px;display:grid;grid-template-columns:58px minmax(0,1fr);font-size:8.5px;letter-spacing:.06em;border-bottom:1px solid #1C1C1C;padding-bottom:4px"><span>TIME</span><span>CONTENT</span></div>
+      <div class="tr-grid">${(t.lines||[]).map(l=>`<span>${esc(l.time||'')}</span><span style="white-space:pre-wrap">${fmt(l.text)}</span>`).join('')}<span></span><span></span></div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:18px"><span style="font-size:8.5px;letter-spacing:.06em">TRANSCRIBED BY ________</span>
+        ${t.stamp?`<span aria-hidden="true" style="border:2px solid var(--accent);color:var(--accent);padding:2px 9px;font-family:var(--f-mono);font-weight:600;font-size:11px;letter-spacing:.16em;transform:rotate(-7deg);opacity:.8;mix-blend-mode:multiply">${esc(t.stamp)}</span>`:''}</div></article></div>` : '';
+  const f = mount('tapes','', `${header('wards')}<main class="mainw" style="${lookVars(es.look||{})}">
+    <div class="crumb"><span><a href="#file/${esc(p.id)}">← back</a>&nbsp;&nbsp;&nbsp;${TT(P_WARDS)}${cn}\\${TT('AUDIO')}\\</span><span>${esc(fileName(nameOf(p)))} · ${what}</span></div>
+    <div style="margin-top:clamp(48px,7vw,96px);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px 40px;border-bottom:1px solid var(--ink);padding-bottom:10px">
+      <div style="display:flex;align-items:baseline;gap:16px;flex-wrap:wrap"><span style="font-family:var(--f-narrow);font-weight:700;font-size:20px;letter-spacing:.03em">${TT('AUDIO — {id}',{id:cn})}</span><span style="font-family:var(--f-hand);font-size:24px;line-height:1">${esc(nameOf(p))}</span></div>
+      <span>${me?'<button class="mk" data-act="edit-tapes" style="margin-right:18px">[edit]</button>':''}${what}${kinds.length===1&&n?' · '+MEDIA[kinds[0]][2]:''} · ${TT('box {n} of {total}',{n:1,total:1})}</span></div>
+    <div style="padding-top:56px;display:flex;flex-wrap:wrap;gap:56px 64px;align-items:flex-start">
+      <div role="list" aria-label="Recordings for ${cn}" style="flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:4px">${rows}<p style="margin:18px 0 0;color:var(--muted)">${n?'select a recording':'nothing recorded yet'}</p></div>
+      ${sheetH}</div></main>${footer(txt('tapes-ft'), `${cn} · ${TT('box {n}',{n:1})}`)}`, es.images);
+  $$('[data-t]',f).forEach(b=>b.onclick=()=>{ tapeSel=+b.dataset.t; drawTapes(p); });
+  $('[data-act=edit-tapes]',f)?.addEventListener('click', ()=>editTapes(p));
+}
+
+/* ----- 06 공지 ----- */
+let noticeSel = 0;
+const noticesRaw = () => Array.isArray(S.notices) ? S.notices : DEFAULT_NOTICES;
+const notices = () => loc(noticesRaw());
+pages.notices = () => {
+  const list=notices(); if(noticeSel>=list.length) noticeSel=Math.max(0,list.length-1);
+  const tilts=['-0.6deg','0.4deg','-0.3deg','0.7deg','-0.5deg','0.3deg'], c=list[noticeSel];
+  const paras = c ? String(c.body||'').split(/\n\s*\n/).filter(x=>x.trim()) : [];
+  const fields = c ? String(c.fields||'').split('\n').filter(x=>x.trim()).map(l=>{ const i=l.indexOf('|'); return i<0?[l.trim(),'']:[l.slice(0,i).trim(),l.slice(i+1).trim()]; }) : [];
+  const f = mount('notices','', `${header('notices')}<main class="mainw">
+    <div class="crumb"><span><a href="#">← back</a>&nbsp;&nbsp;&nbsp;\\\\DOMUS\\NOTICES\\</span><span>${isAdmin()?'<button class="mk" data-act="edit-notice" style="margin-right:18px">[edit]</button>':''}${TT('{n} on file',{n:list.length})}</span></div>
+    <div class="n-body" style="padding-top:clamp(48px,7vw,96px);display:flex;flex-wrap:wrap;gap:56px 72px;align-items:flex-start">
+      <div class="n-rail" role="tablist" aria-label="Notices on file" style="flex:1 1 240px;max-width:300px;display:flex;flex-direction:column;gap:16px">${list.map((it,i)=>{ const on=i===noticeSel;
+        return `<button class="n-strip" type="button" role="tab" data-n="${i}" data-img="n-strip" aria-selected="${on}" style="width:100%;display:flex;align-items:flex-start;gap:16px;padding:16px 18px 18px;background:var(--paper);box-shadow:0 1px 2px rgba(0,0,0,0.2);color:var(--ink);text-align:left;transform:translateX(${on?'12px':'0'}) rotate(${tilts[i%6]});transition:transform 140ms ease-out">
+          <span style="font-family:var(--f-narrow);font-weight:700;font-size:28px;line-height:.9;color:${on?'var(--accent)':'var(--ink)'}">${i+1}</span>
+          <span style="display:flex;flex-direction:column;gap:6px"><span style="font-family:var(--f-type);font-style:italic;font-size:16px;line-height:1.15">${esc(it.kind)}</span><span style="font-family:var(--f-mono);font-size:10px;color:var(--muted)">${esc(it.ref)} · ${esc(it.dateShort)}</span></span></button>`; }).join('')}</div>
+      ${c?`<article class="n-letter" data-img="n-letter" style="flex:999 1 600px;min-width:0;max-width:720px;position:relative;min-height:960px;background:var(--paper);box-shadow:0 2px 5px rgba(0,0,0,0.22),0 24px 50px -30px rgba(0,0,0,0.4);padding:52px 64px 48px 72px;color:#1C1C1C;display:flex;flex-direction:column;transform:rotate(-0.4deg)">
+        <span class="deco" aria-hidden="true" style="position:absolute;left:24px;top:30%;width:12px;height:12px;border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 2px rgba(0,0,0,0.35)"></span>
+        <span class="deco" aria-hidden="true" style="position:absolute;left:24px;top:68%;width:12px;height:12px;border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 2px rgba(0,0,0,0.35)"></span>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px;font-family:var(--f-mono);font-size:10px;line-height:1.5">
+          <span class="seal" data-img="seal" style="width:46px;height:46px;color:#161616">${sealSVG('sealRing2')}</span>
+          <div style="text-align:right"><div style="font-family:var(--f-narrow);font-weight:700;font-size:15px;letter-spacing:.03em">DOMUS ORPHANAGE</div><div>OFFICE OF THE REGISTERED MANAGER</div><div>24, Domus Street, DoL Town</div></div></div>
+        <div class="n-type" style="margin-top:56px;font-family:var(--f-type);font-size:14px;line-height:1.7;display:flex;flex-direction:column;gap:18px">
+          <div style="display:flex;justify-content:space-between;gap:16px"><span>Ref. ${esc(c.ref)}</span><span>${esc(c.date)}</span></div>
+          <div style="font-weight:700;letter-spacing:.08em;margin-top:18px">${esc(c.subject)}</div><div>${esc(c.salutation)}</div>
+          ${paras.map(t=>`<p style="margin:0;white-space:pre-wrap">${fmt(t)}</p>`).join('')}
+          ${fields.length?`<div style="display:flex;flex-direction:column;padding-left:28px">${fields.map(([k,v])=>`<div style="display:flex;align-items:baseline;gap:6px"><span style="white-space:nowrap">${esc(k)}</span><span style="flex:1 1 auto;border-bottom:1.5px dotted #8A8A8A;transform:translateY(-4px)"></span><span style="text-align:right">${fmt(v)}</span></div>`).join('')}</div>`:''}</div>
+        <div class="n-sign" style="margin-top:auto;padding-top:56px;display:flex;justify-content:space-between;align-items:flex-end;gap:24px">
+          <div style="font-family:var(--f-type);font-size:14px;line-height:1.5"><div style="font-family:var(--f-hand);font-weight:700;font-size:36px;line-height:1;color:#22305F">${txt('sign')}</div><div>${txt('sign')}</div><div>${txt('sign-role')}</div></div>
+          ${c.stamp?`<span aria-hidden="true" style="border:2px solid var(--accent);color:var(--accent);padding:3px 12px;font-family:var(--f-mono);font-weight:600;font-size:14px;letter-spacing:.2em;transform:rotate(-8deg);opacity:.78;mix-blend-mode:multiply">${esc(c.stamp)}</span>`:''}</div></article>`:'<p class="mute">no notices on file</p>'}
+    </div></main>${footer(txt('notices-ft'), txt('office'))}`);
+  $$('[data-n]',f).forEach(b=>b.onclick=()=>{ noticeSel=+b.dataset.n; pages.notices(); });
+  $('[data-act=edit-notice]',f)?.addEventListener('click', ()=>editNotices());
+};
+
+/* ----- 07 NPC 스크립트 -----
+   내용은 하나(S.npcs)이고, 시안 네 가지 형식으로 바꿔 볼 수 있음:
+   viewer(07) · register(A) · explorer(B) · terminal(C). 형식을 정하면 관리자 패널에서 기본값과 전환 표시를 정함. */
+/* 형식: [키, 이름]. 화면에는 앞에 A · B · C · D가 차례로 붙음 */
+const SCRIPT_FORMATS = [['viewer','viewer'],['register','register'],['explorer','explorer'],['terminal','terminal']];
+const fmtLabel = k => { const i=SCRIPT_FORMATS.findIndex(x=>x[0]===k); return 'ABCD'[i]+' '+T(SCRIPT_FORMATS[i][1]); };
+const EV_FULL = '[Narration, as written in the game. A passage runs as long as it needs and keeps its own paragraph breaks — nothing is cut down to a summary.]\n\n[Second paragraph — setting, movement, what the ward sees and hears.]\n\nBAILEY: [line]\nWARD: [line]\nBAILEY: [line, as long as it runs]\n\n[Narration continues.]\n\nIF [condition]\n[The passage reads differently here.]\n\n> [choice] -> E02\n> [choice] -> E09';
+const EV = (group, full) => ({group, title:'[Event title]', where:'[location]', when:'[time]', needs:'[condition]', passage:full?'[name]':'', text:full?EV_FULL:'[Full text of the event.]\nBAILEY: [line]'});
+const DEFAULT_NPCS = [
+  {name:'BAILEY', role:'Caretaker, Domus Orphanage', place:'Domus Orphanage', edit:'[date]', source:'DoL (vanilla) [version]', 
+   profile:'[Who Bailey is, how Bailey runs the orphanage, what every ward should know — written out at whatever length it takes.]\n\n[More paragraphs as needed.]',
+   events:[EV('FIRST MEETING',1),EV('FIRST MEETING',1),...Array.from({length:6},()=>EV('RECURRING')),...Array.from({length:3},()=>EV('CONDITIONAL')),EV('DIALOGUE POOL'),EV('OUTCOMES'),EV('OUTCOMES')]},
+  ...[['ROBIN','Domus Orphanage'],['WHITNEY','School'],['KYLAR','School'],['SYDNEY','Temple'],['EDEN','Forest'],['ALEX','Farm'],['AVERY','Town'],['GREAT HAWK','Moor'],['BLACK WOLF','Forest'],['HARPER','Hospital'],['LEIGHTON','School']]
+    .map(([name,place])=>({name, role:'[ROLE]', place, edit:'', source:'', relations:'', profile:'', events:[]}))
+];
+const npcsRaw = () => Array.isArray(S.npcs) ? S.npcs : DEFAULT_NPCS;
+const npcs = () => loc(npcsRaw());
+const evId = k => 'E'+pad(k+1);
+const isWritten = n => !!(String(n.profile||'').trim() || (n.events||[]).length);
+const groupsOf = n => { const g=[]; (n.events||[]).forEach((e,k)=>{ const name=(e.group||'EVENTS').toUpperCase(); let x=g.find(y=>y.name===name); if(!x){ x={name,events:[]}; g.push(x); } x.events.push({...e, id:evId(k), k}); }); return g; };
+const meta = e => [e.where, e.when, e.needs&&TT('requires {x}',{x:e.needs},1), e.passage&&TT('passage {x}',{x:e.passage},1)].filter(x=>String(x||'').trim()).map(esc).join(' · ');
+let scriptSel = 0, scriptEv = 0, scriptQ = '';
+let scriptFmt = null;
+const fmtNow = () => { if(!scriptFmt){ try { scriptFmt=localStorage.getItem('domus-script-format'); } catch(e){} } const f=scriptFmt||S.scriptFormat||'viewer'; return SCRIPT_FORMATS.some(x=>x[0]===f)?f:'viewer'; };
+
+/* 본문 표기: 빈 줄 = 문단, "BAILEY: 대사", "IF 조건" 다음 줄들 = 조건 상자, "> 선택지 -> E05", [ 로 시작 = 빈칸 */
+function parseText(t){
+  const L=String(t||'').split('\n'), out=[]; let i=0; const say=/^([A-Z][A-Z0-9 .'’-]{0,15}):\s+(.*)$/, start=/^(IF\s|>|[A-Z][A-Z0-9 .'’-]{0,15}:\s)/;
+  while(i<L.length){ const l=L[i]; let m;
+    if(!l.trim()){ i++; continue; }
+    if(/^IF\s/i.test(l)){ const body=[]; i++; while(i<L.length&&L[i].trim()&&!/^>/.test(L[i])){ body.push(L[i]); i++; } out.push({k:'if',cond:l.replace(/^IF\s+/i,''),text:body.join('\n')}); continue; }
+    if((m=l.match(/^>\s*(.*?)\s*(?:->|→)\s*(E\d+)\s*$/i))){ out.push({k:'ch',text:m[1],to:m[2].toUpperCase()}); i++; continue; }
+    if((m=l.match(/^>\s*(.*)$/))){ out.push({k:'ch',text:m[1],to:''}); i++; continue; }
+    if((m=l.match(say))){ out.push({k:'say',who:m[1].trim(),text:m[2]}); i++; continue; }
+    const p=[l]; i++; while(i<L.length&&L[i].trim()&&!start.test(L[i])){ p.push(L[i]); i++; } out.push({k:'p',text:p.join('\n')});
+  }
+  return out;
+}
+/* 문서형(A·B) 본문 */
+function blocksHTML(t, pre, onChoice){
+  const bl=parseText(t); let h='', inCh=false;
+  for(const b of bl){
+    if(b.k!=='ch' && inCh){ h+='</div>'; inCh=false; }
+    if(b.k==='p') h+=`<p>${fmt(b.text)}</p>`;
+    else if(b.k==='say') h+=`<div class="${pre}-say"><span class="${pre==='a'?'a-who':''}">${esc(b.who)}</span><span>${fmt(b.text)}</span></div>`;
+    else if(b.k==='if') h+=`<div style="margin:14px 0;padding:12px 14px;border:1px dashed var(--faint);max-width:72ch"><div class="${pre==='a'?'a-meta':''}" style="color:var(--ink)">${esc(T('IF'))} ${fmt(b.cond)}</div><div style="margin-top:4px">${fmt(b.text)}</div></div>`;
+    else { if(!inCh){ h+=`<div style="margin-top:18px;border-top:1px solid var(--ink);max-width:72ch">`; inCh=true; }
+      h+= pre==='a' ? `<button class="a-choice" ${b.to?`data-goto="${esc(b.to)}"`:''}><span>▸</span><span style="flex:1 1 auto">${fmt(b.text)}</span><span>${b.to?'→ '+esc(b.to):''}</span></button>`
+        : `<button class="b-item" ${b.to?`data-goto="${esc(b.to)}"`:''} style="grid-template-columns:2ch minmax(0,1fr) auto"><span>▸</span><span>${fmt(b.text)}</span><span>${b.to?'→ '+esc(b.to):''}</span></button>`; }
+  }
+  if(inCh) h+='</div>';
+  return h;
+}
+/* 줄 단위(07 · C) 본문: [{t, b(굵게), href}] */
+function textLines(t){
+  const out=[]; let ch=0;
+  for(const b of parseText(t)){
+    if(b.k!=='ch') ch=0;
+    if(b.k==='p'){ b.text.split('\n').forEach(l=>out.push({t:l})); out.push({t:''}); }
+    else if(b.k==='say') out.push({t:b.who.padEnd(9,' ')+b.text});
+    else if(b.k==='if'){ if(out.length && out[out.length-1].t) out.push({t:''}); out.push({t:T('IF')+' '+b.cond, b:1}); b.text.split('\n').forEach(l=>out.push({t:'         '+l})); out.push({t:''}); }
+    else { if(!ch){ if(out.length && out[out.length-1].t) out.push({t:''}); out.push({t:'CHOICES', b:1}); } ch++; out.push({t:`  ${ch}  ${b.text}${b.to?'  -> '+b.to:''}`}); }
+  }
+  while(out.length && !out[out.length-1].t) out.pop();
+  return out;
+}
+/* 스크립트는 게임 내용을 정리한 것이라 고아와의 관계는 넣지 않음 */
+function relLines(){ return []; }
+function relHTML(){ return ''; }
+const lineHTML = l => { const s=String(l.t); if(l.href) return `<a href="${esc(l.href)}" style="text-decoration:underline">${esc(s)}</a>`; if(l.link) return `<span style="text-decoration:underline">${esc(s)}</span>`;
+  if(!s.trim()) return '&nbsp;'; const g=s.trim().startsWith('['); return `<span style="white-space:pre-wrap;${l.b?'font-weight:600;letter-spacing:.1em;color:var(--ink);':g?'color:var(--muted);':''}">${g?esc(s):fmt(s)}</span>`; };
+
+pages.script = (id) => {
+  const list=npcs(); const f0=fmtNow();
+  if(id!==undefined && id!=='' && !isNaN(+id)) { const k=Math.max(0,Math.min(list.length-1,+id)); if(k!==scriptSel){ scriptSel=k; scriptEv=0; } }
+  else if(f0==='register'||f0==='terminal') scriptSel=-1;
+  if(scriptSel>=list.length) scriptSel=list.length-1;
+  const showSw = S.scriptSwitch!==false || isAdmin();
+  const sw = showSw ? `<label class="fmt-sw"><span>format:</span><span class="fmt-sel"><select data-fmtsel aria-label="Format">${SCRIPT_FORMATS.map(([k])=>`<option value="${k}" ${k===f0?'selected':''}>${esc(fmtLabel(k))}</option>`).join('')}</select></span></label>` : '';
+  const ed = isAdmin() ? `<span style="display:inline-flex;gap:12px"><a class="mk" href="#write/new">[+ new NPC]</a>${scriptSel>=0?`<a class="mk" href="#write/${scriptSel}">[write]</a>`:''}<button class="mk" data-act="edit-script">[settings]</button></span>` : '';
+  const body = f0==='register' ? scriptA(list) : f0==='explorer' ? scriptB(list) : f0==='terminal' ? scriptC(list) : scriptV(list);
+  const f = mount('script','', `${header('script')}<main class="mainw">
+    <div class="crumb"><span><a href="${scriptSel>=0&&(f0==='register'||f0==='terminal')?'#script':'#'}">← back</a>&nbsp;&nbsp;&nbsp;${body.path.replace(P_SCRIPTS,()=>TT(P_SCRIPTS))}</span><span style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px">${ed}${sw}<span>${body.note}</span></span></div>
+    ${body.html}</main>${footer(txt('script-ft'), txt('office'))}`);
+  $('[data-fmtsel]',f)?.addEventListener('change',e=>{ scriptFmt=e.target.value; try { localStorage.setItem('domus-script-format',scriptFmt); } catch(e){} if(scriptSel<0) scriptSel=0; pages.script(location.hash.split('/')[1]); });
+  $('[data-act=edit-script]',f)?.addEventListener('click', ()=>editScriptSettings());
+  $$('[data-npc]',f).forEach(b=>b.onclick=()=>{ const k=+b.dataset.npc; if(location.hash==='#script/'+k){ scriptSel=k; scriptEv=0; pages.script(k); } else { scriptSel=k; scriptEv=0; location.hash='#script/'+k; } });
+  $$('[data-ev]',f).forEach(b=>b.onclick=()=>{ scriptEv=+b.dataset.ev; scriptQ=''; pages.script(scriptSel); });
+  $$('[data-goto]',f).forEach(b=>b.onclick=()=>{ const k=+b.dataset.goto.slice(1)-1; if(f0==='register'){ document.getElementById('ev-'+k)?.scrollIntoView({behavior:'smooth'}); } else { scriptEv=k+1; pages.script(scriptSel); } });
+  $$('[data-jump]',f).forEach(b=>b.onclick=()=>document.getElementById(b.dataset.jump)?.scrollIntoView({behavior:'smooth'}));
+  body.bind && body.bind(f);
+};
+
+/* 07 · viewer: 왼쪽 목록 + 줄 번호가 붙은 본문 한 장 */
+function scriptV(list){
+  if(scriptSel<0) scriptSel=0;
+  const c=list[scriptSel]||{}, no=pad(scriptSel+1,3), L=[];
+  L.push({t:'PROFILE',b:1}); (String(c.profile||'').trim()?textLines(c.profile):[{t:'[not written]'}]).forEach(x=>L.push(x)); L.push({t:''});
+  const rl=relLines(c); if(rl.length){ L.push({t:'RELATIONS',b:1}); rl.forEach(x=>L.push(x)); L.push({t:''}); }
+  groupsOf(c).forEach(g=>{ L.push({t:g.name,b:1}); g.events.forEach(e=>{ L.push({t:`${e.id}  ${e.title}`}); const m=meta(e); if(m) L.push({t:m.replace(/&amp;/g,'&'), g:1}); textLines(e.text).forEach(x=>L.push(x)); L.push({t:''}); }); });
+  if(c.source){ L.push({t:'NOTES',b:1}); L.push({t:TT('Source: {x}',{x:c.source},1)}); }
+  while(L.length && !L[L.length-1].t) L.pop();
+  return { path:'\\\\DOMUS\\RECORDS\\SCRIPTS\\', note:TT('npc scripts · {n} entries',{n:pad(list.length)}), html:`<div style="padding-top:clamp(48px,7vw,96px);display:flex;flex-wrap:wrap;gap:32px 40px;align-items:flex-start">
+    <div role="tablist" aria-label="NPC scripts" aria-orientation="vertical" style="flex:1 1 220px;max-width:280px;display:flex;flex-direction:column">
+      <div style="padding:0 10px 6px;border-bottom:1px solid var(--ink);font-size:10px;letter-spacing:.08em;color:var(--muted)">NPC INDEX</div>
+      ${list.map((n,k)=>{ const on=k===scriptSel; return `<button type="button" role="tab" class="srow" data-npc="${k}" aria-selected="${on}" style="display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;min-height:44px;padding:0 10px;border-bottom:1px dotted #8A8A8A;background:${on?'var(--ink)':'transparent'};color:${on?'var(--bg)':isWritten(n)?'var(--ink)':'var(--muted)'};font-size:11px;letter-spacing:.02em;text-align:left"><span>${pad(k+1,3)}</span><span style="font-weight:600">${esc(n.name)}</span></button>`; }).join('')}</div>
+    <section role="tabpanel" aria-label="Script viewer" data-img="s-panel" style="flex:999 1 620px;min-width:0;border:1px solid var(--ink);background:var(--paper)">
+      <div style="background:var(--ink);color:var(--bg);padding:8px 14px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:11px;letter-spacing:.06em"><span>${TT('RCS / SCRIPT VIEWER — {no} / {name}',{no,name:esc(c.name)})}</span><span>READ ONLY</span></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));border-bottom:1px solid var(--ink);font-size:11px">${[['NPC',c.name],['ROLE',c.role],['LOCATION',c.place],['LAST EDIT',c.edit||'—']].map(([k,v],j)=>`<div style="padding:10px 14px;${j<3?'border-right:1px solid var(--line);':''}"><div style="font-size:10px;letter-spacing:.08em;color:var(--muted)">${k}</div><div style="margin-top:3px;${j===3?'color:var(--muted)':''}">${esc(v)}</div></div>`).join('')}</div>
+      <div style="padding:14px 0 18px;font-size:12px;line-height:24px">${L.map((l,k)=>`<div style="display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 14px;padding-right:18px"><span style="text-align:right;color:var(--faint);font-size:11px">${pad(k+1,3)}</span>${l.g?`<span style="color:var(--muted)">${esc(l.t)}</span>`:lineHTML(l)}</div>`).join('')}</div>
+      <div style="border-top:1px solid var(--line);padding:8px 14px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;font-size:10px;letter-spacing:.06em;color:var(--muted)"><span>${TT('END OF ENTRY · {no}',{no})}</span><span>${TT('{n} LINES',{n:pad(L.length)})}</span></div></section></div>` };
+}
+
+/* A · register: 이름 등록부(A1) → 한 NPC를 위에서 아래로 읽는 문서(A2) */
+function scriptA(list){
+  if(scriptSel<0){
+    const letters=[...new Set(list.map(n=>String(n.name||'?')[0].toUpperCase()))].sort(), written=list.filter(isWritten).length;
+    const lastK=list.findIndex(n=>n.edit&&n.edit!=='—');
+    const rows=letters.map(L=>`<section id="reg-${esc(L)}" aria-label="${esc(L)}" style="display:grid;grid-template-columns:56px minmax(0,1fr);border-top:1px solid var(--ink)"><div style="padding-top:8px;font-family:var(--f-narrow);font-weight:700;font-size:28px;line-height:1">${esc(L)}</div><div>${list.map((n,k)=>({n,k})).filter(x=>String(x.n.name||'?')[0].toUpperCase()===L).map(({n,k})=>{ const w=isWritten(n);
+      return `<button class="a-row" data-npc="${k}" data-find="${esc((n.name+' '+n.place).toLowerCase())}" style="${w?'':'color:var(--muted)'}"><span>${pad(k+1,3)}</span><b style="${w?'font-weight:600':'font-weight:400'}">${esc(n.name)}</b><span class="a-hide">${esc(n.place)}</span><span>${w?TT('{n} events',{n:(n.events||[]).length}):'not yet'}</span><span aria-hidden="true">${w?'→':''}</span></button>`; }).join('')}</div></section>`).join('');
+    return { path:'\\\\DOMUS\\RECORDS\\SCRIPTS\\', note:TT('npc scripts · {n} entries',{n:pad(list.length)}), html:`<div class="a-split" style="padding-top:clamp(48px,7vw,96px)">
+      <div style="display:flex;flex-direction:column;gap:28px">
+        <h1 style="margin:0;font-family:var(--f-narrow);font-weight:700;font-size:clamp(36px,4.2vw,56px);line-height:.95;letter-spacing:.01em">NPC SCRIPT<br>REGISTER</h1>
+        <p style="margin:0;max-width:34ch;color:var(--muted);line-height:1.6">One entry per character. Each entry holds the full script — every event, line and branch — in a single document you read top to bottom.</p>
+        <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:10px;letter-spacing:.08em;color:var(--muted)">FIND A NAME OR PLACE</span><input type="search" class="a-in" id="aFind"></label>
+        <nav class="a-letters" aria-label="Letters">${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(L=>letters.includes(L)?`<button data-jump="reg-${L}">${L}</button>`:`<span>${L}</span>`).join('')}</nav>
+        <dl style="margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 20px;padding-top:14px;border-top:1px solid var(--line)"><dt class="mute">ENTRIES</dt><dd style="margin:0">${pad(list.length)}</dd><dt class="mute">WRITTEN</dt><dd style="margin:0">${pad(written)}</dd><dt class="mute">LAST EDIT</dt><dd style="margin:0">${lastK>=0?`${pad(lastK+1,3)} ${esc(list[lastK].name)} · ${esc(list[lastK].edit)}`:'—'}</dd></dl></div>
+      <div id="aRows">${rows}</div></div>`,
+      bind:f=>{ $('#aFind',f).oninput=e=>{ const q=e.target.value.trim().toLowerCase(); $$('#aRows .a-row',f).forEach(r=>r.style.display=!q||r.dataset.find.includes(q)?'':'none'); }; } };
+  }
+  const c=list[scriptSel], gs=groupsOf(c), no=pad(scriptSel+1,3), n=(c.events||[]).length;
+  const art=e=>`<article id="ev-${e.k}" data-find style="padding:26px 0 30px;border-top:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px"><span style="font-family:var(--f-mono);font-size:12px">${e.id}</span><h3 style="margin:0;font-family:var(--f-narrow);font-weight:700;font-size:22px;letter-spacing:.01em">${fmt(e.title)}</h3></div>${meta(e)?`<div class="a-meta" style="margin:6px 0 20px">${meta(e)}</div>`:'<div style="height:14px"></div>'}<div class="a-text">${blocksHTML(e.text,'a')}</div></article>`;
+  const sec=(i,name,right,inner)=>`<section id="g-${i}" style="margin-top:44px"><h2 class="a-h2"><span>${pad(i)}&nbsp;&nbsp;${esc(name)}</span><span style="font-weight:400;color:var(--muted)">${right}</span></h2>${inner}</section>`;
+  return { path:`\\\\DOMUS\\RECORDS\\SCRIPTS\\${no}-${esc(String(c.name).replace(/\s+/g,'-'))}\\`, note:TT('entry {no} · {n} events · read in full',{no,n:pad(n)}), html:`<div class="a-read" style="padding-top:clamp(48px,7vw,96px)">
+    <aside aria-label="Contents" class="a-toc"><div style="padding:0 8px 6px;border-bottom:1px solid var(--ink);font-size:10px;letter-spacing:.08em;color:var(--muted)">CONTENTS</div>
+      <label style="display:flex;align-items:center;gap:8px;padding:10px 8px 4px"><span style="color:var(--muted);white-space:nowrap">find:</span><input type="search" id="aFind2" class="a-in" style="height:26px;border-bottom-color:var(--faint);font-size:11px"></label>
+      <nav aria-label="Events" style="display:flex;flex-direction:column"><button data-jump="g-1" style="margin-top:10px;font-weight:600"><span>01</span><span>PROFILE</span></button>
+        ${gs.map((g,i)=>`<button data-jump="g-${i+2}" style="margin-top:10px;font-weight:600"><span>${pad(i+2)}</span><span>${esc(g.name)}</span></button>${g.events.map(e=>`<button data-jump="ev-${e.k}" style="color:var(--muted)"><span>${e.id}</span><span>${esc(e.title)}</span></button>`).join('')}`).join('')}</nav>
+      <button data-jump="top-entry" style="margin-top:18px;color:var(--muted);grid-template-columns:1fr">↑ top of entry</button></aside>
+    <div style="min-width:0"><header id="top-entry" style="display:flex;flex-direction:column;gap:14px"><span style="font-size:11px;color:var(--muted)">${TT('ENTRY {no}',{no})}</span>
+      <h1 style="margin:0;font-family:var(--f-narrow);font-weight:700;font-size:clamp(44px,5.4vw,76px);line-height:.9;letter-spacing:.01em">${esc(c.name)}</h1>
+      <dl style="margin:6px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-top:1px solid var(--ink);border-bottom:1px solid var(--ink)">${[['ROLE',esc(c.role)],['LOCATION',esc(c.place)],['EVENTS',pad(n)],['LAST EDIT',`<span class="mute">${esc(c.edit||'—')}${c.source?' · '+TT('Source: {x}',{x:esc(c.source)}):''}</span>`]].map(([k,v])=>`<div style="padding:8px 12px 8px 0"><dt style="font-size:10px;letter-spacing:.08em;color:var(--muted)">${k}</dt><dd style="margin:3px 0 0">${v}</dd></div>`).join('')}</dl></header>
+      ${sec(1,'PROFILE','entry text',`<div class="a-text" style="padding-top:22px">${String(c.profile||'').trim()?blocksHTML(c.profile,'a'):'<p class="ph-t">[not written]</p>'}</div>`)}
+      ${gs.map((g,i)=>sec(i+2,g.name,TT('{n} events',{n:pad(g.events.length)}),g.events.map(art).join(''))).join('')}</div></div>`,
+    bind:f=>{ $('#aFind2',f).oninput=e=>{ const q=e.target.value.trim().toLowerCase(); $$('article[data-find]',f).forEach(a=>a.style.display=!q||a.textContent.toLowerCase().includes(q)?'':'none'); }; } };
+}
+
+/* B · explorer: 목록 · 사건 · 본문 세 칸, 찾기는 모든 NPC에서 */
+function scriptB(list){
+  if(scriptSel<0) scriptSel=0;
+  const c=list[scriptSel], gs=groupsOf(c), no=pad(scriptSel+1,3);
+  const evs=c.events||[]; if(scriptEv>evs.length) scriptEv=0;
+  const curG = scriptEv===0 ? null : gs.find(g=>g.events.some(e=>e.k===scriptEv-1));
+  const cur = scriptEv===0 ? null : {...evs[scriptEv-1], id:evId(scriptEv-1), k:scriptEv-1};
+  const tree = list.map((n,k)=>{ const on=k===scriptSel; const head=`<button type="button" class="b-item" data-npc="${k}" style="grid-template-columns:2ch minmax(0,1fr) auto;${on?'font-weight:600':isWritten(n)?'':'color:var(--muted)'}"><span>${on?'▾':'▸'}</span><span style="color:var(--ink)">${pad(k+1,3)} ${esc(n.name)}</span><span style="font-weight:400;color:var(--muted)">${(n.events||[]).length}</span></button>`;
+    if(!on) return head;
+    return head + `<button type="button" class="b-item" data-ev="0" aria-pressed="${scriptEv===0}" style="grid-template-columns:2ch minmax(0,1fr) auto;padding-left:28px"><span>${scriptEv===0?'▾':'▸'}</span><span>PROFILE</span><span>0</span></button>`
+      + gs.map(g=>{ const o=curG===g; return `<button type="button" class="b-item" data-ev="${g.events[0].k+1}" aria-pressed="${o}" style="grid-template-columns:2ch minmax(0,1fr) auto;padding-left:28px"><span>${o?'▾':'▸'}</span><span>${esc(g.name)}</span><span>${g.events.length}</span></button>`; }).join(''); }).join('');
+  const evList = curG ? curG.events.map(e=>`<button type="button" class="b-item" data-ev="${e.k+1}" aria-pressed="${e.k===scriptEv-1}" style="grid-template-columns:4ch minmax(0,1fr) auto;column-gap:12px;min-height:40px"><span>${e.id}</span><span>${fmt(e.title)}</span><span style="opacity:.75">${fmt(e.where)}</span></button>`).join('') : `<div style="padding:12px;color:var(--muted)">entry text only — read it in the text pane.</div>`;
+  let text, nlines;
+  if(cur){ const leads=parseText(cur.text).filter(b=>b.k==='ch'&&b.to).map(b=>b.to); const from=evs.map((e,k)=>({k,to:parseText(e.text).filter(b=>b.k==='ch').map(b=>b.to)})).filter(x=>x.to.includes(cur.id)).map(x=>evId(x.k));
+    nlines=String(cur.text||'').split('\n').length;
+    text=`<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding-bottom:10px;border-bottom:1px solid var(--ink)"><span style="font-weight:600">${cur.id}</span><span style="font-family:var(--f-narrow);font-weight:700;font-size:20px;letter-spacing:.01em">${fmt(cur.title)}</span></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 16px;padding:10px 0 16px;color:var(--muted)">${[['WHERE',cur.where],['WHEN',cur.when],['NEEDS',cur.needs],['PASSAGE',cur.passage]].filter(x=>String(x[1]||'').trim()).map(([k,v])=>`<span>${esc(T(k))} ${esc(v)}</span>`).join('')}</div>
+      ${blocksHTML(cur.text,'b')}${from.length||leads.length?`<div style="margin-top:18px;color:var(--muted)">${from.length?'LINKED FROM '+from.join(', '):''}${from.length&&leads.length?' · ':''}${leads.length?'LEADS TO '+leads.join(', '):''}</div>`:''}`; }
+  else { nlines=String(c.profile||'').split('\n').length; text=`<div style="padding-bottom:10px;border-bottom:1px solid var(--ink);font-family:var(--f-narrow);font-weight:700;font-size:20px">PROFILE</div><div style="padding:10px 0 16px;color:var(--muted)">${esc(T('ROLE'))} ${esc(c.role)} · ${esc(T('LOCATION'))} ${esc(c.place)}</div>${String(c.profile||'').trim()?blocksHTML(c.profile,'b'):'<p class="ph-t">[not written]</p>'}${relHTML(c)?`<div style="margin-top:18px"><span class="mute">RELATIONS</span><br>${relHTML(c)}</div>`:''}`; }
+  const where = cur ? `${esc(curG.name)} › ${cur.id}` : 'PROFILE';
+  let results='';
+  if(scriptQ){ const q=scriptQ.toLowerCase(), hits=[];
+    list.forEach((n,k)=>{ (n.events||[]).forEach((e,j)=>{ const all=[e.title,e.where,e.when,e.needs,e.passage,e.text].join('\n'); const i=all.toLowerCase().indexOf(q); if(i>=0) hits.push({k,j,n,e,snip:all.slice(Math.max(0,i-40),i+q.length+40)}); });
+      const pi=String(n.profile||'').toLowerCase().indexOf(q); if(pi>=0) hits.push({k,j:-1,n,e:{title:'PROFILE',group:''},snip:String(n.profile).slice(Math.max(0,pi-40),pi+q.length+40)}); });
+    const mark=s=>esc(s).replace(new RegExp(scriptQ.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/&/g,'&amp;').replace(/</g,'&lt;'),'gi'),m=>`<mark>${m}</mark>`);
+    results=`<div class="b-head"><span>${TT('{n} HITS',{n:hits.length})}</span><span><button class="lk" data-clear style="text-decoration:underline">close search</button></span></div><div class="b-scroll" style="max-height:640px">${hits.map(h=>`<button class="b-res" data-hit="${h.k}:${h.j}"><span style="font-weight:600">${h.j>=0?evId(h.j):'PRO'}</span><span class="b-hide" style="color:var(--muted)">${pad(h.k+1,3)} ${esc(h.n.name)}</span><span><span style="display:block">${esc(h.e.title)}</span><span class="ph-t">…${mark(h.snip)}…</span></span></button>`).join('')||'<div style="padding:12px;color:var(--muted)">no hits.</div>'}</div>`; }
+  return { path:`\\\\DOMUS\\RECORDS\\SCRIPTS\\${esc(String(c.name).replace(/\s+/g,'-'))}\\${cur?esc(curG.name.replace(/\s+/g,'-')):'PROFILE'}\\`, note:TT('explorer · {n} entries',{n:pad(list.length)}), html:`<div style="padding-top:clamp(48px,7vw,96px)"><section class="b-win" data-img="s-panel" aria-label="Script explorer">
+    <div class="b-bar"><span>${esc(T(scriptQ?'RCS SCRIPT EXPLORER — SEARCH':'RCS SCRIPT EXPLORER'))}</span><span>${esc(c.name)} › ${where}</span><span>READ ONLY</span></div>
+    <form class="b-tool" id="bFind"><label style="display:flex;align-items:center;gap:8px;flex:1 1 260px"><span>find:</span><input type="search" class="b-in" id="bQ" value="${esc(scriptQ)}" aria-label="Search all entries"></label><span class="mute">in: all entries ↵</span></form>
+    ${scriptQ?results:`<div class="b-panes">
+      <div class="b-pane"><div class="b-head"><span>ENTRIES</span><span>${pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div></div>
+      <div class="b-pane"><div class="b-head"><span>${cur?esc(curG.name):'PROFILE'}</span><span>${cur?TT('{n} events',{n:pad(curG.events.length)}):''}</span></div><div class="b-scroll">${evList}</div></div>
+      <div class="b-pane"><div class="b-head"><span>${TT('TEXT · {id}',{id:cur?cur.id:esc(T('PROFILE'))})}</span><span>${TT('{n} lines',{n:pad(nlines)})}</span></div><div class="b-scroll"><div class="b-text">${text}</div></div></div></div>`}
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:5px 12px;border-top:1px solid var(--ink);color:var(--muted)"><span>${no} ${esc(c.name)} › ${where}</span><span>read only</span></div></section></div>`,
+    bind:f=>{ $('#bFind',f).onsubmit=e=>{ e.preventDefault(); scriptQ=$('#bQ',f).value.trim(); pages.script(scriptSel); };
+      $('[data-clear]',f)?.addEventListener('click',()=>{ scriptQ=''; pages.script(scriptSel); });
+      $$('[data-hit]',f).forEach(b=>b.onclick=()=>{ const [k,j]=b.dataset.hit.split(':').map(Number); scriptQ=''; scriptSel=k; scriptEv=j+1; location.hash='#script/'+k; pages.script(k); }); } };
+}
+
+/* C · terminal: 데이터셋 목록(C1) → 한 사건씩 읽는 BROWSE(C2) */
+function scriptC(list){
+  const now=new Date(), stamp=`${pad(now.getDate())} ${['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][now.getMonth()]} ${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const who = auth?'ADMIN':'GUEST';
+  const dash = '<div class="pre dim" aria-hidden="true" style="overflow:hidden">'+'-'.repeat(220)+'</div>';
+  const stars = t => `<div class="pre dim stars" aria-hidden="true"><span>****** </span><i>${'*'.repeat(140)}</i><span> ${t} </span><i style="direction:rtl">${'*'.repeat(140)}</i></div>`;
+  const ds = n => 'RCS.SCRIPT.'+String(n.name||'').toUpperCase().replace(/[^A-Z0-9]+/g,'');
+  const top = (title,right,scroll) => `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 3ch;padding:4px 2ch;background:var(--ink);color:var(--bg)"><span class="pre">${TT('RCS  DOMUS RECORDS CONTROL SYSTEM')}</span><span class="pre hide-s">${TT('SCRIPT LIBRARY · VOL DOM001')}</span><span class="pre">${TT('TERM 04 · {who} · {time}',{who,time:stamp})}</span></div>
+    <div style="padding:10px 2ch 0;display:flex;flex-direction:column"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 3ch"><span class="pre" style="font-weight:600">${title}</span><span class="pre">${right}</span></div>
+    <form id="cCmd" style="display:flex;flex-wrap:wrap;align-items:center;gap:0 3ch;margin:0"><label style="flex:1 1 30ch;min-width:0;display:flex;align-items:center"><span class="pre">${TT('COMMAND ===>')} </span><input class="cmd" id="cIn" type="text" spellcheck="false" autocomplete="off" aria-label="Command"></label><span class="pre">${TT('SCROLL ===>')} <span style="text-decoration:underline">${TT(scroll)}</span></span></form></div>`;
+  const keys = ks => `<nav aria-label="Function keys" style="display:flex;flex-wrap:wrap;gap:0 1ch;padding:2px 1ch;border-top:1px solid var(--ink)">${ks.map(([l,a])=>`<button type="button" class="fk" data-fk="${a}">${TT(l)}</button>`).join('')}</nav>`;
+  const bindCmd = (f, extra) => { $('#cCmd',f).onsubmit=e=>{ e.preventDefault(); const v=$('#cIn',f).value.trim(); if(!v) return; const u=v.toUpperCase().replace(/^(B|BROWSE)\s+/,'');
+      if(extra && extra(u)) return;
+      const k = /^\d+$/.test(u) ? +u-1 : list.findIndex(n=>ds(n).endsWith(u.replace(/[^A-Z0-9]/g,'')) || String(n.name).toUpperCase()===u);
+      if(k>=0 && k<list.length){ scriptEv=0; location.hash='#script/'+k; } else { const m=$('#cMsg',f); if(m) m.textContent=TT('RCS0404E  {x} NOT FOUND.',{x:v.toUpperCase()},1); } };
+    $$('[data-fk]',f).forEach(b=>b.onclick=()=>{ const a=b.dataset.fk;
+      if(a==='exit') location.hash = scriptSel>=0 ? '#script' : '#';
+      else if(a==='find') $('#cIn',f).focus();
+      else if(a==='up') window.scrollBy({top:-400,behavior:'smooth'}); else if(a==='down') window.scrollBy({top:400,behavior:'smooth'});
+      else if(a==='help'){ const m=$('#cMsg',f); if(m) m.textContent=T('RCS0001I  TYPE A NAME OR ROW NUMBER, THEN ENTER. F3 EXIT.'); }
+      else if(a==='prev'||a==='next'){ const n=(list[scriptSel].events||[]).length; scriptEv=Math.max(0,Math.min(n,scriptEv+(a==='next'?1:-1))); pages.script(scriptSel); } }); };
+  if(scriptSel<0){
+    return { path:'\\\\DOMUS\\RECORDS\\SCRIPTS\\', note:TT('npc scripts · {n} data sets',{n:pad(list.length)}), html:`<div style="padding-top:clamp(48px,7vw,96px);flex:1 1 auto;display:flex;flex-direction:column"><section class="term" data-img="s-panel" aria-label="Records control system terminal">
+      ${top('DSLIST  RCS.SCRIPT.*',TT('ROW {n} OF {total}',{n:'0001',total:pad(list.length,4)}),'PAGE')}
+      <div style="flex:1 1 auto;padding:20px 2ch 20px;display:flex;flex-direction:column;min-width:0"><span class="dim" style="white-space:pre">${TT('Line commands:  B Browse   F Find   P Print')}</span><div style="height:20px"></div>
+        <div style="overflow-x:auto"><div role="table" aria-label="Script data sets">
+          <div role="row" class="still g-ds" style="color:var(--ink);padding-bottom:0"><span>S</span><span>DATA SET</span><span class="hide-s">NPC</span><span class="hide-s">LOCATION</span><span>MEMBERS</span><span class="hide-s">UPDATED</span><span class="hide-s">STATUS</span></div>${dash}
+          ${list.map((n,k)=>{ const w=isWritten(n); return `<button role="row" class="${w?'tr':'still'} g-ds" data-npc="${k}"><span ${k===0?'class="cur"':''} aria-hidden="true">_</span><span style="color:var(--ink);${w?'font-weight:600':''}">${ds(n)}</span><span class="hide-s">${esc(n.name)}</span><span class="hide-s">${esc(n.place)}</span><span>${(n.events||[]).length}</span><span class="hide-s">${esc(n.edit||'--')}</span><span class="hide-s">${TT(w?'OPEN':'EMPTY')}</span></button>`; }).join('')}
+          ${stars(TT('END OF DATA SET LIST'))}</div></div>
+        <p class="dim" style="margin:auto 0 0;padding-top:24px">${TT('One data set per NPC. Each member is one event, stored in full and read with BROWSE.')}</p></div>
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 3ch;padding:0 2ch 4px"><span class="pre" id="cMsg">${TT('RCS0021I  {n} DATA SETS LISTED.',{n:pad(list.length)})}</span><span class="pre dim">READ ONLY</span></div>
+      ${keys([['F1=HELP','help'],['F3=EXIT','exit'],['F5=FIND','find'],['F7=UP','up'],['F8=DOWN','down'],['F12=CANCEL','exit']])}</section></div>`, bind:f=>bindCmd(f) };
+  }
+  const c=list[scriptSel], evs=c.events||[]; if(scriptEv>evs.length) scriptEv=0;
+  const memId = k => k===0 ? 'PRO' : evId(k-1);
+  const mems=[{id:'PRO',g:'PROFILE'},...evs.map((e,k)=>({id:evId(k),g:(e.group||'EVENTS').toUpperCase()}))];
+  const cur=memId(scriptEv), L=[];
+  if(scriptEv===0){ L.push({t:`${T('PROFILE')}  ${String(c.name).toUpperCase()}`,b:1}); L.push({t:`${T('ROLE')} ${c.role||''}   ${T('LOCATION')} ${c.place||''}`,g:1}); L.push({t:''}); (String(c.profile||'').trim()?textLines(c.profile):[{t:'[not written]'}]).forEach(x=>L.push(x));
+    const rl=relLines(c); if(rl.length){ L.push({t:''}); L.push({t:'RELATIONS',b:1}); rl.forEach(x=>L.push(x)); } }
+  else { const e=evs[scriptEv-1]; L.push({t:`${cur}  ${String(e.title||'').toUpperCase()}`,b:1}); const m=[['WHERE',e.where],['WHEN',e.when],['NEEDS',e.needs],['PASSAGE',e.passage]].filter(x=>String(x[1]||'').trim()).map(([k,v])=>`${T(k)} ${v}`).join('   '); if(m) L.push({t:m,g:1}); L.push({t:''});
+    textLines(e.text).forEach(x=>L.push(x)); L.push({t:''}); L.push({t:TT('END OF EVENT {id}',{id:cur},1),b:1}); }
+  const base=100+scriptEv*2400, N=mems.length;
+  return { path:`\\\\DOMUS\\RECORDS\\SCRIPTS\\${esc(String(c.name).replace(/\s+/g,'-'))}\\${cur}\\`, note:TT('data set {name} · {n} members',{name:ds(c),n:pad(evs.length)}), html:`<div style="padding-top:clamp(48px,7vw,96px);flex:1 1 auto;display:flex;flex-direction:column"><section class="term" data-img="s-panel" aria-label="Records control system terminal">
+    ${top(TT('BROWSE  {name}',{name:`${ds(c)}(${cur})`}),TT('LINE {n}  COL 001 080',{n:pad(base,6)}),'CSR')}
+    <div style="flex:1 1 auto;padding:20px 2ch 20px;display:flex;flex-direction:column;min-width:0"><div class="c-split">
+      <div style="min-width:0"><div class="pre" style="font-weight:600">${TT('MEMBERS  {n}',{n:pad(N)})}</div>${dash}${mems.map((m,k)=>`<button type="button" class="c-mem" data-ev="${k}" aria-pressed="${k===scriptEv}"><span>${m.id}</span><span>${esc(m.g)}</span></button>`).join('')}</div>
+      <div style="min-width:0"><div class="pre dim stars" aria-hidden="true"><span>=COLS&gt; </span><i>----+----1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1----+----2----+----3----+----4</i></div>
+        ${stars(TT('TOP OF MEMBER {id}',{id:cur}))}
+        ${L.map((l,k)=>`<div style="display:grid;grid-template-columns:7ch minmax(0,1fr)"><span class="dim">${pad(base+k*100,6)}</span>${l.g?`<span class="dim" style="white-space:pre-wrap">${esc(l.t)}</span>`:lineHTML(l)}</div>`).join('')}
+        ${stars(TT('BOTTOM OF MEMBER {id}',{id:cur}))}
+        <div class="pre dim" style="padding-top:8px;white-space:pre-wrap">${scriptEv<N-1?TT('F11 continues with {id} — the whole data set reads straight through.',{id:memId(scriptEv+1)}):TT('END OF DATA SET.')}</div></div>
+      <div class="c-rail" aria-hidden="true" style="position:relative;border-left:1px solid var(--ink);border-right:1px solid var(--ink)">${mems.map((m,k)=>`<span style="position:absolute;left:0;right:0;top:${(k*100/N).toFixed(2)}%;height:1px;background:var(--faint)"></span>`).join('')}<span style="position:absolute;left:0;right:0;top:${(scriptEv*100/N).toFixed(2)}%;height:${Math.max(3,100/N).toFixed(2)}%;background:var(--ink)"></span></div></div></div>
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 3ch;padding:0 2ch 4px"><span class="pre" id="cMsg">${TT('RCS0051I  MEMBER {id} · {n} LINES · BROWSE.',{id:cur,n:pad(L.length,3)})}</span><span class="pre dim">READ ONLY</span></div>
+    ${keys([['F1=HELP','help'],['F3=EXIT','exit'],['F5=RFIND','find'],['F7=UP','up'],['F8=DOWN','down'],['F10=PREV MEMBER','prev'],['F11=NEXT MEMBER','next'],['F12=CANCEL','exit']])}</section></div>`,
+    bind:f=>bindCmd(f, u=>{ const m=u.match(/^(PRO|E\d+)$/); if(!m) return false; const k=u==='PRO'?0:+u.slice(1); if(k<=evs.length){ scriptEv=k; pages.script(scriptSel); } return true; }) };
+}
+
+function notFound(){ mount('wards','', `${header('wards')}<main class="mainw"><div class="crumb"><span><a href="#wards">← back</a>&nbsp;&nbsp;&nbsp;\\\\DOMUS\\RECORDS\\</span><span>file not found</span></div><p style="margin-top:96px;text-align:center">This file is not in the drawer.</p></main>${footer('','')}`); }
+
+/* ================= 10) 길 안내 ================= */
+/* #(게이트) → #access(로그인) → 로딩 → #wards → #file/아이디 → #tapes/아이디, 그리고 #notices, #script */
+async function route(keepPanel){
+  clearInterval(loadTimer); clearTimeout(loadTimer); cleanups.forEach(c=>c()); cleanups=[];
+  if(!keepPanel){ closePanel(false); arrange=null; onArrange=null; }
+  const [r,id] = location.hash.replace(/^#\/?/,'').split('/');
+  try {
+    [PCS, OWNERS] = await Promise.all([api.list(), api.owners()]);
+    if(loadHold && keepPanel){ showLoading(); return; }
+    if(r==='access') pages.access();
+    else if(r==='wards') await pages.wards();
+    else if(r==='file' && id) await pages.file(decodeURIComponent(id));
+    else if(r==='tapes' && id) await pages.tapes(decodeURIComponent(id));
+    else if(r==='notices') pages.notices();
+    else if(r==='script') pages.script(id);
+    else if(r==='write') pages.write(id);
+    else pages.gate();
+  } catch(err){ console.error(err); app.innerHTML=`<div class="frame"><main class="mainw"><p>불러오지 못했습니다: ${esc(err.message)}</p><p><a href="#">← back</a></p></main></div>`; }
+}
+window.addEventListener('hashchange', ()=>route());
+/* 시작: edit.js까지 읽힌 뒤에 */
+window.addEventListener('DOMContentLoaded', async () => {
+  try { const s=await api.settings(); S = s && typeof s==='object' ? s : {}; } catch(e){ console.error(e); S={}; }
+  D(); loadFonts();
+  /* 화면 글자 번역: 새로 그려지는 글자마다 적용 */
+  new MutationObserver(ms=>{ for(const m of ms) for(const n of m.addedNodes) translateUI(n); }).observe(app,{childList:true, subtree:true});
+  await route();
+  if(!live) console.info('Domus: demo mode (admin)');
+});
