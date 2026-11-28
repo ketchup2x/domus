@@ -669,7 +669,7 @@ function drawAlbum(box, list){
 }
 
 /* ----- 04 파일 열람 ----- */
-let recSec = 1, recId = '', curFile = null;
+let recSec = 1, recId = '', curFile = null, imgPg = 0;
 /* 꾸미기의 '배치' 탭이 열려 있으면 {id, sel}: 책상 위 물건을 끌어 옮김 */
 let arrange = null, onArrange = null;
 /* 옮길 수 있는 물건: [기본 left, top, 회전] (책상 좌표, 폭 1194) */
@@ -706,7 +706,8 @@ function drawFile(p){
   const f = mount('file','', `${header('wards')}<main class="mainw">
     <div class="crumb"><span><a href="#wards">← back</a>&nbsp;&nbsp;&nbsp;${TT(P_WARDS)}${esc(d.caseNo||'')}\\</span><span>${esc(fileName(name))} · ${TT('{n} sections',{n:pad(secList(d).length)})}</span></div>
     ${recDesk(v,me,es)}${recMob(v,me,es)}</main>`, es.images);
-  $$('[data-sec]',f).forEach(b=>b.onclick=()=>{ recSec=+b.dataset.sec; drawFile(p); });
+  $$('[data-sec]',f).forEach(b=>b.onclick=()=>{ recSec=+b.dataset.sec; imgPg=0; drawFile(p); });
+  $$('[data-ipg]',f).forEach(b=>b.onclick=()=>{ imgPg+=+b.dataset.ipg; drawFile(p); requestAnimationFrame(()=>$$('article[data-img=rec-sheet]').forEach(a=>{ a.classList.remove('pturn'); void a.offsetWidth; a.classList.add('pturn'); })); });
   const arr = arrange && arrange.id===p.id && p._preview;
   if(!arr) $$('.obj',f).forEach(a=>{ const s=a.style.transform; a.addEventListener('mouseenter',()=>a.style.transform=s+' translateY(-10px)'); a.addEventListener('mouseleave',()=>a.style.transform=s); });
   if(!me) return;
@@ -773,8 +774,8 @@ const ruled = z => `background-image:repeating-linear-gradient(to bottom,transpa
 function layoutBody(d, key, lay, z, mob){
   const sd=secData(d,key), rows=sd.rows||[], ims=secImgs(d,key), gap=`margin-top:${z(18)}`;
   const rest = h => h ? `<div style="${gap}">${h}</div>` : '';
-  if(lay==='IMG'){ const a=ims.slice(); while(a.length<4) a.push(null);
-    return `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:${z(18)}">${a.map((im,k)=>photoBox(im,z,k+1,'332/388','[IMAGE]')).join('')}</div>`; }
+  if(lay==='IMG'){ const last=Math.max(0,Math.ceil(ims.length/4)-1); imgPg=Math.max(0,Math.min(imgPg,last)); const o=imgPg*4, a=ims.slice(o,o+4); while(a.length<4) a.push(null);
+    return `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:${z(18)}">${a.map((im,k)=>photoBox(im,z,o+k+1,'332/388','[IMAGE]')).join('')}</div>`; }
   if(lay==='L2'){ const items=rows.filter(r=>r.t!=='c'), top=items.slice(0,4), more=items.slice(4);
     return `<div style="display:grid;grid-template-columns:${mob?'96px':z(106)} minmax(0,1fr);gap:${z(14)};align-items:start">${photoBox(ims[0],z,1,'106/124','PHOTOGRAPH')}<div>${rowsHTML(top,z,mob,86)}</div></div>${rest(rowsHTML(more,z,mob))}`; }
   if(lay==='L3') return `${photoBox(ims[0],z,1,'368/276','FIG. 1 — [CAPTION]')}${rest(rowsHTML(rows,z,mob,86))}`;
@@ -813,7 +814,7 @@ function sheet(p, z, mob, me){
     : key!=='orph' && sd.stamp ? (mob ? `<div aria-hidden="true" style="display:flex;justify-content:flex-end;margin-top:14px"><span style="${stStyle}">${esc(sd.stamp)}</span></div>` : `<span aria-hidden="true" style="position:absolute;right:${z(40)};top:${z(96)};pointer-events:none;white-space:pre-line;text-align:center;${stStyle}">${esc(sd.stamp)}</span>`) : '';
   return `<div style="display:flex;justify-content:space-between;gap:${z(16)};padding-bottom:${z(8)};border-bottom:${z(2.5)} solid #1C1C1C;font-size:${z(9)};line-height:1.45;letter-spacing:.04em"><div><b style="font-size:${z(11)};letter-spacing:.1em">DOMUS ORPHANAGE</b><br>RESIDENTIAL CHILD CARE FACILITY</div><div style="text-align:right">FORM WC-2 (REV. 03)<br>CONFIDENTIAL — WHEN COMPLETED</div></div>
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:${z(4)} ${z(12)};padding:${z(12)} 0"><span style="font-weight:700;font-size:${z(17)};letter-spacing:.04em">WARD CARE RECORD</span><span style="font-size:${z(9)};letter-spacing:.06em;${mob?'margin-left:auto':''}">${s[2]}${me?`<button class="mk" data-act="edit-sec" style="font-size:${z(11)};margin-left:${z(8)}">[edit]</button>`:''}</span></div>
-    <div style="${mob?'':'flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;'}">${body}</div>${stamp}
+    <div style="${mob?'':'flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;'}">${body}</div>${stamp}${lay==='IMG'&&secImgs(d,key).length>4?(()=>{ const last=Math.ceil(secImgs(d,key).length/4)-1; return `${imgPg>0?`<button type="button" class="pcorner prev" data-ipg="-1" aria-label="Previous page" title="앞장"></button>`:''}${imgPg<last?`<button type="button" class="pcorner next" data-ipg="1" aria-label="Next page" title="다음 장"></button>`:''}<span aria-hidden="true" style="position:absolute;left:50%;bottom:${z(8)};transform:translateX(-50%);font-size:${z(9)};letter-spacing:.06em;color:#7A7A7A">${imgPg+1} / ${last+1}</span>`; })():''}
     <div style="margin-top:${mob?z(18):'auto'};border-top:${z(2.5)} solid #1C1C1C;padding-top:${z(6)};display:flex;justify-content:space-between;gap:${z(12)};font-size:${z(8.5)}"><span>${TT('No. {id} / Maintained in accordance with the official guidelines for residential care records.',{id:esc(d.caseNo||'')})}</span><span style="white-space:nowrap">${TT('Section {n} / {total}',{n:pad(recSec+1),total:pad(SL.length)})}</span></div>`;
 }
 /* 인덱스 탭 T1~T8 (책상 좌표). 앞에 오는 탭(T3 · T7)은 서류 위에 그림 */
