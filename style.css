@@ -423,14 +423,15 @@ a.tl:hover{color:var(--act,#2F55B4)}
 /* 사진 4장 넘는 이미지 페이지: 종이 아래 모서리가 살짝 들려 있고 누르면 다음/앞 장 */
 .pcorner{position:absolute;bottom:0;z-index:3;width:30px;height:30px;border:0;padding:0;background:none;cursor:pointer;filter:drop-shadow(-1px -1px 2px rgba(0,0,0,.22));transition:width .18s,height .18s}
 .pcorner.next{right:0}
-.pcorner.prev{right:36px;filter:drop-shadow(1px -1px 2px rgba(0,0,0,.22))}
 .pcorner::before,.pcorner::after{content:"";position:absolute;inset:0}
 .pcorner.next::before{background:linear-gradient(to top left,var(--und1,#DCDCD8) 50%,transparent 50%)}
 .pcorner.next::after{clip-path:polygon(0 0,100% 0,0 100%);background:linear-gradient(to bottom right,#FBFBF8 20%,#D9D9D4 100%)}
-.pcorner.prev::before{background:linear-gradient(to top right,var(--und1,#DCDCD8) 50%,transparent 50%)}
-.pcorner.prev::after{clip-path:polygon(0 0,100% 0,100% 100%);background:linear-gradient(to bottom left,#FBFBF8 20%,#D9D9D4 100%)}
+.pcorner.prev{left:0;top:0;bottom:auto;filter:drop-shadow(1px 1px 2px rgba(0,0,0,.22))}
+.pcorner.prev::before{background:linear-gradient(to bottom right,var(--und1,#DCDCD8) 50%,transparent 50%)}
+.pcorner.prev::after{clip-path:polygon(100% 0,100% 100%,0 100%);background:linear-gradient(to top left,#FBFBF8 20%,#D9D9D4 100%)}
 .pcorner:hover,.pcorner:focus-visible{width:42px;height:42px;outline:none}
 .pturn>div{animation:pturn .3s ease-out}
 @keyframes pturn{from{opacity:.3;transform:translateX(-6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.pcorner{transition:none}.pturn>div{animation:none}}
-.pcorner.prev.solo{right:0}
+.pk-stk{display:block}
+.pk-id{width:150px;aspect-ratio:85.6/54;object-fit:cover;border-radius:7px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.3))}

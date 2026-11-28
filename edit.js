@@ -99,7 +99,7 @@ const KO = {
   'Folder back':'폴더 뒷면','Folder front':'폴더 앞면',
   'Edit buttons':'수정 버튼 색',
   'Folder peek (hover)':'빼꼼 (마우스오버)','Registered image':'등록한 이미지','Decoration (sticker)':'장식 (스티커)','Record sheet':'서류','Extra upload':'추가 업로드',
-  'Kind (left strip)':'종류 (왼쪽 띠)', 'Record form — pages, tabs, prints':'서식 — 페이지 레이아웃 · 인덱스 탭 · 두 번째 사진', 'Extra upload 2':'추가 업로드 2', 'Extra upload 3':'추가 업로드 3',
+  'Kind (left strip)':'종류 (왼쪽 띠)', 'Record form — pages, tabs, prints':'서식 — 페이지 레이아웃 · 인덱스 탭 · 두 번째 사진', 'Extra upload 2':'추가 업로드 2', 'Decoration 2':'장식 2', 'Decoration 3':'장식 3', 'Extra upload 3':'추가 업로드 3',
   /* 요소 이미지 */ 'Seal (header)':'인장 (헤더)','Folder body':'폴더 몸체','Folder tab':'폴더 탭','Album sheet':'앨범 종이','Album photo frame':'앨범 사진 테두리','Open folder':'펼친 폴더','Record sheet (front)':'기록지 (맨 앞)',
   'Sheet behind 1':'뒤 종이 1','Sheet behind 2':'뒤 종이 2','Index tab':'인덱스 탭','Binder clip':'바인더 집게','Attachment sheet':'첨부 종이','Photo print frame':'사진 인화지','Second print':'두 번째 사진','Paper clip':'종이 클립',
   'Hanging tag':'꼬리표','Index card':'색인 카드','Cassette (way to tapes)':'카세트 (테이프로 가는 길)','Cassette — selected':'카세트 — 고른 것','VHS — selected':'VHS — 고른 것','Mini cassette — selected':'미니 카세트 — 고른 것','CD — selected':'CD — 고른 것',
@@ -517,12 +517,14 @@ function customise(p){
       <h5>테이프 페이지 — 기본값</h5><p class="help">모든 테이프의 기본값입니다. 테이프마다 따로 바꾸려면 테이프 페이지의 [edit]에서 고르세요.</p>
       <div class="r2"><div><label>라벨 글꼴</label>${fontSelect('data-tf="font"', t.font)}</div><div><label>라벨 색</label><span style="display:flex;gap:8px;align-items:center"><input type="color" data-tc="lc" value="${safeColor(t.lc)||'#F4F4F2'}">${t.lc?'<button class="lk" data-tcr>되돌리기</button>':''}</span></div></div>`; },
     peek: () => { const sel=peekItems(work), full=sel.length>=PEEK_MAX, img=safeSrc(work.peek.img), idx=Math.max(0,ordered().findIndex(x=>x.id===p.id));
-      const HINT={photo:'첫 번째 사진',deco:'첫 번째 장식 (없으면 꼬리표)',doc:'기록지',cassette:'파일 페이지의 카세트',upload:'아래에서 따로 올린 이미지',upload2:'아래에서 따로 올린 이미지',upload3:'아래에서 따로 올린 이미지'};
+      const HINT={photo:'첫 번째 사진',deco:'아래에서 고른 장식 · 꼬리표',deco2:'아래에서 고른 장식 · 꼬리표',deco3:'아래에서 고른 장식 · 꼬리표',doc:'기록지',cassette:'파일 페이지의 카세트',upload:'아래에서 따로 올린 이미지',upload2:'아래에서 따로 올린 이미지',upload3:'아래에서 따로 올린 이미지'};
       return `${linked('peek')}<p class="help">파일 목록에서 이 고아 폴더에 마우스를 올리면 안에서 빼꼼 나오는 것입니다. 최대 ${PEEK_MAX}개까지 고르고, 여러 개면 부채꼴로 나옵니다. 고른 순서대로 왼쪽부터 놓입니다.</p>
       <div class="pk-demo" aria-hidden="true"><div class="fd pk-open">${folderInner(p, idx, work)}</div></div>
       <h5>위치</h5><div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 6px">${Object.keys(PEEK_POS).map(k=>`<button class="lk" data-pkpos="${k}" style="${peekPos(work)===k?'color:#161616;font-weight:600;text-decoration:none':''}">${peekPos(work)===k?'▸ ':''}${k} ${PEEK_NAMES[k]}</button>`).join('')}<button class="lk" data-pkmix>↻ 다시 섞기</button></div><p class="help">폴더마다 이름 탭 자리가 달라서, 탭을 덜 가리도록 배치가 좌우로 옮겨지거나 뒤집힙니다. 고아마다 조금씩 다르게 흐트러지고, 마음에 안 들면 '다시 섞기'를 누르세요.</p>
       <h5>나오는 것 (${sel.length}/${PEEK_MAX})</h5>
       ${PEEK_KINDS.map(([k,n])=>{ const on=sel.includes(k); return `<label style="display:flex;gap:8px;align-items:baseline;margin:6px 0;${!on&&full?'opacity:.45':''}"><input type="checkbox" data-pk="${k}" ${on?'checked':''} ${!on&&full?'disabled':''}> ${K(n)}${on?` <b style="font-weight:600">${sel.indexOf(k)+1}</b>`:''} <span style="color:#8A8A8A;font-size:10.5px">${HINT[k]}</span></label>`; }).join('')}
+      ${['deco','deco2','deco3'].filter(k=>sel.includes(k)).map(k=>{ const n=PEEK_DECO[k], list=stickers(work), ds=(work.peek.decoSel||[])[n], cur=ds==='tag'?'tag':ds!==undefined&&ds!==null&&ds!==''?+ds:(list[n]?n:'tag');
+        return `<div class="var"><span>${K(PEEK_KINDS.find(x=>x[0]===k)[1])} — 어느 장식</span><select data-pkd="${n}"><option value="tag" ${cur==='tag'?'selected':''}>꼬리표</option>${list.map((st,i)=>`<option value="${i}" ${cur===i?'selected':''}>${st.kind==='idcard'?'신분증':DECO[st.kind]&&!safeSrc(st.src)?DECO[st.kind][0]:'장식'} ${pad(i+1)}</option>`).join('')}</select><span></span></div>`; }).join('')}
       ${['upload','upload2','upload3'].filter(k=>sel.includes(k)).map(k=>{ const f=PEEK_IMG[k], im=safeSrc(work.peek[f]); return `<div class="slot"><span class="thumb" style="${im?`background-image:url('${esc(im)}')`:''}"></span><span>${K(PEEK_KINDS.find(x=>x[0]===k)[1])}<br><span style="color:#8A8A8A;font-size:10.5px">${im?'이미지 사용 중':'배경을 지운 PNG 권장'}</span></span><span style="display:flex;flex-wrap:wrap;gap:4px 10px"><button class="lk" data-pkup="${f}">${im?'바꾸기':'올리기'}</button>${im?`<button class="lk" data-pkrc="${f}">다시 자르기</button><button class="lk" data-pkrm="${f}">지우기</button>`:''}</span></div>`; }).join('')}`; },
     tpl: () => { const od=ownerData(p.owner), list=od.templates||[];
       return `<h5>내 다른 고아와 연동</h5><p class="help">켜 둔 부분은 내가 등록한 다른 고아들과 같은 설정을 씁니다. 연동을 켜면 이미 연동해 둔 설정이 있으면 그것을 따르고, 없으면 이 고아의 설정이 기준이 됩니다.</p>
@@ -558,6 +560,7 @@ function customise(p){
         else if(d.tf){ if(t.value) work.tape.font=t.value; else delete work.tape.font; }
         else if(d.tc){ work.tape.lc=t.value; }
         else if(d.ts!==undefined){ stkInput(cas(), t); show(); }
+        else if(d.pkd!==undefined){ const a=(work.peek.decoSel||[]).slice(); a[+d.pkd]=t.value==='tag'?'tag':+t.value; work.peek.decoSel=a; show(); }
         else if(d.pk){ const cur=peekItems(work).filter(k=>k!==d.pk); if(t.checked&&cur.length<PEEK_MAX) cur.push(d.pk); work.peek.items=cur; P.redraw(); }
         else if(d.link){ const g=d.link; links[g]=t.checked; if(!t.checked) delete links[g]; else if(shared[g]) { work[g]=clone(shared[g]); } show(); P.redraw(); } };
       const demo=$('.pk-demo',b); if(demo) applyImgs(demo);

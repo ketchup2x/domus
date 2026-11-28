@@ -545,7 +545,7 @@ function folderInner(p, i, es=p?effStyle(p):{}){
   return `<div class="fd-tab" data-img="folder-tab"${ds('folder-tab')} data-tint style="left:min(${FD_TABS[i%6]}, calc(100% - max(180px, 36%)));background-color:${c}"><span class="fd-lbl"><span data-fit style="min-width:0;white-space:nowrap">${esc(p?nameOf(p).toUpperCase():'VACANT')}</span><small>${no}</small></span></div><div class="fd-back" data-img="folder"${ds('folder')}${p?patAttr(es.look||{}):''} data-tint style="background-color:${c}"></div>${p?peekHTML(p,es,i):''}<div class="fd-body" data-img="folder-front"${ds('folder-front')}${p?patAttr(es.look||{}):''} data-tint style="background-color:${c}"><i class="deco"></i></div>`;
 }
 /* 마우스를 올리면 폴더 안에서 빼꼼 나오는 것: 고아마다 최대 3개 (style.peek.items). 여러 개면 부채꼴로 */
-const PEEK_KINDS = [['photo','Registered image'],['deco','Decoration (sticker)'],['doc','Record sheet'],['cassette','Cassette'],['upload','Extra upload'],['upload2','Extra upload 2'],['upload3','Extra upload 3']];
+const PEEK_KINDS = [['photo','Registered image'],['deco','Decoration (sticker)'],['deco2','Decoration 2'],['deco3','Decoration 3'],['doc','Record sheet'],['cassette','Cassette'],['upload','Extra upload'],['upload2','Extra upload 2'],['upload3','Extra upload 3']];
 const PEEK_MAX = 3, PEEK_ROOM = 130;
 /* 빼꼼 배치 시안 1~5 (찹이 고름). [가로 위치 %, 올라오는 높이 px, 기울기 deg] — 고른 순서대로 1·2·3번째 물건 */
 const PEEK_POS = {
@@ -558,16 +558,19 @@ const PEEK_POS = {
 const PEEK_NAMES = {1:'둘 겹침 + 오른쪽 하나',2:'왼쪽 하나 + 둘 겹침',3:'뒤에 하나 높이',4:'하나 눕힘',5:'하나 튀어나옴'};
 const peekPos = es => PEEK_POS[es.peek?.pos] ? String(es.peek.pos) : '1';
 /* 물건 폭(폴더 폭 대비 %) — 이름 탭을 피할 때 씀 */
-const PEEK_W = {doc:40, photo:20, cassette:28, deco:16, upload:30, upload2:30, upload3:30};
+const PEEK_W = {doc:40, photo:20, cassette:28, deco:16, deco2:16, deco3:16, upload:30, upload2:30, upload3:30};
 const PEEK_IMG = {upload:'img', upload2:'img2', upload3:'img3'};
+const PEEK_DECO = {deco:0, deco2:1, deco3:2};
 const peekItems = es => { const it=es.peek?.items; return (Array.isArray(it)?it:['doc']).filter(k=>PEEK_KINDS.some(x=>x[0]===k)).slice(0,PEEK_MAX); };
 function peekOne(k, p, es){
   const d=p.data, l=es.look||{}, wi=es.images||{}, ds=x=>wi[x]&&safeSrc(wi[x])?` data-src="${esc(safeSrc(wi[x]))}"`:'';
   if(k==='photo'){ const src=safeSrc(d.images?.[0]?.src)||safeSrc(d.thumb);
     return `<span class="pk-photo" data-img="rec-print"${ds('rec-print')}>${src?`<img src="${esc(src)}" alt="">`:'<i></i>'}</span>`; }
   if(k==='doc') return `<span class="pk-doc deco-all" data-img="rec-sheet"${ds('rec-sheet')} style="background-color:${safeColor(l.paper)||'#F4F4F1'}"><b>DOMUS ORPHANAGE</b><em>WARD CARE RECORD</em><i></i><i></i><i></i><i></i><small>${esc(nameOf(p))} · ${esc(d.caseNo||'')}</small></span>`;
-  if(k==='deco'){ const st=stickers(es)[0];
-    if(st) return `<img class="pk-stk" src="${esc(safeSrc(st.src))}" alt="" draggable="false"${st.flip?' style="transform:scaleX(-1)"':''}>`;
+  if(PEEK_DECO[k]!==undefined){ const n=PEEK_DECO[k], list=stickers(es), pick=es.peek?.decoSel?.[n], st=pick==='tag'?null:list[pick!==''&&pick!=null&&Number.isInteger(+pick)?+pick:n];
+    if(st && safeSrc(st.src)) return `<img class="pk-stk${st.kind==='idcard'?' pk-id':''}" src="${esc(safeSrc(st.src))}" alt="" draggable="false"${st.flip?' style="transform:scaleX(-1)"':''}>`;
+    if(st && DECO[st.kind]){ const dd=DECO[st.kind]; return `<span class="pk-stk" style="width:${Math.min(130,num(st.w,dd[2],6,900))}px;aspect-ratio:${dd[1]}${st.flip?';transform:scaleX(-1)':''}">${st.kind==='clip'?clipSVG:dd[3]}</span>`; }
+    if(k!=='deco' && pick!=='tag') return '';
     return `<span class="pk-tag" data-img="rec-tag"${ds('rec-tag')} style="background-color:${safeColor(l.tag)||'#E8E8E5'}"><i class="deco"></i><b class="deco">${esc(d.caseNo||'')}</b></span>`; }
   if(k==='cassette') return cassetteLink(p, n=>(n*.6).toFixed(1)+'px', 'position:relative', es).replace(/^<a class="obj" href="[^"]*"/,'<span class="pk-cas"').replace(/ aria-label="[^"]*"/,'').replace(/<\/a>\s*$/,'</span>');
   if(PEEK_IMG[k]){ const src=safeSrc(es.peek?.[PEEK_IMG[k]]); return src?`<img class="pk-up" src="${esc(src)}" alt="" draggable="false">`:''; }
@@ -814,7 +817,7 @@ function sheet(p, z, mob, me){
     : key!=='orph' && sd.stamp ? (mob ? `<div aria-hidden="true" style="display:flex;justify-content:flex-end;margin-top:14px"><span style="${stStyle}">${esc(sd.stamp)}</span></div>` : `<span aria-hidden="true" style="position:absolute;right:${z(40)};top:${z(96)};pointer-events:none;white-space:pre-line;text-align:center;${stStyle}">${esc(sd.stamp)}</span>`) : '';
   return `<div style="display:flex;justify-content:space-between;gap:${z(16)};padding-bottom:${z(8)};border-bottom:${z(2.5)} solid #1C1C1C;font-size:${z(9)};line-height:1.45;letter-spacing:.04em"><div><b style="font-size:${z(11)};letter-spacing:.1em">DOMUS ORPHANAGE</b><br>RESIDENTIAL CHILD CARE FACILITY</div><div style="text-align:right">FORM WC-2 (REV. 03)<br>CONFIDENTIAL — WHEN COMPLETED</div></div>
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:${z(4)} ${z(12)};padding:${z(12)} 0"><span style="font-weight:700;font-size:${z(17)};letter-spacing:.04em">WARD CARE RECORD</span><span style="font-size:${z(9)};letter-spacing:.06em;${mob?'margin-left:auto':''}">${s[2]}${me?`<button class="mk" data-act="edit-sec" style="font-size:${z(11)};margin-left:${z(8)}">[edit]</button>`:''}</span></div>
-    <div style="${mob?'':'flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;'}">${body}</div>${stamp}${lay==='IMG'&&secImgs(d,key).length>4?(()=>{ const last=Math.ceil(secImgs(d,key).length/4)-1; return `${imgPg>0?`<button type="button" class="pcorner prev${imgPg<last?'':' solo'}" data-ipg="-1" aria-label="Previous page" title="앞장"></button>`:''}${imgPg<last?`<button type="button" class="pcorner next" data-ipg="1" aria-label="Next page" title="다음 장"></button>`:''}<span aria-hidden="true" style="position:absolute;left:50%;bottom:${z(8)};transform:translateX(-50%);font-size:${z(9)};letter-spacing:.06em;color:#7A7A7A">${imgPg+1} / ${last+1}</span>`; })():''}
+    <div style="${mob?'':'flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;'}">${body}</div>${stamp}${lay==='IMG'&&secImgs(d,key).length>4?(()=>{ const last=Math.ceil(secImgs(d,key).length/4)-1; return `${imgPg>0?`<button type="button" class="pcorner prev" data-ipg="-1" aria-label="Previous page" title="앞장"></button>`:''}${imgPg<last?`<button type="button" class="pcorner next" data-ipg="1" aria-label="Next page" title="다음 장"></button>`:''}<span aria-hidden="true" style="position:absolute;left:50%;bottom:${z(8)};transform:translateX(-50%);font-size:${z(9)};letter-spacing:.06em;color:#7A7A7A">${imgPg+1} / ${last+1}</span>`; })():''}
     <div style="margin-top:${mob?z(18):'auto'};border-top:${z(2.5)} solid #1C1C1C;padding-top:${z(6)};display:flex;justify-content:space-between;gap:${z(12)};font-size:${z(8.5)}"><span>${TT('No. {id} / Maintained in accordance with the official guidelines for residential care records.',{id:esc(d.caseNo||'')})}</span><span style="white-space:nowrap">${TT('Section {n} / {total}',{n:pad(recSec+1),total:pad(SL.length)})}</span></div>`;
 }
 /* 인덱스 탭 T1~T8 (책상 좌표). 앞에 오는 탭(T3 · T7)은 서류 위에 그림 */
