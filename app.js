@@ -57,6 +57,14 @@ const TEXTS = [
 ];
 const SECTIONS = [['image','IMAGE','A · IMAGE'],['info','INFORMATION','B · INFORMATION'],['appearance','APPEARANCE','C · APPEARANCE'],['traits','TRAITS','D · TRAITS'],
   ['rel','RELATIONSHIPS','E · RELATIONSHIPS'],['school','SCHOOL','F · SCHOOL'],['orph','ORPHANAGE','G · ORPHANAGE'],['med','MEDICAL','H · MEDICAL RECORD'],['feats','FEATS','I · FEATS']];
+/* 개인 파일 페이지(인덱스 탭) 목록. 고아마다 d.pages(키 순서)로 줄이거나 늘림. 없으면 기본 9장.
+   새 페이지는 키 'p'+무작위, 이름은 d.pageLabels[키]. 페이지를 빼도 내용(d.sections)은 남아서 다시 넣으면 돌아옴.
+   글자(A·B·C…)는 놓인 순서대로 붙음 */
+const MAX_PAGES = 12;
+const SEC_BASE = Object.fromEntries(SECTIONS.map(x=>[x[0],{label:x[1], title:x[2].replace(/^[A-Z] · /,'')}]));
+const pageKeys = d => { const L=d.pageLabels||{}; const ks=Array.isArray(d.pages)?d.pages.filter(k=>SEC_BASE[k]||L[k]!==undefined):SECTIONS.map(x=>x[0]); return [...new Set(ks)].slice(0,MAX_PAGES); };
+const pageLabel = (d,k) => SEC_BASE[k] ? SEC_BASE[k].label : (String((d.pageLabels||{})[k]||'').trim().toUpperCase()||'UNTITLED');
+const secList = d => pageKeys(d).map((k,i)=>[k, pageLabel(d,k), String.fromCharCode(65+i)+' · '+(SEC_BASE[k]?SEC_BASE[k].title:pageLabel(d,k))]);
 const STAMPED = {info:'Stamp (e.g. MISSING) — also on the hanging tag', orph:'Stamp — first line in bold'};
 const MEDIA = {cas:['Cassette','cassettes','C-60'], vhs:['VHS','videotapes','VHS'], mini:['Mini cassette','mini cassettes','MC-60'], cd:['CD','discs','CD']};
 const FOLDER_COLORS = ['#B79E70','#7D8FA0','#6B2420','#83846F','#D6D3CB','#2C2C2C'];
@@ -170,7 +178,9 @@ const api = live ? {
   /* 이미지 한 장 올리기: 비밀번호 확인 → 한 번 쓰는 파일 이름 받기 → 그 이름으로 저장소에 올림 */
   async upload(pw, blob){ const ext=blob.type==='image/png'?'png':blob.type==='image/jpeg'?'jpg':'webp'; const path=await this.rpc('begin_upload',{pw,ext});
     const {error}=await sb.storage.from('assets').upload(path, blob, {contentType:blob.type, upsert:false, cacheControl:'31536000'}); if(error) fail('이미지를 올리지 못했습니다: '+error.message);
-    return sb.storage.from('assets').getPublicUrl(path).data.publicUrl; }
+    return sb.storage.from('assets').getPublicUrl(path).data.publicUrl; },
+  /* 청소: 어디에도 안 쓰이는 예전 이미지 파일을 지움 (서버가 고른 것만) */
+  async sweep(pw){ const paths=await this.rpc('begin_sweep',{pw}); if(paths?.length){ const {error}=await sb.storage.from('assets').remove(paths); if(error) console.warn('sweep', error.message); } }
 } : {
   async settings(){ return clone(demo.load().settings); },
   async list(){ return clone(demo.load().pcs).sort((a,b)=>a.sort-b.sort); },
@@ -188,6 +198,7 @@ const api = live ? {
   async setOwnerPw(pw,o,np){ const k=demo.caller(pw); if(o==='admin'||!(k==='admin'||k===o)||!demo.mem.owners[o]) fail(ERR.denied); demo.short(np); demo.taken(np,o); demo.mem.pw[o]=np; demo.save(); },
   async setAdminPw(pw,np){ demo.admin(pw); demo.short(np); demo.taken(np,'admin'); demo.mem.pw.admin=np; demo.save(); },
   async setSort(pw,id,sort){ demo.admin(pw); demo.mem.pcs.find(p=>p.id===id).sort=sort; demo.save(); },
+  async sweep(){},
   async upload(pw, blob){ demo.caller(pw); return await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(blob); }); }
 };
 
@@ -197,7 +208,9 @@ const $$ = (s, r=document) => [...r.querySelectorAll(s)];
 const app = $('#app');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* 값 표시: ||글자|| 는 검게 가린 글자, [ 로 시작하면 빈칸(회색) */
-const fmt = v => { const s=String(v??''); const h=esc(s).replace(/\|\|(.+?)\|\|/g,'<span class="redact">$1</span>'); return s.trim().startsWith('[') ? `<span style="color:#5C5C5C">${h}</span>` : h; };
+const LINK_RE = /\[([^\]\n]+?)\]\((https:\/\/[^\s)]+|#[\w\/.-]+)\)/g;
+const linkify = h => h.replace(LINK_RE, (m,t,u)=>`<a class="tl" href="${u}"${u[0]==='#'?'':' target="_blank" rel="noopener noreferrer"'}>${t}</a>`);
+const fmt = v => { const s=String(v??''); const h=linkify(esc(s).replace(/\|\|(.+?)\|\|/g,'<span class="redact">$1</span>')); return s.trim().startsWith('[') && !/^\[[^\]\n]+\]\(/.test(s.trim()) ? `<span style="color:#5C5C5C">${h}</span>` : h; };
 const U = n => `calc(${n} * var(--u))`;
 const pad = (n,l=2) => String(n).padStart(l,'0');
 const safeColor = c => /^#[0-9a-f]{3,8}$/i.test(c||'') ? c : '';
@@ -359,13 +372,13 @@ function fitText(root){
 const fitSoon = root => { requestAnimationFrame(()=>fitText(root)); try { document.fonts.ready.then(()=>fitText(root)); } catch(e){} };
 function applyImgs(root){ fitSoon(root);
   $$('[data-img]', root).forEach(el=>{ const k=el.dataset.img, src=safeSrc(el.dataset.src)||(WARD_IMGS.has(k)&&safeSrc(pageImgs[k]))||IMG(k);
-    el.classList.toggle('has-img', !!src); el.style.backgroundImage = src?`url("${src}")`:(el.dataset.pat||''); });
+    el.classList.toggle('has-img', !!src); el.style.backgroundImage = src?`url("${src}")`:(el.dataset.pat||''); el.style.backgroundSize = src?'':(el.dataset.pats||''); });
 }
 
 /* ----- 고아별 꾸미기 (등록자 B · 관리자 자기 고아) -----
    data.style = { look{색 · 무늬 · 글꼴}, images{요소 이미지}, layout{pos{요소:{x,y,r}}, stickers[]}, tape{cas{…}, font, lc} }
    data.link = { look:true, … } 이면 그 부분은 등록자의 다른 고아와 함께 씀(owners.data.shared) */
-const STYLE_GROUPS = [['look','Look — colours, pattern, type'],['images','Element images'],['layout','Arrangement & stickers'],['tape','Cassettes & tapes'],['peek','Folder peek (hover)']];
+const STYLE_GROUPS = [['form','Record form — pages, tabs, prints'],['look','Look — colours, pattern, type'],['images','Element images'],['layout','Arrangement & stickers'],['tape','Cassettes & tapes'],['peek','Folder peek (hover)']];
 const WARD_IMGS = new Set(IMGS.filter(x=>['wards','file','tapes'].includes(x[1]) && x[0]!=='album').map(x=>x[0]));
 const ownerData = o => OWNERS[o||'admin']?.data || {};
 function effStyle(p){
@@ -380,21 +393,23 @@ const icolor = p => safeColor(lookOf(p).index) || safeColor(p?.data?.indexColor)
 /* 폴더 무늬: CSS로 그린 무늬 또는 올린 타일 이미지 */
 const PATTERNS = [['none','none'],['lines','lines'],['grid','grid'],['dots','dots'],['stripes','stripes'],['check','check'],['cross','cross-hatch'],['image','own tile']];
 function patternBG(look, z=n=>n+'px'){
-  const t=look.pattern||'none'; if(t==='none') return '';
-  const c=safeColor(look.patColor)||'#000000', a=num(look.patAlpha,18,0,100)/100, s=num(look.patSize,24,6,160);
-  const rgba=(()=>{ const h=c.length===4?c.replace(/#(.)(.)(.)/,'#$1$1$2$2$3$3'):c.slice(0,7); const n=parseInt(h.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; })();
-  const S2=z(s), S1=z(Math.max(1,s/12));
-  if(t==='image'){ const u=safeSrc(look.patImg); return u?`url("${u}") 0 0 / ${S2} ${S2} repeat`:''; }
-  if(t==='lines') return `repeating-linear-gradient(0deg, ${rgba} 0 ${S1}, transparent ${S1} ${S2})`;
-  if(t==='grid') return `repeating-linear-gradient(0deg, ${rgba} 0 ${S1}, transparent ${S1} ${S2}), repeating-linear-gradient(90deg, ${rgba} 0 ${S1}, transparent ${S1} ${S2})`;
-  if(t==='dots') return `radial-gradient(circle, ${rgba} ${z(Math.max(1.2,s/8))}, transparent ${z(Math.max(1.6,s/8+.6))}) 0 0 / ${S2} ${S2}`;
-  if(t==='stripes') return `repeating-linear-gradient(45deg, ${rgba} 0 ${z(s/3)}, transparent ${z(s/3)} ${S2})`;
-  if(t==='check') return `repeating-conic-gradient(${rgba} 0 25%, transparent 0 50%) 0 0 / ${S2} ${S2}`;
-  if(t==='cross') return `repeating-linear-gradient(45deg, ${rgba} 0 ${S1}, transparent ${S1} ${z(s/2)}), repeating-linear-gradient(-45deg, ${rgba} 0 ${S1}, transparent ${S1} ${z(s/2)})`;
-  return '';
+  const t=look.pattern||'none'; if(t==='none') return null;
+  const a=num(look.patAlpha,18,0,100)/100, s=num(look.patSize,24,6,160);
+  const rgba=(c0,al=a)=>{ const c=safeColor(c0)||'#000000'; const h=c.length===4?c.replace(/#(.)(.)(.)/,'#$1$1$2$2$3$3'):c.slice(0,7); const n=parseInt(h.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${al})`; };
+  const c1=rgba(look.patColor), S2=z(s), S1=z(Math.max(1,s/12));
+  if(t==='image'){ const u=safeSrc(look.patImg); return u?{img:`url("${u}")`, size:`${S2} ${S2}`}:null; }
+  if(t==='lines') return {img:`repeating-linear-gradient(0deg, ${c1} 0 ${S1}, transparent ${S1} ${S2})`, size:'auto'};
+  if(t==='grid') return {img:`repeating-linear-gradient(0deg, ${c1} 0 ${S1}, transparent ${S1} ${S2}), repeating-linear-gradient(90deg, ${c1} 0 ${S1}, transparent ${S1} ${S2})`, size:'auto, auto'};
+  if(t==='dots'){ const r=Math.max(1.2,s/8); return {img:`radial-gradient(circle, ${c1} ${z(r)}, transparent ${z(r+.8)})`, size:`${S2} ${S2}`}; }
+  if(t==='stripes') return {img:`repeating-linear-gradient(45deg, ${c1} 0 ${z(s/3)}, transparent ${z(s/3)} ${S2})`, size:'auto'};
+  /* 체크: 가로줄(색 1)과 세로줄(색 2)이 겹쳐 교차. 진하기 · 줄 두께(칸 대비 %) 조절 */
+  if(t==='check'){ const w=z(s*num(look.patWidth,40,5,95)/100), c2=rgba(look.patColor2||look.patColor);
+    return {img:`linear-gradient(0deg, ${c1} 0 ${w}, transparent ${w}), linear-gradient(90deg, ${c2} 0 ${w}, transparent ${w})`, size:`${S2} ${S2}, ${S2} ${S2}`}; }
+  if(t==='cross') return {img:`repeating-linear-gradient(45deg, ${c1} 0 ${S1}, transparent ${S1} ${z(s/2)}), repeating-linear-gradient(-45deg, ${c1} 0 ${S1}, transparent ${S1} ${z(s/2)})`, size:'auto, auto'};
+  return null;
 }
-/* 무늬는 background 묶음으로 넣되, 요소 이미지가 있으면 이미지가 이김(applyImgs) */
-const patAttr = (look,z) => { const b=patternBG(look,z); return b?` data-pat="${esc(b)}"`:''; };
+/* 무늬는 data-pat(그림) · data-pats(크기)로 넣고, 요소 이미지가 있으면 이미지가 이김(applyImgs) */
+const patAttr = (look,z) => { const b=patternBG(look,z); return b?` data-pat="${esc(b.img)}" data-pats="${esc(b.size)}"`:''; };
 /* 고아 화면 감싸개에 넣는 변수: 용지색 · 글꼴 · 도장색 · 손글씨 잉크 */
 function lookVars(look){
   const v=[]; const c=(k,n)=>{ const x=safeColor(look[k]); if(x) v.push(`${n}:${x}`); }; const f=(k,role)=>{ if(look[k] && look[k] in FONTS){ v.push(`--${role}:${fontStack(look[k],role)}`); } };
@@ -410,7 +425,7 @@ const sealSVG = id => `<svg class="deco" viewBox="0 0 60 60" role="img" aria-lab
 function header(nav){
   const lang = `<span class="lang" role="group" aria-label="Content language">${['en','ko'].map(l=>`<button type="button" data-lang="${l}" aria-pressed="${l===LANG}">${l===LANG?`[${l}]`:l}</button>`).join('')}</span>`;
   const n = nav ? `<nav class="nav" aria-label="Primary">${[['wards','#wards'],['notices','#notices'],['script','#script']].map(([k,h])=>k===nav?`<a href="${h}" class="on">[${k}]</a>`:`<a href="${h}">${k}</a>`).join('')}${lang}</nav>`
-    : `<span class="mute mt6">COPY</span><span class="mt6">${txt('terminal')}</span>`;
+    : `<span class="mute mt6">COPY</span><span class="mt6">${txt('terminal')}</span><span></span><span class="mt6">${lang}</span>`;
   return `<div class="gl-v"></div><div class="gl-h"></div><div class="screw"></div>
 <header class="hd"><a class="hd-home" href="#" aria-label="Domus Orphanage — back to the gate"></a>
 <div class="hd-l"><span class="seal" data-img="seal">${sealSVG('sealRing')}</span>
@@ -519,10 +534,10 @@ pages.wards = async () => {
 const FD_TABS=['2%','33%','64%','18%','49%','6%'];
 function folderInner(p, i, es=p?effStyle(p):{}){
   const c=p?fcolor(p,i):FOLDER_COLORS[i%6], no=pad(i+1,3), wi=es.images||{}, ds=k=>wi[k]&&safeSrc(wi[k])?` data-src="${esc(safeSrc(wi[k]))}"`:'';
-  return `<div class="fd-tab" data-img="folder-tab"${ds('folder-tab')} data-tint style="left:${FD_TABS[i%6]};background-color:${c}"><span class="fd-lbl"><span data-fit style="min-width:0;white-space:nowrap">${esc(p?nameOf(p).toUpperCase():'VACANT')}</span><small>${no}</small></span></div><div class="fd-back" data-img="folder"${ds('folder')}${p?patAttr(es.look||{}):''} data-tint style="background-color:${c}"></div>${p?peekHTML(p,es,i):''}<div class="fd-body" data-img="folder-front"${ds('folder-front')}${p?patAttr(es.look||{}):''} data-tint style="background-color:${c}"><i class="deco"></i></div>`;
+  return `<div class="fd-tab" data-img="folder-tab"${ds('folder-tab')} data-tint style="left:min(${FD_TABS[i%6]}, calc(100% - max(180px, 36%)));background-color:${c}"><span class="fd-lbl"><span data-fit style="min-width:0;white-space:nowrap">${esc(p?nameOf(p).toUpperCase():'VACANT')}</span><small>${no}</small></span></div><div class="fd-back" data-img="folder"${ds('folder')}${p?patAttr(es.look||{}):''} data-tint style="background-color:${c}"></div>${p?peekHTML(p,es,i):''}<div class="fd-body" data-img="folder-front"${ds('folder-front')}${p?patAttr(es.look||{}):''} data-tint style="background-color:${c}"><i class="deco"></i></div>`;
 }
 /* 마우스를 올리면 폴더 안에서 빼꼼 나오는 것: 고아마다 최대 3개 (style.peek.items). 여러 개면 부채꼴로 */
-const PEEK_KINDS = [['photo','Registered image'],['deco','Decoration (sticker)'],['doc','Record sheet'],['cassette','Cassette'],['upload','Extra upload']];
+const PEEK_KINDS = [['photo','Registered image'],['deco','Decoration (sticker)'],['doc','Record sheet'],['cassette','Cassette'],['upload','Extra upload'],['upload2','Extra upload 2'],['upload3','Extra upload 3']];
 const PEEK_MAX = 3, PEEK_ROOM = 130;
 /* 빼꼼 배치 시안 1~5 (찹이 고름). [가로 위치 %, 올라오는 높이 px, 기울기 deg] — 고른 순서대로 1·2·3번째 물건 */
 const PEEK_POS = {
@@ -535,7 +550,8 @@ const PEEK_POS = {
 const PEEK_NAMES = {1:'둘 겹침 + 오른쪽 하나',2:'왼쪽 하나 + 둘 겹침',3:'뒤에 하나 높이',4:'하나 눕힘',5:'하나 튀어나옴'};
 const peekPos = es => PEEK_POS[es.peek?.pos] ? String(es.peek.pos) : '1';
 /* 물건 폭(폴더 폭 대비 %) — 이름 탭을 피할 때 씀 */
-const PEEK_W = {doc:40, photo:20, cassette:28, deco:16, upload:30};
+const PEEK_W = {doc:40, photo:20, cassette:28, deco:16, upload:30, upload2:30, upload3:30};
+const PEEK_IMG = {upload:'img', upload2:'img2', upload3:'img3'};
 const peekItems = es => { const it=es.peek?.items; return (Array.isArray(it)?it:['doc']).filter(k=>PEEK_KINDS.some(x=>x[0]===k)).slice(0,PEEK_MAX); };
 function peekOne(k, p, es){
   const d=p.data, l=es.look||{}, wi=es.images||{}, ds=x=>wi[x]&&safeSrc(wi[x])?` data-src="${esc(safeSrc(wi[x]))}"`:'';
@@ -546,7 +562,7 @@ function peekOne(k, p, es){
     if(st) return `<img class="pk-stk" src="${esc(safeSrc(st.src))}" alt="" draggable="false"${st.flip?' style="transform:scaleX(-1)"':''}>`;
     return `<span class="pk-tag" data-img="rec-tag"${ds('rec-tag')} style="background-color:${safeColor(l.tag)||'#E8E8E5'}"><i class="deco"></i><b class="deco">${esc(d.caseNo||'')}</b></span>`; }
   if(k==='cassette') return cassetteLink(p, n=>(n*.6).toFixed(1)+'px', 'position:relative', es).replace(/^<a class="obj" href="[^"]*"/,'<span class="pk-cas"').replace(/ aria-label="[^"]*"/,'').replace(/<\/a>\s*$/,'</span>');
-  if(k==='upload'){ const src=safeSrc(es.peek?.img); return src?`<img class="pk-up" src="${esc(src)}" alt="" draggable="false">`:''; }
+  if(PEEK_IMG[k]){ const src=safeSrc(es.peek?.[PEEK_IMG[k]]); return src?`<img class="pk-up" src="${esc(src)}" alt="" draggable="false">`:''; }
   return '';
 }
 function peekHTML(p, es, fi=0){
@@ -591,8 +607,8 @@ function drawStack(box, list, onDrawer){
     if(target<=0 && drawerNo>0) return TT('↑ scroll up for drawer {prev} · drawer {d}',{prev:drawerL(drawerNo-1),d:drawerL(drawerNo)},1);
     return ND>1 ? TT('drawer {d} of {last} · {n} folders · scroll',{d:drawerL(drawerNo),last:drawerL(ND-1),n:pad(sub.length,3)},1) : TT('drawer {d} · {n} folders · scroll',{d:drawerL(drawerNo),n:pad(sub.length,3)},1); };
   const setHint = () => { if(hover<0) hint.textContent=idle(); };
-  const layout = () => { st.style.opacity=alpha; let push=0; fds.forEach((el,i)=>{ const sl=i-pos, t=Math.min(1,Math.max(0,-sl)), h=sl>-.5?(hv[i]||0):0, lift=-18*h+push, inset=Math.min(25,Math.max(0,5-Math.max(sl,0))*5);
-    el.style.cssText=`left:${inset}px;right:${inset}px;transform:translateY(${shift+(sl>=0?PAD+sl*STEP*spread+lift:PAD-30*t+lift)}px) rotateX(${sl>=0?0:70*t}deg);opacity:${sl>=0?1:1-t};z-index:${sl>=0?100+Math.round(sl*10):1};pointer-events:${sl<-.5?'none':'auto'}`; push+=14*h; }); };
+  const layout = () => { st.style.opacity=alpha; let push=0; const SX=st.clientWidth<480?10:30; fds.forEach((el,i)=>{ const sl=i-pos, t=Math.min(1,Math.max(0,-sl)), h=sl>-.5?(hv[i]||0):0, lift=-18*h+push, inset=Math.min(25,Math.max(0,5-Math.max(sl,0))*5);
+    el.style.cssText=`left:${inset+SX}px;right:${inset+SX}px;transform:translateY(${shift+(sl>=0?PAD+sl*STEP*spread+lift:PAD-30*t+lift)}px) rotateX(${sl>=0?0:70*t}deg);opacity:${sl>=0?1:1-t};z-index:${sl>=0?100+Math.round(sl*10):1};pointer-events:${sl<-.5?'none':'auto'}`; push+=14*h; }); };
   const tick = () => { const d=target-pos; if(Math.abs(d)<.001){ pos=target; raf=null; layout(); setHint(); return; } pos+=d*.2; layout(); raf=requestAnimationFrame(tick); };
   const kick = () => { if(!raf) raf=requestAnimationFrame(tick); };
   /* 닫기 · 열기 모션: 폴더가 한데 모이며 가라앉았다가(닫힘) 다음 서랍에서 올라오며 펼쳐짐(열림) */
@@ -654,9 +670,20 @@ const MV_NAMES = {attach:'Attachment sheet', print2:'Second print', tag:'Hanging
 const mvPos = (es,k) => { const q=es.layout?.pos?.[k]; const b=MV[k]; return q ? {x:num(q.x,b[0],-200,1300), y:num(q.y,b[1],-100,1050), r:num(q.r,b[2],-180,180)} : {x:b[0],y:b[1],r:b[2]}; };
 const mvStyle = (es,k,z) => { const q=mvPos(es,k); return `left:${z(q.x)};top:${z(q.y)};transform:rotate(${q.r}deg)`; };
 const MAX_STICKERS = 16;
-const stickers = es => (es.layout?.stickers||[]).slice(0,MAX_STICKERS).filter(s=>safeSrc(s.src));
-function stickerHTML(s, i, z){ return `<img class="stk" data-stk="${i}" src="${esc(safeSrc(s.src))}" alt="" draggable="false" style="position:absolute;left:${z(num(s.x,500,-200,1300))};top:${z(num(s.y,400,-100,1050))};width:${z(num(s.w,120,10,900))};transform:rotate(${num(s.r,0,-180,180)}deg);${s.flip?'scale:-1 1;':''}">`; }
-const viewOf = p => ({...p, data:loc(p.data)});
+const stickers = es => (es.layout?.stickers||[]).slice(0,MAX_STICKERS).filter(s=>safeSrc(s.src)||DECO[s.kind]);
+const DECO = {
+  tape:['테이프 조각','64/20',90,'<span style="display:block;width:100%;height:100%;background:rgba(236,236,230,.74);box-shadow:0 0 1px rgba(0,0,0,.25)"></span>'],
+  corner:['사진 모서리','1/1',30,'<span style="display:block;width:100%;height:100%;background:#161616;clip-path:polygon(0 0,100% 0,0 100%)"></span>'],
+  staple:['스테이플','18/5',26,'<span style="display:block;width:100%;height:100%;border:2px solid #8E8E8A;border-bottom:none;box-sizing:border-box"></span>'],
+  clip:['종이 클립','22/66',24,'']
+};
+function stickerHTML(s, i, z){
+  if(DECO[s.kind] && !safeSrc(s.src)){ const d=DECO[s.kind];
+    return `<span class="stk" data-stk="${i}" aria-hidden="true" style="position:absolute;display:block;left:${z(num(s.x,500,-200,1300))};top:${z(num(s.y,400,-100,1050))};width:${z(num(s.w,d[2],6,900))};aspect-ratio:${d[1]};transform:rotate(${num(s.r,0,-180,180)}deg);${s.flip?'scale:-1 1;':''}">${s.kind==='clip'?clipSVG:d[3]}</span>`; }
+  if(s.kind==='idcard') return `<img class="stk" data-stk="${i}" src="${esc(safeSrc(s.src))}" alt="" draggable="false" style="position:absolute;left:${z(num(s.x,500,-200,1300))};top:${z(num(s.y,400,-100,1050))};width:${z(num(s.w,200,40,900))};aspect-ratio:85.6/54;object-fit:cover;border-radius:${z(num(s.w,200,40,900)*.045)};box-shadow:${z(1)} ${z(2)} ${z(4)} rgba(0,0,0,.28);transform:rotate(${num(s.r,0,-180,180)}deg);${s.flip?'scale:-1 1;':''}">`;
+  return `<img class="stk" data-stk="${i}" src="${esc(safeSrc(s.src))}" alt="" draggable="false" style="position:absolute;left:${z(num(s.x,500,-200,1300))};top:${z(num(s.y,400,-100,1050))};width:${z(num(s.w,120,10,900))};transform:rotate(${num(s.r,0,-180,180)}deg);${s.flip?'scale:-1 1;':''}">`; }
+/* 수정 창이 열려 있으면 고치는 중인 내용(p._dpv)을 바로 보여 줌 */
+const viewOf = p => ({...p, data:loc(p._dpv||p.data)});
 
 pages.file = async id => {
   const p = await api.get(id); if(!p){ return notFound(); }
@@ -664,17 +691,20 @@ pages.file = async id => {
   curFile = p; drawFile(p);
 };
 function drawFile(p){
-  const me=canEdit(p), v=viewOf(p), d=v.data, name=nameOf(p), es=effStyle(p);
+  const me=canEdit(p), v=viewOf(p), d=v.data;
+  recSec=Math.max(0,Math.min(recSec, secList(d).length-1));
+  const name=nameOf(p), es=effStyle(p);
   noteFonts(es); loadFonts();
   const f = mount('file','', `${header('wards')}<main class="mainw">
-    <div class="crumb"><span><a href="#wards">← back</a>&nbsp;&nbsp;&nbsp;${TT(P_WARDS)}${esc(d.caseNo||'')}\\</span><span>${esc(fileName(name))} · ${TT('{n} sections',{n:pad(SECTIONS.length)})}</span></div>
+    <div class="crumb"><span><a href="#wards">← back</a>&nbsp;&nbsp;&nbsp;${TT(P_WARDS)}${esc(d.caseNo||'')}\\</span><span>${esc(fileName(name))} · ${TT('{n} sections',{n:pad(secList(d).length)})}</span></div>
     ${recDesk(v,me,es)}${recMob(v,me,es)}</main>`, es.images);
   $$('[data-sec]',f).forEach(b=>b.onclick=()=>{ recSec=+b.dataset.sec; drawFile(p); });
   const arr = arrange && arrange.id===p.id && p._preview;
   if(!arr) $$('.obj',f).forEach(a=>{ const s=a.style.transform; a.addEventListener('mouseenter',()=>a.style.transform=s+' translateY(-10px)'); a.addEventListener('mouseleave',()=>a.style.transform=s); });
   if(!me) return;
   $$('[data-act=customise]',f).forEach(b=>b.onclick=()=>customise(p));
-  $$('[data-act=edit-sec]',f).forEach(b=>b.onclick=()=>SECTIONS[recSec][0]==='image'?editImages(p):editSection(p,recSec));
+  $$('[data-act=edit-sec]',f).forEach(b=>b.onclick=()=>editRecord(p));
+  $$('[data-act=pages]',f).forEach(b=>b.onclick=()=>editPages(p));
   $$('[data-act=replace-img]',f).forEach(b=>b.onclick=()=>quickImage(p,'replace'));
   $$('[data-act=add-img]',f).forEach(b=>b.onclick=()=>quickImage(p,'add'));
   if(arr) bindArrange(f, p);
@@ -698,28 +728,143 @@ function bindArrange(f, p){
       el.addEventListener('pointermove',mv); el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up); });
   });
 }
+/* ---------- 서식: 기록지 레이아웃(L) · 인덱스 탭(T) · 낱장 사진(P) — 디자인 보드 04-L / 04-T / 04-P ----------
+   고아마다 꾸미기 → 서식에서 고름(style.form = {pages:{키:'L1'…}, tabs:'T1', print:'P1'}). 고르지 않으면 관리자 기본값(S.design.form), 그것도 없으면 L1 · T1 · P1 */
+const LAYOUTS = [['L1','줄만','항목 · 값을 한 줄씩 (지금 모양)'],['L2','사진 + 줄','증명사진 옆에 주요 항목, 아래에 나머지'],['L3','큰 사진 한 장','폭 가득 사진 한 장과 설명'],['L4','작은 사진 6장','번호 붙은 작은 사진 여섯 장'],
+  ['L5','줄 친 글','줄 위에 이어 쓰는 기록, 아래에 서명'],['L6','날짜별 기록','날짜 · 내용 · 이니셜 칸'],['L7','체크 목록','두 묶음의 체크 항목'],['L8','글 + 옆 사진','글과 옆에 사진 한 장'],['L9','양식 칸','한 줄에 여러 칸인 공문서 양식']];
+const TABSTYLES = [['T1','종이 구분 탭','지금 모양'],['T2','계단식 구분 탭','고르게 내려가는 탭, 모서리 깎임'],['T3','붙이는 플래그','반투명 플래그, 묶음별 세 가지 색'],['T4','세로 라벨','좁은 탭, 이름을 세로로'],
+  ['T5','번호만','작은 네모 탭, 펼친 페이지만 이름'],['T6','플라스틱 탭','투명 탭에 타자 친 종이 라벨'],['T7','엄지 색인','종이 가장자리의 반달 홈 (사전처럼)'],['T8','묶음별 색','세 묶음 색 + 묶음 이름']];
+const PRINTS = {P1:['인화 사진 (세로)',176/196],P2:['즉석 사진 (정사각)',1],P3:['인화 사진 (가로)',4/3],P4:['파노라마',3],P5:['증명사진 띠 (4장)',1],P6:['물결 테두리 사진',4/5],
+  P7:['필름 띠 (3장)',88/60],P8:['모서리 고정 사진',228/168],P9:['테이프 붙인 사진',3/4],P10:['슬라이드 마운트',86/64],P11:['엑스레이 필름',190/206],P12:['증명사진 (스테이플)',35/45]};
+const formOf = es => es?.form || {};
+const formDef = () => D().form || {};
+const pageLayout = (es,key) => { const v=(formOf(es).pages||{})[key] ?? (formDef().pages||{})[key]; return LAYOUTS.some(x=>x[0]===v) ? v : (key==='image'?'IMG':'L1'); };
+const tabStyle = es => { const v=formOf(es).tabs||formDef().tabs; return TABSTYLES.some(x=>x[0]===v)?v:'T1'; };
+const printStyle = es => { const v=formOf(es).print||formDef().print; return PRINTS[v]?v:'P1'; };
+/* 페이지 사진: IMAGE 페이지는 기록의 사진 목록, 다른 페이지는 그 페이지의 사진 */
+const secImgs = (d,key) => key==='image' ? (d.images||[]) : (secData(d,key).imgs||[]);
+const LAYOUT_IMGS = {L2:1, L3:1, L4:6, L8:1};
+const tabGroup = (k,n) => k < Math.round(n*4/9) ? 0 : k < Math.round(n*7/9) ? 1 : 2;
+
 /* 오른쪽 서류(섹션) 내용: 데스크톱은 z=U(배율), 모바일은 z=px */
-function sheet(p, z, mob, me){
-  const d=p.data, s=SECTIONS[recSec], key=s[0], sd=secData(d,key);
-  let body='';
-  if(key==='image'){
-    const ims=(d.images||[]).slice(); while(ims.length<4) ims.push(null);
-    body = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:${z(18)}">${ims.map((im,k)=>`<div style="display:flex;flex-direction:column;gap:${z(6)}">
-      <div style="aspect-ratio:332/388;background:#A2A2A0;border:${z(1)} solid #1C1C1C;position:relative;overflow:hidden">${im&&safeSrc(im.src)?`<img src="${esc(safeSrc(im.src))}" alt="${esc(im.cap||'')}" loading="lazy" style="display:block;width:100%;height:100%;object-fit:cover">`:''}</div>
-      <div style="display:flex;justify-content:space-between;font-size:${z(8.5)};letter-spacing:.06em"><span>${esc(im?im.cap||'':'[IMAGE]')}</span><span style="font-family:var(--f-type);font-size:${z(11)};letter-spacing:0">${pad(k+1)}</span></div></div>`).join('')}</div>`;
-  } else if((sd.rows||[]).length){
-    const bars=`<span style="padding:${z(8)};display:flex;flex-direction:column;gap:${z(6)}"><span style="height:${z(13)};width:92%;background:#121212"></span><span style="height:${z(13)};width:70%;background:#121212"></span><span style="height:${z(13)};width:48%;background:#121212"></span></span>`;
-    body = `<div style="border:${z(1.5)} solid #1C1C1C;border-bottom:none">${sd.rows.map(r=> r.t==='h'
+function rowsHTML(rows, z, mob, keyW){
+  const bars=`<span style="padding:${z(8)};display:flex;flex-direction:column;gap:${z(6)}"><span style="height:${z(13)};width:92%;background:#121212"></span><span style="height:${z(13)};width:70%;background:#121212"></span><span style="height:${z(13)};width:48%;background:#121212"></span></span>`;
+  rows=(rows||[]).filter(r=>r.t!=='c');
+  if(!rows.length) return '';
+  return `<div style="border:${z(1.5)} solid #1C1C1C;border-bottom:none">${rows.map(r=> r.t==='h'
       ? `<div style="background:#1C1C1C;color:#F4F4F1;font-size:${z(9)};font-weight:700;letter-spacing:.12em;padding:${z(4)} ${z(8)};border-bottom:${z(1)} solid #1C1C1C">${esc(r.k)}</div>`
-      : `<div style="display:grid;grid-template-columns:${mob?'108px':z(150)} minmax(0,1fr);border-bottom:${z(1)} solid #1C1C1C"><span style="padding:${z(7)} ${z(8)};border-right:${z(1)} solid #1C1C1C;font-size:${z(8.5)};letter-spacing:.06em;text-transform:uppercase">${esc(r.k)}</span>${r.t==='b'?bars:`<span style="padding:${z(5)} ${z(8)} ${z(6)};font-family:var(--f-type);font-size:${z(13.5)};line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere">${fmt(r.v)}</span>`}</div>`).join('')}</div>`;
-  }
-  if(key==='orph' && sd.stamp){ const L=String(sd.stamp).split('\n');
+      : `<div style="display:grid;grid-template-columns:${mob?'108px':z(keyW||150)} minmax(0,1fr);border-bottom:${z(1)} solid #1C1C1C"><span style="padding:${z(7)} ${z(8)};border-right:${z(1)} solid #1C1C1C;font-size:${z(8.5)};letter-spacing:.06em;text-transform:uppercase">${esc(r.k)}</span>${r.t==='b'?bars:`<span style="padding:${z(5)} ${z(8)} ${z(6)};font-family:var(--f-type);font-size:${z(13.5)};line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere">${fmt(r.v)}</span>`}</div>`).join('')}</div>`;
+}
+/* 사진 칸 하나: 회색 칸 또는 사진, 아래에 설명 · 번호 */
+function photoBox(im, z, no, ratio, label){
+  const src=im&&safeSrc(im.src);
+  return `<div style="display:flex;flex-direction:column;gap:${z(5)};min-width:0"><div style="aspect-ratio:${ratio};background:#A2A2A0;border:${z(1)} solid #1C1C1C;overflow:hidden">${src?`<img src="${esc(src)}" alt="${esc(im.cap||'')}" loading="lazy" style="display:block;width:100%;height:100%;object-fit:cover">`:''}</div>
+    <div style="display:flex;justify-content:space-between;gap:${z(8)};font-size:${z(8)};letter-spacing:.06em"><span style="min-width:0;overflow-wrap:anywhere">${esc(im?.cap||label||'[CAPTION]')}</span><span style="font-family:var(--f-type);font-size:${z(10)};letter-spacing:0">${pad(no)}</span></div></div>`;
+}
+const ruled = z => `background-image:repeating-linear-gradient(to bottom,transparent 0,transparent ${z(25)},#C9CDD1 ${z(25)},#C9CDD1 ${z(26)});line-height:${z(26)}`;
+function layoutBody(d, key, lay, z, mob){
+  const sd=secData(d,key), rows=sd.rows||[], ims=secImgs(d,key), gap=`margin-top:${z(18)}`;
+  const rest = h => h ? `<div style="${gap}">${h}</div>` : '';
+  if(lay==='IMG'){ const a=ims.slice(); while(a.length<4) a.push(null);
+    return `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:${z(18)}">${a.map((im,k)=>photoBox(im,z,k+1,'332/388','[IMAGE]')).join('')}</div>`; }
+  if(lay==='L2'){ const items=rows.filter(r=>r.t!=='c'), top=items.slice(0,4), more=items.slice(4);
+    return `<div style="display:grid;grid-template-columns:${mob?'96px':z(106)} minmax(0,1fr);gap:${z(14)};align-items:start">${photoBox(ims[0],z,1,'106/124','PHOTOGRAPH')}<div>${rowsHTML(top,z,mob,86)}</div></div>${rest(rowsHTML(more,z,mob))}`; }
+  if(lay==='L3') return `${photoBox(ims[0],z,1,'368/276','FIG. 1 — [CAPTION]')}${rest(rowsHTML(rows,z,mob,86))}`;
+  if(lay==='L4'){ const a=ims.slice(0,6); while(a.length<6) a.push(null);
+    return `<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:${z(12)} ${z(10)}">${a.map((im,k)=>photoBox(im,z,k+1,'1/1')).join('')}</div>${rest(rowsHTML(rows,z,mob,86))}`; }
+  if(lay==='L5'){ const t=String(sd.text||'');
+    return `<div style="border:${z(1.5)} solid #1C1C1C"><div style="background:#1C1C1C;color:#F4F4F1;font-size:${z(9)};font-weight:700;letter-spacing:.12em;padding:${z(4)} ${z(8)}">${esc(sd.title||'CARETAKER’S CASE NOTES')}</div>
+      <div style="padding:0 ${z(8)};min-height:${z(mob?260:420)};font-family:var(--f-type);font-size:${z(13)};white-space:pre-wrap;overflow-wrap:anywhere;${ruled(z)}">${t.trim()?fmt(t):'<span style="color:#8A8A8A">[Entry.]</span>'}</div></div>
+      <div style="display:flex;gap:${z(18)};margin-top:${z(12)};font-size:${z(8)};letter-spacing:.06em;align-items:baseline"><span>ENTERED BY</span><span style="flex:1;border-bottom:${z(1)} solid #1C1C1C;font-family:var(--f-type);font-size:${z(12)};letter-spacing:0;padding:0 ${z(4)}">${esc(sd.by||'')}</span><span>DATE</span><span style="flex:1;border-bottom:${z(1)} solid #1C1C1C;font-family:var(--f-type);font-size:${z(12)};letter-spacing:0;padding:0 ${z(4)}">${esc(sd.date||'')}</span></div>`; }
+  if(lay==='L6'){ const cols=`grid-template-columns:${mob?'84px':z(76)} minmax(0,1fr) ${mob?'36px':z(46)}`;
+    return `<div style="border:${z(1.5)} solid #1C1C1C;border-bottom:none"><div style="display:grid;${cols};background:#1C1C1C;color:#F4F4F1;font-size:${z(8.5)};font-weight:700;letter-spacing:.1em"><span style="padding:${z(4)} ${z(8)}">DATE</span><span style="padding:${z(4)} ${z(8)}">ENTRY</span><span style="padding:${z(4)} ${z(6)}">BY</span></div>
+      ${rows.filter(r=>r.t!=='c').map(r=> r.t==='h' ? `<div style="background:#E2E2DF;font-size:${z(8.5)};font-weight:700;letter-spacing:.1em;padding:${z(3)} ${z(8)};border-bottom:${z(1)} solid #1C1C1C">${esc(r.k)}</div>`
+        : `<div style="display:grid;${cols};border-bottom:${z(1)} solid #1C1C1C;font-family:var(--f-type);font-size:${z(12)}"><span style="padding:${z(5)} ${z(mob?6:8)};border-right:${z(1)} solid #1C1C1C;overflow-wrap:anywhere;min-width:0${mob?';font-size:11px':''}">${esc(r.k)}</span><span style="padding:${z(5)} ${z(8)};border-right:${z(1)} solid #1C1C1C;white-space:pre-wrap;overflow-wrap:anywhere">${r.t==='b'?`<span class="redact">${esc(r.v||'████████')}</span>`:fmt(r.v)}</span><span style="padding:${z(5)} ${z(6)}">${esc(r.by||'')}</span></div>`).join('')}</div>`; }
+  if(lay==='L7'){ const blocks=[]; let cur=null; const other=[];
+    rows.forEach(r=>{ if(r.t==='h'){ cur={k:r.k, items:[]}; blocks.push(cur); } else if(r.t==='c'){ if(!cur){ cur={k:'', items:[]}; blocks.push(cur); } cur.items.push(r); } else other.push(r); });
+    const box = on => `<span style="flex:0 0 auto;width:${z(11)};height:${z(11)};border:${z(1.2)} solid #1C1C1C;display:inline-flex;align-items:center;justify-content:center;font-size:${z(9)};font-weight:700;line-height:1">${on?'X':''}</span>`;
+    return `<div style="display:grid;grid-template-columns:repeat(${mob?1:2},minmax(0,1fr));gap:${z(12)};align-items:start">${blocks.map(b=>`<div style="border:${z(1.5)} solid #1C1C1C;border-bottom:none">${b.k?`<div style="background:#1C1C1C;color:#F4F4F1;font-size:${z(8.5)};font-weight:700;letter-spacing:.1em;padding:${z(4)} ${z(8)}">${esc(b.k)}</div>`:''}
+      ${b.items.map(r=>`<div style="display:flex;gap:${z(10)};align-items:center;padding:${z(5)} ${z(8)};border-bottom:${z(1)} solid #1C1C1C;font-size:${z(8.5)};letter-spacing:.05em;text-transform:uppercase">${box(r.on)}<span style="min-width:0;overflow-wrap:anywhere">${fmt(r.k)}</span></div>`).join('')}</div>`).join('')}</div>${rest(rowsHTML(other,z,mob))}`; }
+  if(lay==='L8'){ const t=String(sd.text||'');
+    return `<div style="display:grid;grid-template-columns:minmax(0,1fr) ${mob?'40%':z(124)};gap:${z(14)};align-items:start"><div style="font-family:var(--f-type);font-size:${z(13)};line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;border-top:${z(1.5)} solid #1C1C1C;padding-top:${z(8)}">${t.trim()?fmt(t):'<span style="color:#8A8A8A">[Account, written out in full.]</span>'}</div>${photoBox(ims[0],z,1,'124/166','FIG. 1')}</div>${rest(rowsHTML(rows,z,mob,100))}`; }
+  if(lay==='L9'){
+    return `<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-left:${z(1.5)} solid #1C1C1C;border-top:${z(1.5)} solid #1C1C1C">${rows.filter(r=>r.t!=='c').map(r=> r.t==='h'
+      ? `<div style="grid-column:1/-1;background:#1C1C1C;color:#F4F4F1;font-size:${z(8.5)};font-weight:700;letter-spacing:.1em;padding:${z(4)} ${z(8)}">${esc(r.k)}</div>`
+      : `<div style="grid-column:span ${Math.max(1,Math.min(6,+r.span||2))};min-width:0;border-right:${z(1.5)} solid #1C1C1C;border-bottom:${z(1.5)} solid #1C1C1C;padding:${z(4)} ${z(6)} ${z(6)}"><div style="font-size:${z(7)};letter-spacing:.08em;text-transform:uppercase">${esc(r.k)}</div><div style="font-family:var(--f-type);font-size:${z(12.5)};line-height:1.35;min-height:${z(16)};white-space:pre-wrap;overflow-wrap:anywhere">${r.t==='b'?`<span class="redact">${esc(r.v||'████████')}</span>`:fmt(r.v)}</div></div>`).join('')}</div>`; }
+  return rowsHTML(rows,z,mob);
+}
+function sheet(p, z, mob, me){
+  const d=p.data, es=effStyle(p), SL=secList(d), s=SL[recSec]||['','',''], key=s[0], sd=secData(d,key), lay=pageLayout(es,key);
+  let body=layoutBody(d, key, lay, z, mob);
+  const stImg=safeSrc(sd.stampImg);
+  if(key==='orph' && sd.stamp && !stImg){ const L=String(sd.stamp).split('\n');
     body += `<div aria-hidden="true" style="margin:${z(26)} ${z(14)} ${z(10)} auto;width:max-content;max-width:calc(100% - ${z(28)});transform:rotate(-5deg);border:${z(2)} solid var(--stamp2,#2B3E8C);color:var(--stamp2,#2B3E8C);padding:${z(8)} ${z(14)};text-align:center;font-size:${z(10)};line-height:1.5;font-style:italic;opacity:.82;mix-blend-mode:multiply"><b style="font-style:normal;letter-spacing:.06em">${esc(L[0])}</b>${L.slice(1).map(l=>'<br>'+esc(l)).join('')}</div>`; }
-  const stamp = key==='info' && sd.stamp ? `<span aria-hidden="true" style="position:absolute;right:${z(40)};top:${z(96)};border:${z(3)} double var(--accent);color:var(--accent);padding:${z(2)} ${z(12)};font-family:var(--f-type);font-weight:700;font-size:${z(20)};letter-spacing:.22em;transform:rotate(-10deg);opacity:.72;mix-blend-mode:multiply;pointer-events:none">${esc(sd.stamp)}</span>` : '';
+  const stStyle = `border:${z(3)} double var(--accent);color:var(--accent);padding:${z(2)} ${z(12)};font-family:var(--f-type);font-weight:700;font-size:${z(20)};letter-spacing:.22em;transform:rotate(-10deg);opacity:.72;mix-blend-mode:multiply;pointer-events:none`;
+  const imS = `transform:rotate(-8deg);mix-blend-mode:multiply;opacity:.88;pointer-events:none;object-fit:contain`;
+  const stamp = stImg ? (mob ? `<div aria-hidden="true" style="display:flex;justify-content:flex-end;margin-top:14px"><img src="${esc(stImg)}" alt="" style="width:150px;max-width:50%;${imS}"></div>` : `<img aria-hidden="true" src="${esc(stImg)}" alt="" style="position:absolute;right:${z(36)};top:${z(84)};width:${z(170)};max-height:${z(150)};${imS}">`)
+    : key!=='orph' && sd.stamp ? (mob ? `<div aria-hidden="true" style="display:flex;justify-content:flex-end;margin-top:14px"><span style="${stStyle}">${esc(sd.stamp)}</span></div>` : `<span aria-hidden="true" style="position:absolute;right:${z(40)};top:${z(96)};pointer-events:none;white-space:pre-line;text-align:center;${stStyle}">${esc(sd.stamp)}</span>`) : '';
   return `<div style="display:flex;justify-content:space-between;gap:${z(16)};padding-bottom:${z(8)};border-bottom:${z(2.5)} solid #1C1C1C;font-size:${z(9)};line-height:1.45;letter-spacing:.04em"><div><b style="font-size:${z(11)};letter-spacing:.1em">DOMUS ORPHANAGE</b><br>RESIDENTIAL CHILD CARE FACILITY</div><div style="text-align:right">FORM WC-2 (REV. 03)<br>CONFIDENTIAL — WHEN COMPLETED</div></div>
-    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:${z(12)};padding:${z(12)} 0"><span style="font-weight:700;font-size:${z(17)};letter-spacing:.04em">WARD CARE RECORD</span><span style="font-size:${z(9)};letter-spacing:.06em">${s[2]}${me?`<button class="mk" data-act="edit-sec" style="font-size:${z(11)};margin-left:${z(8)}">[edit]</button>`:''}</span></div>
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:${z(4)} ${z(12)};padding:${z(12)} 0"><span style="font-weight:700;font-size:${z(17)};letter-spacing:.04em">WARD CARE RECORD</span><span style="font-size:${z(9)};letter-spacing:.06em;${mob?'margin-left:auto':''}">${s[2]}${me?`<button class="mk" data-act="edit-sec" style="font-size:${z(11)};margin-left:${z(8)}">[edit]</button>`:''}</span></div>
     <div style="${mob?'':'flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;'}">${body}</div>${stamp}
-    <div style="margin-top:${mob?z(18):'auto'};border-top:${z(2.5)} solid #1C1C1C;padding-top:${z(6)};display:flex;justify-content:space-between;gap:${z(12)};font-size:${z(8.5)}"><span>${TT('No. {id} / Maintained in accordance with the official guidelines for residential care records.',{id:esc(d.caseNo||'')})}</span><span style="white-space:nowrap">${TT('Section {n} / {total}',{n:pad(recSec+1),total:pad(SECTIONS.length)})}</span></div>`;
+    <div style="margin-top:${mob?z(18):'auto'};border-top:${z(2.5)} solid #1C1C1C;padding-top:${z(6)};display:flex;justify-content:space-between;gap:${z(12)};font-size:${z(8.5)}"><span>${TT('No. {id} / Maintained in accordance with the official guidelines for residential care records.',{id:esc(d.caseNo||'')})}</span><span style="white-space:nowrap">${TT('Section {n} / {total}',{n:pad(recSec+1),total:pad(SL.length)})}</span></div>`;
+}
+/* 인덱스 탭 T1~T8 (책상 좌표). 앞에 오는 탭(T3 · T7)은 서류 위에 그림 */
+const TAB_FRONT = new Set(['T3','T7']);
+function tabsHTML(es, SL, z, ic){
+  const T=tabStyle(es), n=SL.length, sz=idxSize(es);
+  const step = (h, want) => n<=1 ? 0 : Math.min(want, (770-h)/(n-1));
+  const GT=[ic,'#D2DCD3','#DED3DC'], GN=['IDENTITY','CARE','HEALTH'], FL=['rgba(125,143,160,.5)','rgba(125,152,120,.45)','rgba(150,125,142,.45)'];
+  const btn = (k, on, style, inner, tint=true) => `<button type="button" role="tab" class="rec-tab rt-${T}" data-sec="${k}"${tint?' data-img="rec-index" data-tint':''} aria-selected="${on}" style="${style}">${inner}</button>`;
+  return SL.map((x,k)=>{ const on=k===recSec, ta=tabAdj(es,k), g=tabGroup(k,n), bg=on?'var(--paper)':ic, sh=`box-shadow:${z(1)} ${z(2)} ${z(2)} rgba(0,0,0,0.16)`;
+    const name=`<span data-fit style="font-family:var(--f-narrow);font-weight:700;font-size:${z(sz.fs)};letter-spacing:.04em;white-space:nowrap;max-width:100%;min-width:0">${x[1]}</span>`;
+    if(T==='T2'){ const h=sz.h+10, top=Math.round(k*step(h,66)), ml=ta.x+(on?12:0);
+      return btn(k,on,`left:${z(ml)};top:${z(top)};width:${z(sz.w-24)};height:${z(h)};transform:rotate(${ta.r}deg);padding:0 ${z(14)} 0 ${z(22)};flex-direction:row;align-items:center;justify-content:flex-start;gap:${z(8)};background-color:${bg};clip-path:polygon(0 0,86% 0,100% 24%,100% 76%,86% 100%,0 100%);filter:drop-shadow(${z(1)} ${z(1)} ${z(1)} rgba(0,0,0,.2))`,
+        `<span style="font-family:var(--f-type);font-size:${z(sz.fs*.8)}">${String.fromCharCode(65+k)}</span>${name}`); }
+    if(T==='T3'){ const top=Math.round(k*step(26,52)+g*14);
+      return btn(k,on,`left:${z(on?-6:0)};top:${z(top)};width:${z(94)};height:${z(26)};padding:0 ${z(8)} 0 ${z(30)};justify-content:center;background:${FL[g]};${on?`outline:${z(1.2)} solid #1C1C1C;`:''}transform:rotate(${ta.r/3}deg)`,
+        `<span data-fit style="font-family:var(--f-type);font-size:${z(9)};letter-spacing:.06em;white-space:nowrap;max-width:100%;min-width:0;color:#1C1C1C">${x[1]}</span>`, false); }
+    if(T==='T4'){ const h=n<=9?84:64, top=Math.round(k*step(h,h+4)), ml=ta.x+(on?8:0), len=String(x[1]).replace(/<[^>]*>|&[a-z#0-9]+;/g,'x').length, fs=Math.min(10.5,(h-12)/(Math.max(1,len)*.8));
+      return btn(k,on,`left:${z(ml)};top:${z(top)};width:${z(on?66:58)};height:${z(h)};padding:${z(6)} ${z(5)} ${z(6)} ${z(26)};transform:rotate(${ta.r}deg);background-color:${bg};border-radius:0 ${z(4)} ${z(4)} 0;${sh};flex-direction:row;align-items:flex-start;gap:${z(2)}`,
+        `<span style="writing-mode:vertical-rl;font-family:var(--f-narrow);font-weight:700;font-size:${z(fs)};letter-spacing:.04em;white-space:nowrap;overflow:hidden;max-height:100%">${x[1]}</span><span style="font-family:var(--f-type);font-size:${z(8)}">${pad(k+1)}</span>`); }
+    if(T==='T5'){ const top=Math.round(k*step(34,58)), ml=ta.x+(on?6:0);
+      return btn(k,on,`left:${z(ml)};top:${z(top)};width:${z(on?sz.w:62)};height:${z(34)};padding:0 ${z(8)} 0 ${z(24)};transform:rotate(${ta.r}deg);background-color:${bg};border-radius:0 ${z(4)} ${z(4)} 0;${sh};flex-direction:row;align-items:center;justify-content:flex-start;gap:${z(8)}`,
+        `<span style="font-family:var(--f-narrow);font-weight:700;font-size:${z(15)}">${k+1}</span>${on?`<span data-fit style="font-family:var(--f-narrow);font-weight:700;font-size:${z(10.5)};white-space:nowrap;min-width:0">${x[1]}</span>`:''}`); }
+    if(T==='T6'){ const top=Math.round(k*step(40,64)), ml=ta.x+(on?8:0);
+      return btn(k,on,`left:${z(ml)};top:${z(top)};width:${z(sz.w-30)};height:${z(40)};padding:${z(5)} ${z(6)} ${z(5)} ${z(24)};transform:rotate(${ta.r}deg);background:rgba(255,255,255,${on?.6:.32});border:${z(1)} solid rgba(0,0,0,.2);border-left:none;border-radius:0 ${z(6)} ${z(6)} 0;box-shadow:${z(1)} ${z(2)} ${z(3)} rgba(0,0,0,.18), inset 0 0 0 ${z(1)} rgba(255,255,255,.5)`,
+        `<span style="display:flex;align-items:center;width:100%;height:100%;background:#FAFAF8;padding:0 ${z(6)};box-shadow:0 0 0 ${z(1)} rgba(0,0,0,.08)"><span data-fit style="font-family:var(--f-type);font-size:${z(10)};white-space:nowrap;min-width:0;max-width:100%">${x[1]}</span></span>`, false); }
+    if(T==='T7'){ const top=Math.round(18+k*step(40,54));
+      return btn(k,on,`left:${z(0)};top:${z(top)};width:${z(150)};height:${z(40)};padding:0;background:none;flex-direction:row;align-items:center;justify-content:flex-end`,
+        `<span style="font-family:var(--f-form);font-size:${z(7.5)};letter-spacing:.08em;color:${on?'#1C1C1C':'#7A7A7A'};margin-right:${z(8)};white-space:nowrap">${x[1]}</span><span style="flex:0 0 auto;width:${z(30)};height:${z(40)};border-radius:0 ${z(20)} ${z(20)} 0;background:${on?'#161616':'#6E7680'};color:#F4F4F1;display:flex;align-items:center;justify-content:center;font-family:var(--f-narrow);font-weight:700;font-size:${z(12)}">${k+1}</span>`, false); }
+    if(T==='T8'){ const h=Math.max(30,sz.h-12), top=Math.round(k*step(h,52)+g*18), ml=ta.x+(on?14:0), first=k===0||tabGroup(k-1,n)!==g;
+      return btn(k,on,`left:${z(ml)};top:${z(top)};width:${z(sz.w-6)};height:${z(h)};padding:0 ${z(8)} 0 ${z(30)};transform:rotate(${ta.r}deg);background-color:${on?'var(--paper)':GT[g]};border-radius:0 ${z(4)} ${z(4)} 0;${sh};flex-direction:row;align-items:center;justify-content:flex-start;gap:${z(8)}`,
+        `<span style="font-family:var(--f-type);font-size:${z(9)}">${pad(k+1)}</span>${name}`, g===0)
+        + (first?`<span aria-hidden="true" style="position:absolute;left:${z(sz.w+18)};top:${z(top+4)};writing-mode:vertical-rl;font-size:${z(8)};letter-spacing:.14em;color:var(--muted)">${GN[g]}</span>`:''); }
+    /* T1 */ const ml=ta.x+(on?14:0), top=tabTop(k,n,sz.h);
+    return btn(k,on,`left:${z(ml)};top:${z(top)};width:${z(sz.w)};height:${z(sz.h)};transform:rotate(${ta.r}deg);padding:0 ${z(8)} 0 ${z(36*sz.w/128)};border-radius:0 ${z(5)} ${z(5)} 0;background-color:${bg};${sh};gap:${z(2)}`,
+      `<span style="font-family:var(--f-type);font-size:${z(sz.fs*11/13)}">${pad(k+1)}</span>${name}`); }).join('');
+}
+/* 낱장 사진 P1~P12 (두 번째 사진 자리). 책상 좌표 */
+function deckle(){ const pts=[]; const N=28, t=1.6; for(let i=0;i<=N;i++) pts.push(`${i*100/N}% ${i%2?t:0}%`); for(let i=0;i<=N;i++) pts.push(`${100-(i%2?t:0)}% ${i*100/N}%`); for(let i=N;i>=0;i--) pts.push(`${i*100/N}% ${100-(i%2?t:0)}%`); for(let i=N;i>=0;i--) pts.push(`${i%2?t:0}% ${i*100/N}%`); return `polygon(${pts.join(',')})`; }
+function printHTML(es, d, z, add, mvA, msS){
+  const P=printStyle(es), ims=d.images||[], cn=esc(d.caseNo||'');
+  const im = (i, extra='') => { const x=ims[i], src=x&&safeSrc(x.src); return src?`<img src="${esc(src)}" alt="${esc(x.cap||'')}" draggable="false" style="display:block;width:100%;height:100%;object-fit:cover;${extra}">`:`<div style="width:100%;height:100%;background:#9E9E9C;display:flex;align-items:flex-end;padding:${z(5)};font-size:${z(9)};color:#EEEEEC">[image ${pad(i+1)}]</div>`; };
+  const btn = add ? `<button class="mk" data-act="add-img" style="position:absolute;left:0;top:calc(100% + ${z(6)});font-size:${z(11)};white-space:nowrap">[add image]</button>` : '';
+  const wrap = (w,h,style,inner) => `<div data-img="rec-print2"${mvA} style="position:absolute;${msS};width:${z(w)};height:${z(h)};${style}">${inner}${btn}</div>`;
+  const sh=`box-shadow:${SH(z)}`;
+  if(P==='P2') return wrap(200,246,`padding:${z(12)} ${z(12)} ${z(58)};background:#FBFBFA;${sh}`, `<div style="width:100%;aspect-ratio:1">${im(1)}</div><span style="position:absolute;left:${z(16)};bottom:${z(16)};font-family:var(--f-hand);font-size:${z(16)};color:var(--hink,#1C1C1C)">${esc(ims[1]?.cap||'')}</span>`);
+  if(P==='P3') return wrap(252,197,`padding:${z(8)};background:#FBFBFA;${sh}`, im(1));
+  if(P==='P4') return wrap(300,108,`padding:${z(6)};background:#FBFBFA;${sh}`, im(1));
+  if(P==='P5') return wrap(78,300,`padding:${z(7)};background:#FBFBFA;${sh};display:flex;flex-direction:column;gap:${z(6)}`, [1,2,3,4].map(i=>`<div style="position:relative;flex:1 1 0;min-height:0">${im(i)}<span style="position:absolute;left:${z(4)};bottom:${z(2)};font-size:${z(8)};color:#F4F4F1">${pad(i)}</span></div>`).join(''));
+  if(P==='P6') return wrap(196,244,`padding:${z(14)};background:#F3F1EA;clip-path:${deckle()};filter:drop-shadow(${z(1)} ${z(2)} ${z(2)} rgba(0,0,0,.25))`, im(1));
+  if(P==='P7') return wrap(306,98,`padding:${z(16)} ${z(8)};background:#1A1A1A;${sh};display:flex;gap:${z(6)};background-image:repeating-linear-gradient(90deg,#D8D8D2 0 ${z(6)},transparent ${z(6)} ${z(14)}),repeating-linear-gradient(90deg,#D8D8D2 0 ${z(6)},transparent ${z(6)} ${z(14)});background-size:100% ${z(5)},100% ${z(5)};background-position:0 ${z(5)},0 calc(100% - ${z(5)});background-repeat:no-repeat`, [1,2,3].map(i=>`<div style="position:relative;flex:1 1 0">${im(i)}<span style="position:absolute;left:${z(4)};bottom:${z(2)};font-size:${z(7)};color:#E8E8E2">${pad(i)}</span></div>`).join(''));
+  if(P==='P8'){ const cr=(pos,rot)=>`<span aria-hidden="true" style="position:absolute;${pos};width:${z(22)};height:${z(22)};background:#161616;clip-path:polygon(0 0,100% 0,0 100%);transform:rotate(${rot}deg)"></span>`;
+    return wrap(262,202,`padding:${z(17)};background:#ECECE7;${sh}`, `${im(1)}${cr(`left:${z(10)};top:${z(10)}`,0)}${cr(`right:${z(10)};top:${z(10)}`,90)}${cr(`right:${z(10)};bottom:${z(10)}`,180)}${cr(`left:${z(10)};bottom:${z(10)}`,270)}`); }
+  if(P==='P9'){ const tp=(pos,rot)=>`<span aria-hidden="true" style="position:absolute;${pos};width:${z(64)};height:${z(20)};background:rgba(236,236,230,.72);box-shadow:0 0 ${z(1)} rgba(0,0,0,.15);transform:rotate(${rot}deg)"></span>`;
+    return wrap(184,240,`padding:${z(8)};background:#FBFBFA;${sh}`, `${im(1)}${tp(`left:${z(-20)};top:${z(-4)}`,-38)}${tp(`right:${z(-20)};top:${z(-4)}`,38)}`); }
+  if(P==='P10') return wrap(140,140,`padding:${z(14)} ${z(16)} ${z(34)};background:#F1F0EA;border-radius:${z(8)};${sh}`, `<div style="width:100%;height:100%;padding:${z(6)};background:#D9D9D4">${im(1)}</div><span style="position:absolute;left:0;right:0;bottom:${z(10)};text-align:center;font-family:var(--f-type);font-size:${z(9)}">${cn} · ${esc(ims[1]?.cap||'[no.]')}</span>`);
+  if(P==='P11') return wrap(212,252,`padding:${z(10)} ${z(10)} ${z(36)};background:#232323;border-radius:${z(4)};${sh}`, `${im(1)}<span style="position:absolute;left:${z(12)};right:${z(12)};bottom:${z(12)};display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:${z(8)};letter-spacing:.08em;color:#D8D8D4"><span>DOMUS · ${cn}</span><span>${esc(ims[1]?.date||'[date]')}</span></span>`);
+  if(P==='P12') return wrap(76,98,`${sh}`, `${im(1)}<span aria-hidden="true" style="position:absolute;left:50%;top:${z(5)};width:${z(18)};height:${z(4)};margin-left:${z(-9)};border:${z(1.2)} solid #8E8E8A;border-bottom:none"></span>`);
+  return wrap(196,236,`padding:${z(10)} ${z(10)} ${z(30)};background:#FBFBFA;${sh}`, im(1));
 }
 const SH = z => `${z(1)} ${z(2)} ${z(2)} rgba(0,0,0,0.16), ${z(3)} ${z(9)} ${z(16)} rgba(0,0,0,0.14)`;
 const clipSVG = `<svg viewBox="0 0 24 70" style="display:block;width:100%;height:100%"><path d="M7 64V12a5 5 0 0 1 10 0v46a8 8 0 0 1-16 0V18" fill="none" stroke="#8E8E8A" stroke-width="2.6" stroke-linecap="round"></path></svg>`;
@@ -733,7 +878,7 @@ function cassetteLink(p, z, style, es, mv=''){
   return `<a class="obj" href="#tapes/${esc(p.id)}" data-img="rec-cassette"${mv} aria-label="Open the narratives of ${esc(nameOf(p))}" style="${style};width:${z(248)};height:${z(158)};display:block;background:${body};border-radius:${z(5)};transition:transform 160ms ease-out;box-shadow:${z(1)} ${z(3)} ${z(3)} rgba(0,0,0,0.25), ${z(4)} ${z(12)} ${z(20)} rgba(0,0,0,0.22)">
     ${scr(`left:${z(7)};top:${z(7)}`)}${scr(`right:${z(7)};top:${z(7)}`)}${scr(`left:${z(7)};bottom:${z(7)}`)}${scr(`right:${z(7)};bottom:${z(7)}`)}${scr(`left:${z(121)};bottom:${z(7)}`)}
     <span style="position:absolute;left:${z(18)};right:${z(18)};top:${z(13)};height:${z(64)};background:${lc};border-radius:${z(2)};padding:${z(6)} ${z(10)};display:flex;flex-direction:column;justify-content:space-between;color:#1C1C1C">
-      <span style="display:flex;justify-content:space-between;align-items:baseline;gap:${z(6)}"><span data-fit style="font-family:${tfont(c.font)};font-weight:700;font-size:${z(21)};line-height:1.25;white-space:nowrap;min-width:0;flex:0 1 auto;color:var(--hink,#1C1C1C)">${esc(L(c.text)||nameOf(p))}</span><span style="font-family:var(--f-type);font-size:${z(10)}">${esc(d.caseNo||'')}</span></span>
+      <span style="display:flex;justify-content:space-between;align-items:baseline;gap:${z(6)}"><span style="font-family:${tfont(c.font)};font-weight:700;font-size:${z(num(c.size,21,8,72))};line-height:1.25;white-space:nowrap;min-width:0;flex:0 1 auto;overflow:visible;position:relative;z-index:1;color:var(--hink,#1C1C1C)">${esc(L(c.text)||nameOf(p))}</span><span style="font-family:var(--f-type);font-size:${z(10)}">${esc(d.caseNo||'')}</span></span>
       <span style="height:${z(1)};background:#1C1C1C"></span>
       <span style="display:flex;justify-content:space-between;font-family:var(--f-form);font-size:${z(8)};letter-spacing:.12em"><span>${esc(L(c.sub)||'VIDEO CASSETTE · SP')}</span><span style="font-family:var(--f-type);font-size:${z(10)};letter-spacing:0">${n?'1':'0'} / ${n}</span></span></span>
     <span class="deco" style="position:absolute;left:${z(66)};right:${z(66)};top:${z(87)};height:${z(40)};background:#333331;border:${z(3)} solid #101010;border-radius:${z(4)};display:flex;align-items:center;justify-content:space-between;padding:0 ${z(8)}">${reel(5)}${reel(9)}</span>
@@ -749,7 +894,10 @@ function polaroid(p, z){
 /* 파일 페이지 인덱스 탭: 탭마다 가로 위치(px) · 기울기(deg). 꾸미기 → 배치에서 고아마다 바꿀 수 있음 (es.layout.tabs) */
 const TAB_DEF_X=[2,0,3,1,0,2,4,1,0], TAB_DEF_R=[-0.4,0.3,-0.2,0.5,-0.3,0.2,-0.5,0.4,-0.1];
 /* 기본값은 관리자 페이지 디자인(파일 탭)의 S.design.idx, 고아마다 꾸미기에서 바꾼 값이 우선 */
-const tabAdj = (es,k) => { const t=(es?.layout?.tabs||{})[k]||{}, d=(D().idx?.tabs||{})[k]||{}; return {x:num(t.x??d.x,TAB_DEF_X[k],-20,60), r:num(t.r??d.r,TAB_DEF_R[k],-15,15)}; };
+const tabAdj = (es,k) => { const t=(es?.layout?.tabs||{})[k]||{}, d=(D().idx?.tabs||{})[k]||{}; return {x:num(t.x??d.x,TAB_DEF_X[k%9],-20,60), r:num(t.r??d.r,TAB_DEF_R[k%9],-15,15)}; };
+/* 9장까지는 원래 자리, 그보다 많으면 같은 간격으로 나눔 */
+const TAB_TOPS=[0,80,142,208,290,353,418,498,562];
+const tabTop = (k,n,h) => n<=9 ? TAB_TOPS[k] : Math.round(k*(770-h)/(n-1));
 const IDX_SZ = [['w','폭',128,80,240,1],['h','높이',48,28,90,1],['fs','글자 크기',13,7,24,.5]];
 const idxSize = es => { const a=D().idx||{}, b=es?.layout?.tabSize||{}; return Object.fromEntries(IDX_SZ.map(([k,,def,lo,hi])=>[k,num(b[k]??a[k],def,lo,hi)])); };
 function recDesk(p, me, es){
@@ -757,29 +905,27 @@ function recDesk(p, me, es){
   const arr = arrange && arrange.id===p.id;
   const mv = k => ` data-mv="${k}"`, ms = k => mvStyle(es,k,z);
   const stk = stickers(es).map((s,i)=>({s,i})), back = stk.filter(x=>x.s.back).map(x=>stickerHTML(x.s,x.i,z)).join(''), front = stk.filter(x=>!x.s.back).map(x=>stickerHTML(x.s,x.i,z)).join('');
-  const tabs = SECTIONS.map((x,k)=>{ const on=k===recSec, ta=tabAdj(es,k), sz=idxSize(es); const ml=ta.x+(on?14:0), top=[0,80,142,208,290,353,418,498,562][k], rot=ta.r;
-    return `<button type="button" role="tab" class="rec-tab" data-sec="${k}" data-img="rec-index" data-tint aria-selected="${on}" style="left:${z(ml)};top:${z(top)};width:${z(sz.w)};height:${z(sz.h)};transform:rotate(${rot}deg);padding:0 ${z(8)} 0 ${z(36*sz.w/128)};border-radius:0 ${z(5)} ${z(5)} 0;background-color:${on?'var(--paper)':ic};box-shadow:${z(1)} ${z(2)} ${z(2)} rgba(0,0,0,0.16);gap:${z(2)}"><span style="font-family:var(--f-type);font-size:${z(sz.fs*11/13)}">${pad(k+1)}</span><span data-fit style="font-family:var(--f-narrow);font-weight:700;font-size:${z(sz.fs)};letter-spacing:.04em;white-space:nowrap;max-width:100%;min-width:0">${x[1]}</span></button>`; }).join('');
+  const SL=secList(d), tabs = tabsHTML(es, SL, z, ic), tabFront = TAB_FRONT.has(tabStyle(es));
   const tapesN=(d.tapes||[]).length;
   /* 책상(폭 1194)과 오른쪽 인덱스 탭(1292까지)을 합친 폭이 본문 칸에 꼭 맞도록 --u 를 정함 → 폴더 왼쪽 = 본문 왼쪽 */
   return `<div class="lay-desk${arr?' arr':''}" style="padding:calc(clamp(48px,7vw,96px) - 44px) 0 40px;${lookVars(look)}"><div class="ustage"><div class="stage" style="position:relative;width:${z(1194)};height:${z(990)}">
-  <div data-img="rec-folder-tab" data-tint style="position:absolute;left:${z(897)};top:${z(44)};width:${z(196)};height:${z(34)};background-color:${fc};border-radius:${z(6)} ${z(6)} 0 0;padding:${z(6)} ${z(10)} 0">
+  <div class="tabshape" data-img="rec-folder-tab" data-tint style="position:absolute;left:${z(872)};top:${z(44)};width:${z(246)};height:${z(34)};background-color:${fc};padding:${z(6)} ${z(30)} 0">
     <div style="height:${z(22)};background:var(--lbl,#F6F6F4);display:flex;align-items:center;justify-content:space-between;padding:0 ${z(8)};font-family:var(--f-narrow);font-weight:700;font-size:${z(12)};letter-spacing:.06em;box-shadow:0 0 0 ${z(1)} rgba(0,0,0,0.06)"><span>${esc(shortName(nameOf(p)))}</span><span style="font-family:var(--f-type);font-weight:400;font-size:${z(11)}">${cn}</span></div></div>
   <div data-img="rec-folder"${patAttr(look,z)} data-tint style="position:absolute;left:0;top:${z(70)};width:${z(1194)};height:${z(800)};background-color:${fc};box-shadow:${SH(z)}"><div class="deco" style="position:absolute;left:${z(596)};top:0;bottom:0;width:${z(2)};background:rgba(0,0,0,0.13);box-shadow:${z(1)} 0 0 rgba(255,255,255,0.25)"></div></div>
-  ${me?`<button class="mk" data-act="customise" style="position:absolute;left:${z(1100)};top:${z(52)};font-size:${z(11)}">[customise]</button>`:''}
+  ${me?`<span style="position:absolute;left:${z(1100)};top:${z(52)};display:flex;gap:${z(12)};white-space:nowrap"><button class="mk" data-act="customise" style="font-size:${z(11)}">[customise]</button></span>`:''}
   ${back}
   <div data-img="rec-under2" style="position:absolute;left:${z(640)};top:${z(106)};width:${z(540)};height:${z(764)};background:var(--und2,#DCE2E8);transform:rotate(1.7deg);box-shadow:${SH(z)}"></div>
   <div data-img="rec-under1" style="position:absolute;left:${z(630)};top:${z(98)};width:${z(540)};height:${z(764)};background:var(--und1,#E4E4E1);transform:rotate(-1.1deg);box-shadow:${SH(z)}"></div>
-  <div role="tablist" aria-label="Record items" style="position:absolute;left:${z(1140)};top:${z(100)};width:${z(152)};height:${z(770)}">${tabs}</div>
+  ${tabFront?'':`<div role="tablist" aria-label="Record items" style="position:absolute;left:${z(1140)};top:${z(100)};width:${z(152)};height:${z(770)}">${tabs}</div>`}
   <article data-img="rec-sheet" style="position:absolute;left:${z(622)};top:${z(92)};width:${z(540)};height:${z(764)};background:var(--paper);transform:rotate(0.5deg);box-shadow:${SH(z)};padding:${z(46)} ${z(34)} ${z(26)};color:#1C1C1C;font-family:var(--f-form);display:flex;flex-direction:column">${sheet(p,z,false,me)}</article>
+  ${tabFront?`<div role="tablist" aria-label="Record items" style="position:absolute;left:${z(tabStyle(es)==='T7'?1012:1132)};top:${z(100)};width:${z(160)};height:${z(770)};z-index:2">${tabs}</div>`:''}
   <div data-img="rec-clip"${mv('clip')} class="deco-all" aria-hidden="true" style="position:absolute;${ms('clip')};width:${z(78)};height:${z(56)}"><svg viewBox="0 0 78 56" style="display:block;width:100%;height:100%"><path d="M24 22 L18 2 M54 22 L60 2" stroke="#B5B5B1" stroke-width="3" fill="none" stroke-linecap="round"></path><path d="M18 2 h42" stroke="#B5B5B1" stroke-width="3" stroke-linecap="round"></path><path d="M8 22 h62 l-6 30 h-50 z" fill="#1A1A1A"></path><path d="M12 25 h54" stroke="#3B3B3B" stroke-width="2"></path></svg></div>
   <div data-img="rec-attach"${mv('attach')} style="position:absolute;${ms('attach')};width:${z(366)};height:${z(520)};background:var(--att,#F2F2EF);box-shadow:${SH(z)};padding:${z(20)} ${z(22)};color:#1C1C1C;font-family:var(--f-form)">
     <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:${z(2)} solid #1C1C1C;padding-bottom:${z(5)};font-size:${z(9)};letter-spacing:.08em"><b style="font-size:${z(10.5)}">ATTACHMENT A — IMAGE</b><span>${cn}</span></div>
     ${polaroid(p,z)}
     <div style="margin-top:${z(14)};display:flex;justify-content:space-between;font-size:${z(8.5)};letter-spacing:.06em"><span>PHOTOGRAPH ${esc(ims[0]?.cap||'')}</span><span style="font-family:var(--f-type);font-size:${z(12)};letter-spacing:0">${esc(ims[0]?.date||'')}</span></div>
     ${me&&!arr?`<button class="mk" data-act="replace-img" style="margin-top:${z(8)};font-size:${z(11)}">[replace image]</button>`:''}</div>
-  <div data-img="rec-print2"${mv('print2')} style="position:absolute;${ms('print2')};width:${z(196)};height:${z(236)};padding:${z(10)} ${z(10)} ${z(30)};background:#FBFBFA;box-shadow:${SH(z)}">
-    ${i1&&safeSrc(i1.src)?`<img src="${esc(safeSrc(i1.src))}" alt="${esc(i1.cap||'')}" draggable="false" style="display:block;width:100%;height:100%;object-fit:cover">`:`<div style="width:100%;height:100%;background:#9E9E9C;display:flex;align-items:flex-end;padding:${z(6)};font-size:${z(10)};color:#EEEEEC">[image 02]</div>`}
-    ${me&&!arr?`<button class="mk" data-act="add-img" style="position:absolute;left:${z(10)};bottom:${z(7)};font-size:${z(11)}">[add image]</button>`:''}</div>
+  ${printHTML(es, d, z, me&&!arr, mv('print2'), ms('print2'))}
   <div${mv('tag')} aria-hidden="true" style="position:absolute;${ms('tag')};display:flex;flex-direction:column;align-items:center">
     <svg class="deco" viewBox="0 0 30 46" style="width:${z(30)};height:${z(46)}"><path d="M15 46 C 4 30, 26 18, 12 0" fill="none" stroke="#5C5C5C" stroke-width="1"></path></svg>
     <div data-img="rec-tag" style="width:${z(60)};height:${z(156)};background:var(--tag,#E8E8E5);box-shadow:${SH(z)};clip-path:polygon(22% 0,78% 0,100% 9%,100% 100%,0 100%,0 9%);display:flex;flex-direction:column;align-items:center;padding-top:${z(12)};gap:${z(10)}">
@@ -798,13 +944,13 @@ function recMob(p, me, es){
   const d=p.data, fc=fcolor(p), ic=icolor(p), cn=esc(d.caseNo||''), z=n=>n+'px', look=es.look||{};
   return `<div class="lay-mob" style="padding:calc(clamp(48px,7vw,96px) + 28px) 0 40px;${lookVars(look)}">
   <div data-img="rec-folder"${patAttr(look,n=>(n*.5)+'px')} data-tint style="background-color:${fc};padding:46px 14px 30px;position:relative;box-shadow:${SH(z)}">
-    <div data-img="rec-folder-tab" data-tint style="position:absolute;right:14px;top:-28px;width:170px;height:34px;background-color:${fc};border-radius:6px 6px 0 0;padding:6px 10px 0">
+    <div class="tabshape" data-img="rec-folder-tab" data-tint style="position:absolute;right:0;top:-28px;width:224px;height:34px;background-color:${fc};padding:6px 30px 0">
       <div style="height:22px;background:var(--lbl,#F6F6F4);display:flex;align-items:center;justify-content:space-between;padding:0 8px;font-family:var(--f-narrow);font-weight:700;font-size:12px;letter-spacing:.06em"><span>${esc(shortName(nameOf(p)))}</span><span style="font-family:var(--f-type);font-weight:400;font-size:11px">${cn}</span></div></div>
     ${me?`<div style="display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:flex-end;margin:-30px 0 14px;font-size:11px"><button class="mk" data-act="customise">[customise]</button><button class="mk" data-act="replace-img">[replace image]</button><button class="mk" data-act="add-img">[add image]</button></div>`:''}
     <div data-img="rec-attach" style="width:80%;margin:0 auto;background:var(--att,#F2F2EF);transform:rotate(-2deg);box-shadow:${SH(z)};padding:16px 16px 20px;font-family:var(--f-form);color:#1C1C1C">
       <div style="display:flex;justify-content:space-between;border-bottom:2px solid #1C1C1C;padding-bottom:5px;font-size:9px;letter-spacing:.08em"><b>ATTACHMENT A — IMAGE</b><span>${cn}</span></div>
       <div style="max-width:100%;overflow:hidden">${polaroid(p,z).replace('width:252px','width:min(252px,100%)').replace('width:230px','width:100%')}</div></div>
-    <div role="tablist" aria-label="Record items" style="margin-top:34px;display:flex;gap:4px;overflow-x:auto;padding:0 2px">${SECTIONS.map((x,k)=>`<button type="button" role="tab" class="rec-mtab" data-sec="${k}" data-img="rec-index" data-tint aria-selected="${k===recSec}" style="background-color:${k===recSec?'var(--paper)':ic}">${x[1]}</button>`).join('')}</div>
+    <div role="tablist" aria-label="Record items" style="margin-top:34px;display:flex;gap:4px;overflow-x:auto;padding:0 2px">${secList(d).map((x,k)=>`<button type="button" role="tab" class="rec-mtab" data-sec="${k}" data-img="rec-index" data-tint aria-selected="${k===recSec}" style="background-color:${k===recSec?'var(--paper)':ic}">${x[1]}</button>`).join('')}</div>
     <article data-img="rec-sheet" style="position:relative;background:var(--paper);box-shadow:${SH(z)};padding:26px 16px 18px;color:#1C1C1C;font-family:var(--f-form);display:flex;flex-direction:column;min-height:520px">${sheet(p,z,true,me)}</article>
     <div style="margin-top:40px;display:flex;justify-content:center">${cassetteLink(p, z, 'position:relative;transform:rotate(-6deg)', es)}</div>
   </div></div>`;
@@ -1018,7 +1164,7 @@ function scriptV(list){
   if(c.source){ L.push({t:'NOTES',b:1}); L.push({t:TT('Source: {x}',{x:c.source},1)}); }
   while(L.length && !L[L.length-1].t) L.pop();
   return { path:'\\\\DOMUS\\RECORDS\\SCRIPTS\\', note:TT('npc scripts · {n} entries',{n:pad(list.length)}), html:`<div style="padding-top:clamp(48px,7vw,96px);display:flex;flex-wrap:wrap;gap:32px 40px;align-items:flex-start">
-    <div role="tablist" aria-label="NPC scripts" aria-orientation="vertical" style="flex:1 1 220px;max-width:280px;display:flex;flex-direction:column">
+    <div role="tablist" class="s-index" aria-label="NPC scripts" aria-orientation="vertical" style="flex:1 1 220px;max-width:280px;display:flex;flex-direction:column">
       <div style="padding:0 10px 6px;border-bottom:1px solid var(--ink);font-size:10px;letter-spacing:.08em;color:var(--muted)">NPC INDEX</div>
       ${list.map((n,k)=>{ const on=k===scriptSel; return `<button type="button" role="tab" class="srow" data-npc="${k}" aria-selected="${on}" style="display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;min-height:44px;padding:0 10px;border-bottom:1px dotted #8A8A8A;background:${on?'var(--ink)':'transparent'};color:${on?'var(--bg)':isWritten(n)?'var(--ink)':'var(--muted)'};font-size:11px;letter-spacing:.02em;text-align:left"><span>${pad(k+1,3)}</span><span style="font-weight:600">${esc(n.name)}</span></button>`; }).join('')}</div>
     <section role="tabpanel" aria-label="Script viewer" data-img="s-panel" style="flex:999 1 620px;min-width:0;border:1px solid var(--ink);background:var(--paper)">
