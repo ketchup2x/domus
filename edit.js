@@ -475,10 +475,14 @@ function customise(p){
       <div class="opt-list">${Object.entries(PRINTS).map(([k,[n]])=>`<button type="button" class="opt" data-fprt="${k}" aria-pressed="${k===PS}"><b>${k}</b><span>${n}</span></button>`).join('')}</div>`; },
     look: () => { const l=look(); return `${linked('look')}<h5>색</h5><p class="help">이 고아의 폴더 · 종이 · 도장 색입니다. 되돌리기를 누르면 기본 디자인 색으로 돌아갑니다.</p>${LOOK_COLOURS.map(colRow).join('')}
       <h5>폴더 무늬</h5><div class="var"><span>무늬</span><select data-lp="pattern">${PATTERNS.map(([k,n])=>`<option value="${k}" ${k===(l.pattern||'none')?'selected':''}>${K(n)}</option>`).join('')}</select><span></span></div>
-      ${(l.pattern||'none')!=='none'?`${l.pattern!=='image'?`<div class="var"><span>무늬 색</span><input type="color" data-lp="patColor" value="${safeColor(l.patColor)||'#000000'}"><span></span></div>
-        <div class="var"><span>진하기</span><input type="range" data-lp="patAlpha" min="2" max="80" value="${num(l.patAlpha,18,0,100)}"><span>${num(l.patAlpha,18,0,100)}%</span></div>
-        ${l.pattern==='check'?`<div class="var"><span>무늬 색 2 (세로줄)</span><input type="color" data-lp="patColor2" value="${safeColor(l.patColor2)||safeColor(l.patColor)||'#000000'}"><span></span></div>
-        <div class="var"><span>줄 두께</span><input type="range" data-lp="patWidth" min="5" max="95" value="${num(l.patWidth,40,5,95)}"><span>${num(l.patWidth,40,5,95)}%</span></div><p class="help">가로줄(색 1)과 세로줄(색 2)이 겹치는 곳은 더 진해집니다.</p>`:''}`:
+      ${(l.pattern||'none')!=='none'?`${l.pattern!=='image'?`${l.pattern==='check'?(()=>{ const ls=patLines(l); return `<p class="help">선마다 색 · 진하기 · 두께 · 간격 · 방향을 따로 정합니다. 겹치는 곳은 더 진해집니다. 최대 ${PAT_LINES_MAX}개.</p>${ls.map((ln,i)=>`<div class="item"><div class="item-h"><b>선 ${i+1}</b>${ls.length>1?`<button class="lk" data-pldel="${i}">빼기</button>`:''}</div>
+          <div class="var"><span>색</span><input type="color" data-pln="${i}" data-plf="c" value="${safeColor(ln.c)||'#000000'}"><span></span></div>
+          <div class="var"><span>진하기</span><input type="range" data-pln="${i}" data-plf="a" min="2" max="100" value="${num(ln.a,18,0,100)}"><span>${num(ln.a,18,0,100)}%</span></div>
+          <div class="var"><span>두께</span><input type="range" data-pln="${i}" data-plf="w" min="1" max="80" value="${num(ln.w,6,0,400)}"><span>${num(ln.w,6,0,400)}px</span></div>
+          <div class="var"><span>간격</span><input type="range" data-pln="${i}" data-plf="g" min="0" max="160" value="${num(ln.g,18,0,800)}"><span>${num(ln.g,18,0,800)}px</span></div>
+          <div class="var"><span>방향</span><input type="range" data-pln="${i}" data-plf="d" min="-90" max="90" value="${num(ln.d,0,-180,180)}"><span>${num(ln.d,0,-180,180)}°</span></div></div>`).join('')}${ls.length<PAT_LINES_MAX?'<button class="lk" data-pladd>+ 선 추가</button>':''}`; })():`<div class="var"><span>무늬 색</span><input type="color" data-lp="patColor" value="${safeColor(l.patColor)||'#000000'}"><span></span></div>
+        <div class="var"><span>진하기</span><input type="range" data-lp="patAlpha" min="2" max="80" value="${num(l.patAlpha,18,0,100)}"><span>${num(l.patAlpha,18,0,100)}%</span></div>`}
+        <div class="var"><span>기울기</span><input type="range" data-lp="patTilt" min="-90" max="90" value="${num(l.patTilt,0,-90,90)}"><span>${num(l.patTilt,0,-90,90)}°</span></div>`:
         `<div class="slot"><span class="thumb" style="${safeSrc(l.patImg)?`background-image:url('${esc(l.patImg)}')`:''}"></span><span>타일 이미지<br><span style="color:#8A8A8A;font-size:10.5px">폴더 전체에 반복됩니다</span></span><button class="lk" data-pimg>${l.patImg?'바꾸기':'올리기'}</button></div>`}
         <div class="var"><span>크기</span><input type="range" data-lp="patSize" min="6" max="160" value="${num(l.patSize,24,6,160)}"><span>${num(l.patSize,24,6,160)}px</span></div>`:''}
       <h5>글꼴</h5>${LOOK_FONTS.map(([k,role,n])=>`<div class="var${l[k]?' set':''}"><span>${n}</span>${fontSelect(`data-lf="${k}"`, l[k])}<span></span></div>`).join('')}`; },
@@ -536,7 +540,8 @@ function customise(p){
       $$('[data-tab]',b).forEach(x=>x.onclick=()=>{ custTab=x.dataset.tab; setArr(); show(); P.redraw(); });
       b.oninput=b.onchange=e=>{ const t=e.target, d=t.dataset;
         if(d.lc){ look()[d.lc]=t.value; show(); }
-        else if(d.lp){ look()[d.lp]= t.type==='range' ? +t.value : t.value; if(t.type==='range') t.closest('.var').lastElementChild.textContent=t.value+(d.lp==='patSize'?'px':'%'); show(); if(t.tagName==='SELECT'||e.type==='change') P.redraw(); }
+        else if(d.pln!==undefined){ const L=look(); L.patLines=clone(patLines(L)); const ln=L.patLines[+d.pln]; if(!ln) return; ln[d.plf]= t.type==='range' ? +t.value : t.value; if(t.type==='range') t.closest('.var').lastElementChild.textContent=t.value+({a:'%',d:'°'}[d.plf]||'px'); show(); }
+        else if(d.lp){ look()[d.lp]= t.type==='range' ? +t.value : t.value; if(t.type==='range') t.closest('.var').lastElementChild.textContent=t.value+(d.lp==='patSize'?'px':d.lp==='patTilt'?'°':'%'); show(); if(t.tagName==='SELECT'||e.type==='change') P.redraw(); }
         else if(d.lf!==undefined){ if(t.value) look()[d.lf]=t.value; else delete look()[d.lf]; show(); P.redraw(); }
         else if(d.tabr!==undefined||d.tabx!==undefined){ const k=d.tabr??d.tabx, L=lay(); L.tabs=L.tabs||{}; L.tabs[k]={...tabAdj(work,+k), [d.tabr!==undefined?'r':'x']:+t.value}; t.nextElementSibling.textContent=t.value+(d.tabr!==undefined?'°':''); show(); if(e.type==='change') P.redraw(); }
         else if(d.tsz){ const L=lay(); L.tabSize=L.tabSize||{}; L.tabSize[d.tsz]=+t.value; t.nextElementSibling.textContent=t.value; show(); if(e.type==='change') P.redraw(); }
@@ -562,6 +567,8 @@ function customise(p){
       $('[data-pkmix]',b)?.addEventListener('click',()=>{ work.peek.seed=Math.floor(Math.random()*4294967295); P.redraw(); });
       $$('[data-pkrm]',b).forEach(x=>x.onclick=()=>{ delete work.peek[x.dataset.pkrm]; P.redraw(); });
       $$('[data-lr]',b).forEach(x=>x.onclick=()=>{ delete look()[x.dataset.lr]; show(); P.redraw(); });
+      $('[data-pladd]',b)?.addEventListener('click',()=>{ const L=look(); L.patLines=clone(patLines(L)); if(L.patLines.length>=PAT_LINES_MAX) return; const last=L.patLines[L.patLines.length-1]||{}; L.patLines.push({c:last.c||'#000000', a:num(last.a,18,0,100), w:num(last.w,6,0,400), g:num(last.g,18,0,800), d:45}); show(); P.redraw(); });
+      $$('[data-pldel]',b).forEach(x=>x.onclick=()=>{ const L=look(); L.patLines=clone(patLines(L)); L.patLines.splice(+x.dataset.pldel,1); show(); P.redraw(); });
       $('[data-pimg]',b)?.addEventListener('click',async()=>{ try { const g=await getImage({title:'무늬 타일', aspect:1, max:600, limit:Math.min(IMG_LIMIT,200*1024)}); if(g){ look().patImg=g.src; show(); P.redraw(); } } catch(e){ P.msg(e.message); } });
       $$('[data-up]',b).forEach(x=>x.onclick=async()=>{ try { const g=await getImage({title:'이미지 — '+K((IMGS.find(i=>i[0]===x.dataset.up)||[])[2]), aspect:aspectOf(x.dataset.up), max:1600}); if(g){ work.images[x.dataset.up]=g.src; show(); P.redraw(); } } catch(e){ P.msg(e.message); } });
       $$('[data-rm]',b).forEach(x=>x.onclick=()=>{ delete work.images[x.dataset.rm]; show(); P.redraw(); });

@@ -392,21 +392,29 @@ const fcolor = (p,i=0) => safeColor(lookOf(p).folder) || safeColor(p?.data?.fold
 const icolor = p => safeColor(lookOf(p).index) || safeColor(p?.data?.indexColor) || '#D5DADF';
 /* 폴더 무늬: CSS로 그린 무늬 또는 올린 타일 이미지 */
 const PATTERNS = [['none','none'],['lines','lines'],['grid','grid'],['dots','dots'],['stripes','stripes'],['check','check'],['cross','cross-hatch'],['image','own tile']];
+/* 체크 선: 선마다 색 c · 진하기 a(%) · 두께 w · 간격 g(px) · 방향 d(°). 최대 4개. 예전 값(patColor/patColor2/patWidth)은 선 2개로 읽음 */
+const PAT_LINES_MAX = 4;
+const patLines = l => { if(Array.isArray(l.patLines) && l.patLines.length) return l.patLines.slice(0,PAT_LINES_MAX);
+  const s=num(l.patSize,24,6,160), w=Math.max(1,Math.round(s*num(l.patWidth,40,5,95)/100)), a=num(l.patAlpha,18,0,100);
+  return [{c:l.patColor||'#000000',a,w,g:Math.max(0,s-w),d:0},{c:l.patColor2||l.patColor||'#000000',a,w,g:Math.max(0,s-w),d:90}]; };
+/* 무늬는 SVG로 그림(기울기 · 선마다 다른 설정이 되도록). 크기가 없는 SVG라 폴더 전체를 덮고 이음새가 없음 */
 function patternBG(look, z=n=>n+'px'){
   const t=look.pattern||'none'; if(t==='none') return null;
-  const a=num(look.patAlpha,18,0,100)/100, s=num(look.patSize,24,6,160);
-  const rgba=(c0,al=a)=>{ const c=safeColor(c0)||'#000000'; const h=c.length===4?c.replace(/#(.)(.)(.)/,'#$1$1$2$2$3$3'):c.slice(0,7); const n=parseInt(h.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${al})`; };
-  const c1=rgba(look.patColor), S2=z(s), S1=z(Math.max(1,s/12));
-  if(t==='image'){ const u=safeSrc(look.patImg); return u?{img:`url("${u}")`, size:`${S2} ${S2}`}:null; }
-  if(t==='lines') return {img:`repeating-linear-gradient(0deg, ${c1} 0 ${S1}, transparent ${S1} ${S2})`, size:'auto'};
-  if(t==='grid') return {img:`repeating-linear-gradient(0deg, ${c1} 0 ${S1}, transparent ${S1} ${S2}), repeating-linear-gradient(90deg, ${c1} 0 ${S1}, transparent ${S1} ${S2})`, size:'auto, auto'};
-  if(t==='dots'){ const r=Math.max(1.2,s/8); return {img:`radial-gradient(circle, ${c1} ${z(r)}, transparent ${z(r+.8)})`, size:`${S2} ${S2}`}; }
-  if(t==='stripes') return {img:`repeating-linear-gradient(45deg, ${c1} 0 ${z(s/3)}, transparent ${z(s/3)} ${S2})`, size:'auto'};
-  /* 체크: 가로줄(색 1)과 세로줄(색 2)이 겹쳐 교차. 진하기 · 줄 두께(칸 대비 %) 조절 */
-  if(t==='check'){ const w=z(s*num(look.patWidth,40,5,95)/100), c2=rgba(look.patColor2||look.patColor);
-    return {img:`linear-gradient(0deg, ${c1} 0 ${w}, transparent ${w}), linear-gradient(90deg, ${c2} 0 ${w}, transparent ${w})`, size:`${S2} ${S2}, ${S2} ${S2}`}; }
-  if(t==='cross') return {img:`repeating-linear-gradient(45deg, ${c1} 0 ${S1}, transparent ${S1} ${z(s/2)}), repeating-linear-gradient(-45deg, ${c1} 0 ${S1}, transparent ${S1} ${z(s/2)})`, size:'auto, auto'};
-  return null;
+  if(t==='image'){ const u=safeSrc(look.patImg), S2=z(num(look.patSize,24,6,160)); return u?{img:`url("${u}")`, size:`${S2} ${S2}`}:null; }
+  const a=num(look.patAlpha,18,0,100)/100, s=num(look.patSize,24,6,160), tilt=num(look.patTilt,0,-90,90), S1=Math.max(1,s/12);
+  const col = c => safeColor(c)||'#000000', c1=col(look.patColor);
+  let id=0; const defs=[], fills=[];
+  const pat = (w,h,rot,inner) => { const k='p'+(id++); defs.push(`<pattern id="${k}" width="${w}" height="${h}" patternUnits="userSpaceOnUse" patternTransform="rotate(${rot})">${inner}</pattern>`); fills.push(`<rect width="100%" height="100%" fill="url(#${k})"/>`); };
+  const bar = (w,h,c,al) => `<rect width="${w}" height="${h}" fill="${c}" fill-opacity="${al}"/>`;
+  if(t==='lines') pat(s,s,tilt,bar(s,S1,c1,a));
+  else if(t==='grid'){ pat(s,s,tilt,bar(s,S1,c1,a)); pat(s,s,tilt+90,bar(s,S1,c1,a)); }
+  else if(t==='dots'){ const r=Math.max(1.2,s/8); pat(s,s,tilt,`<circle cx="${s/2}" cy="${s/2}" r="${r}" fill="${c1}" fill-opacity="${a}"/>`); }
+  else if(t==='stripes') pat(s,s,tilt+45,bar(s,s/3,c1,a));
+  else if(t==='cross'){ pat(s/2,s/2,tilt+45,bar(s/2,S1,c1,a)); pat(s/2,s/2,tilt-45,bar(s/2,S1,c1,a)); }
+  else if(t==='check'){ const k=s/24; patLines(look).forEach(ln=>{ const w=Math.max(.5,num(ln.w,6,0,400)*k), g=Math.max(0,num(ln.g,18,0,800)*k), P=Math.max(1,w+g); pat(P,P,tilt+num(ln.d,0,-180,180),bar(P,w,col(ln.c),num(ln.a,18,0,100)/100)); }); }
+  else return null;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg"><defs>${defs.join('')}</defs>${fills.join('')}</svg>`;
+  return {img:`url("data:image/svg+xml,${encodeURIComponent(svg)}")`, size:'auto'};
 }
 /* 무늬는 data-pat(그림) · data-pats(크기)로 넣고, 요소 이미지가 있으면 이미지가 이김(applyImgs) */
 const patAttr = (look,z) => { const b=patternBG(look,z); return b?` data-pat="${esc(b.img)}" data-pats="${esc(b.size)}"`:''; };
