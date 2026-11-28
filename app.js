@@ -705,7 +705,7 @@ function sheet(p, z, mob, me){
   if(key==='image'){
     const ims=(d.images||[]).slice(); while(ims.length<4) ims.push(null);
     body = `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:${z(18)}">${ims.map((im,k)=>`<div style="display:flex;flex-direction:column;gap:${z(6)}">
-      <div style="aspect-ratio:332/388;background:#A2A2A0;border:${z(1)} solid #1C1C1C;position:relative;overflow:hidden">${im&&safeSrc(im.src)?`<img src="${esc(safeSrc(im.src))}" alt="${esc(im.cap||'')}" loading="lazy" style="display:block;width:100%;height:100%;object-fit:cover;filter:grayscale(.55) contrast(1.05)">`:''}</div>
+      <div style="aspect-ratio:332/388;background:#A2A2A0;border:${z(1)} solid #1C1C1C;position:relative;overflow:hidden">${im&&safeSrc(im.src)?`<img src="${esc(safeSrc(im.src))}" alt="${esc(im.cap||'')}" loading="lazy" style="display:block;width:100%;height:100%;object-fit:cover">`:''}</div>
       <div style="display:flex;justify-content:space-between;font-size:${z(8.5)};letter-spacing:.06em"><span>${esc(im?im.cap||'':'[IMAGE]')}</span><span style="font-family:var(--f-type);font-size:${z(11)};letter-spacing:0">${pad(k+1)}</span></div></div>`).join('')}</div>`;
   } else if((sd.rows||[]).length){
     const bars=`<span style="padding:${z(8)};display:flex;flex-direction:column;gap:${z(6)}"><span style="height:${z(13)};width:92%;background:#121212"></span><span style="height:${z(13)};width:70%;background:#121212"></span><span style="height:${z(13)};width:48%;background:#121212"></span></span>`;
@@ -742,7 +742,7 @@ function cassetteLink(p, z, style, es, mv=''){
 function polaroid(p, z){
   const im=(p.data.images||[])[0], src=im&&safeSrc(im.src);
   return `<div data-img="rec-print" style="position:relative;margin:${z(22)} auto 0;width:${z(252)};padding:${z(11)} ${z(11)} ${z(34)};background:#FBFBFA;box-shadow:${z(1)} ${z(2)} ${z(3)} rgba(0,0,0,0.2)">
-    ${src?`<img src="${esc(src)}" alt="${esc(im.note||'Admission photograph')}" style="display:block;width:${z(230)};height:${z(269)};object-fit:cover;filter:grayscale(.55) contrast(1.05)">`:`<div style="width:${z(230)};height:${z(269)};background:#A2A2A0"></div>`}
+    ${src?`<img src="${esc(src)}" alt="${esc(im.note||'Admission photograph')}" style="display:block;width:${z(230)};height:${z(269)};object-fit:cover">`:`<div style="width:${z(230)};height:${z(269)};background:#A2A2A0"></div>`}
     <span style="position:absolute;left:${z(12)};bottom:${z(8)};font-family:var(--f-hand);font-size:${z(19)};line-height:1;color:var(--hink,inherit)">${esc(im?.note||'')}</span>
     <span data-img="rec-paperclip" class="deco-all" aria-hidden="true" style="position:absolute;left:${z(30)};top:${z(-28)};width:${z(22)};height:${z(66)}">${clipSVG}</span></div>`;
 }
@@ -778,7 +778,7 @@ function recDesk(p, me, es){
     <div style="margin-top:${z(14)};display:flex;justify-content:space-between;font-size:${z(8.5)};letter-spacing:.06em"><span>PHOTOGRAPH ${esc(ims[0]?.cap||'')}</span><span style="font-family:var(--f-type);font-size:${z(12)};letter-spacing:0">${esc(ims[0]?.date||'')}</span></div>
     ${me&&!arr?`<button class="mk" data-act="replace-img" style="margin-top:${z(8)};font-size:${z(11)}">[replace image]</button>`:''}</div>
   <div data-img="rec-print2"${mv('print2')} style="position:absolute;${ms('print2')};width:${z(196)};height:${z(236)};padding:${z(10)} ${z(10)} ${z(30)};background:#FBFBFA;box-shadow:${SH(z)}">
-    ${i1&&safeSrc(i1.src)?`<img src="${esc(safeSrc(i1.src))}" alt="${esc(i1.cap||'')}" draggable="false" style="display:block;width:100%;height:100%;object-fit:cover;filter:grayscale(.55) contrast(1.05)">`:`<div style="width:100%;height:100%;background:#9E9E9C;display:flex;align-items:flex-end;padding:${z(6)};font-size:${z(10)};color:#EEEEEC">[image 02]</div>`}
+    ${i1&&safeSrc(i1.src)?`<img src="${esc(safeSrc(i1.src))}" alt="${esc(i1.cap||'')}" draggable="false" style="display:block;width:100%;height:100%;object-fit:cover">`:`<div style="width:100%;height:100%;background:#9E9E9C;display:flex;align-items:flex-end;padding:${z(6)};font-size:${z(10)};color:#EEEEEC">[image 02]</div>`}
     ${me&&!arr?`<button class="mk" data-act="add-img" style="position:absolute;left:${z(10)};bottom:${z(7)};font-size:${z(11)}">[add image]</button>`:''}</div>
   <div${mv('tag')} aria-hidden="true" style="position:absolute;${ms('tag')};display:flex;flex-direction:column;align-items:center">
     <svg class="deco" viewBox="0 0 30 46" style="width:${z(30)};height:${z(46)}"><path d="M15 46 C 4 30, 26 18, 12 0" fill="none" stroke="#5C5C5C" stroke-width="1"></path></svg>
