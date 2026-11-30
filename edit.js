@@ -14,8 +14,8 @@ function panel({title, sub='', body, draw, bind, onSave, onCancel, onClose, onRe
   const w=document.createElement('div');
   const lang = () => langs ? `<span class="edl" role="group" aria-label="Writing language"><span>쓰는 언어</span>${[['en','English'],['ko','한국어']].map(([l,n])=>`<button type="button" data-edl="${l}" aria-pressed="${l===EDL}">${n}</button>`).join('')}</span>` : '';
   w.innerHTML=`<div class="ed-back${clear?' clear':''}"></div><aside class="ed${wide?' wide':''}" role="dialog" aria-label="${esc(title)}"><div class="ed-h"><b>${esc(title)}</b><span style="display:flex;gap:14px;align-items:baseline"><span style="color:#5C5C5C">${sub}</span><button class="lk" data-x aria-label="Close">닫기 ✕</button></span></div>
-    ${langs?`<div class="ed-l">${lang()}<span class="help">English로 적은 글은 영어 화면(en), 한국어로 적은 글은 한국어 화면(ko)에 나옵니다. 한쪽이 비어 있으면 적힌 쪽 글이 보입니다.</span></div>`:''}
-    <div class="ed-b"></div>${onSave?`<div class="ed-f"><span class="msg"></span>${snap?'<button class="lk" data-un title="방금 한 것 하나를 되돌립니다" disabled>↶ 되돌리기</button>':''}${onRevert?'<button class="lk" data-rv title="고친 것을 모두 되돌립니다 (마지막으로 저장한 상태)">처음으로</button>':''}<button class="btn ghost" data-c>${stay?'닫기':'취소'}</button><button class="btn" data-s>${esc(saveLabel)}</button></div>`:'<div class="ed-f"><span class="msg"></span></div>'}</aside>`;
+    ${langs?`<div class="ed-l">${lang()}<span class="help">English 칸은 영어 화면에, 한국어 칸은 한국어 화면에 표시됩니다. 한쪽을 비우면 다른 언어 내용이 표시됩니다.</span></div>`:''}
+    <div class="ed-b"></div>${onSave?`<div class="ed-f"><span class="msg"></span>${snap?'<button class="lk" data-un title="마지막 작업 취소" disabled>↶ 되돌리기</button>':''}${onRevert?'<button class="lk" data-rv title="마지막 저장 상태로 되돌리기">처음으로</button>':''}<button class="btn ghost" data-c>${stay?'닫기':'취소'}</button><button class="btn" data-s>${esc(saveLabel)}</button></div>`:'<div class="ed-f"><span class="msg"></span></div>'}</aside>`;
   document.body.appendChild(w); panelEl=w; w._onClose=onClose;
   const b=$('.ed-b',w);
   const P = { el:$('.ed',w), body:b, orig:{}, ckOpen:null, msg:t=>{ const m=$('.msg',w); if(m) m.textContent=t||''; },
@@ -30,9 +30,9 @@ function panel({title, sub='', body, draw, bind, onSave, onCancel, onClose, onRe
     b.addEventListener('click', e=>{ if(e.target.closest('button')) { lastEl=null; push(); } }, true);
     const onDesk = e => { if(panelEl!==w){ document.removeEventListener('pointerdown', onDesk, true); return; } if(e.target.closest?.('[data-mv],[data-stk]')){ lastEl=null; push(); } };
     document.addEventListener('pointerdown', onDesk, true);
-    unB?.addEventListener('click', ()=>{ if(!hist.length) return; const v=hist.pop(); lastEl=null; restore(JSON.parse(v)); P.redraw(); upd(); P.msg('하나 되돌렸습니다.'); });
+    unB?.addEventListener('click', ()=>{ if(!hist.length) return; const v=hist.pop(); lastEl=null; restore(JSON.parse(v)); P.redraw(); upd(); P.msg('실행을 취소했습니다.'); });
   }
-  $('[data-rv]',w)?.addEventListener('click', ()=>{ push(); onRevert(P); P.redraw(); P.msg('마지막으로 저장한 상태로 돌아갔습니다.'); });
+  $('[data-rv]',w)?.addEventListener('click', ()=>{ push(); onRevert(P); P.redraw(); P.msg('마지막 저장 상태로 되돌렸습니다.'); });
   const cancel = () => { onCancel&&onCancel(); closePanel(true); };
   $('[data-x]',w).onclick=cancel; $('.ed-back',w).onclick=cancel; $('[data-c]',w)?.addEventListener('click',cancel);
   const bindLang = () => $$('[data-edl]',w).forEach(x=>x.onclick=()=>{ EDL=x.dataset.edl; $('.ed-l',w).firstElementChild.outerHTML=lang(); bindLang(); P.redraw(); });
@@ -53,7 +53,7 @@ function colorKit(root, P){
   $$('input[type=color]', root).forEach(inp=>{
     if(inp.dataset.kit) return; inp.dataset.kit='1';
     const id=ckKey(inp); if(!(id in P.orig)) P.orig[id]=inp.value;
-    const b=document.createElement('button'); b.type='button'; b.className='ck-b'; b.textContent='▾'; b.title='원래 색 · 최근 색 · 팔레트'; b.setAttribute('aria-label','색 목록'); const wr=document.createElement('span'); wr.className='ck-w'; inp.parentNode.insertBefore(wr, inp); wr.append(inp, b);
+    const b=document.createElement('button'); b.type='button'; b.className='ck-b'; b.textContent='▾'; b.title='원래 색, 최근 색, 팔레트'; b.setAttribute('aria-label','색 목록'); const wr=document.createElement('span'); wr.className='ck-w'; inp.parentNode.insertBefore(wr, inp); wr.append(inp, b);
     const open = () => { const row=inp.closest('.var')||wr.parentElement; const old=row.nextElementSibling; if(old?.classList.contains('ck')){ old.remove(); P.ckOpen=null; return; }
       $$('.ck',root).forEach(x=>x.remove()); P.ckOpen=id;
       const sw = (c,l='') => `<button type="button" data-ck="${c}" title="${l||c}" style="background:${c}"></button>`;
@@ -77,14 +77,40 @@ function imgSize(k){
   if(el && el.offsetWidth>4 && el.offsetHeight>4){ const u=parseFloat(getComputedStyle(el.closest('.lay-desk')||document.body).getPropertyValue('--u'))||1; return [Math.round(el.offsetWidth/u), Math.round(el.offsetHeight/u)]; }
   return IMG_SIZE[k]||null;
 }
-const imgHintText = k => { const s=imgSize(k); if(!s) return ''; const g=(a,b)=>b?g(b,a%b):a, r=s[0]/s[1]; return `비율 ${r>=1?(r).toFixed(2)+' : 1':'1 : '+(1/r).toFixed(2)} · 권장 ${s[0]*2} × ${s[1]*2}px 이상`; };
+const imgHintText = k => { const s=imgSize(k); if(!s) return ''; return specText(s[0]/s[1], {rec:[s[0]*2,s[1]*2]}); };
 function imgHints(root){ $$('[data-hint]',root).forEach(el=>{ el.textContent=imgHintText(el.dataset.hint); }); }
 const aspectOf = k => { const s=imgSize(k); return s ? s[0]/s[1] : null; };
+/* 올리는 칸 안내: 비율 · 권장 크기 · 쓰이는 곳. 자르는 화면에서는 views를 점선으로 그려 실제로 보이는 부분을 보여 줌 */
+const ratioTxt = r => { if(!r) return '비율 자유'; const n=[[1,1],[3,4],[4,3],[4,5],[5,4],[16,9],[3,1],[3,2],[2,3],[85.6,54],[35,45],[230,269],[332,388],[176,196],[228,168],[86,64],[190,206],[88,60],[106,124],[124,166],[30,19],[22,14],[33,19],[236,212]].find(([a,b])=>Math.abs(a/b-r)<.0004);
+  return n ? `비율 ${n[0]} : ${n[1]}` : r>=1 ? `비율 ${r.toFixed(2)} : 1` : `비율 1 : ${(1/r).toFixed(2)}`; };
+const recFor = (r, long=600) => r ? (r>=1 ? [long, Math.round(long/r)] : [Math.round(long*r), long]) : null;
+const specText = (aspect, sp={}) => [ratioTxt(aspect), sp.rec?`${sp.rec[0]} × ${sp.rec[1]}px 이상 권장`:sp.long?`긴 변 ${sp.long}px 이상 권장`:'', sp.note||''].filter(Boolean).join(' · ');
+const specOf = o => specText(o.aspect, o.spec);
+const keySpec = (k, label) => { const a=aspectOf(k), z=imgSize(k); return {aspect:a, spec:{views:a?[{l:label||'칸',r:a}]:[], rec:z?[z[0]*2,z[1]*2]:null, note:'칸 크기에 맞춰 늘어남'}}; };
+const STK_SPEC = {aspect:null, spec:{long:600, note:'배경이 투명한 PNG 권장'}};
+const stkName = st => st.kind==='idcard' ? '신분증' : st.kind==='frame' ? '프레임 사진' : DECO[st.kind]&&!safeSrc(st.src) ? DECO[st.kind][0] : '이미지';
+const frameSpec = P => { const r=PRINTS[frameKey(P)][1]; return {aspect:r, spec:{views:[{l:'프레임 사진 영역',r}], rec:recFor(r)}}; };
+let framePick = null;   /* 프레임 장식 사진 고르기: {i:-1(새로)|번호, P} */
+const STAMP_SPEC = {aspect:null, spec:{long:400, note:'배경이 투명한 PNG 권장'}};
+const ID_SPEC = {aspect:85.6/54, spec:{views:[{l:'신분증',r:85.6/54,round:.045}], rec:[600,379], note:'모서리 둥글게 처리'}};
+const TILE_SPEC = {aspect:1, spec:{views:[{l:'타일 1개',r:1}], rec:[300,300], note:'폴더 전체에 반복'}};
+const TAPE_PX = {cas:[300,190], mini:[220,140], vhs:[330,190], cd:[236,212]};
+const tapeSpec = m => { const z=TAPE_PX[m]||TAPE_PX.cas, r=z[0]/z[1]; return {aspect:r, spec:{views:[{l:'테이프 겉면',r}], rec:[z[0]*2,z[1]*2], note:'테이프 전체를 덮음'}}; };
+const GRID_V = {l:'이미지 페이지 칸', r:332/388};
+/* 이미지 페이지 사진 i번(0부터): 첫 장 = 첨부 A · 앨범 · 이미지 페이지, 두 번째(띠 모양은 여러 장) = 낱장 사진 · 이미지 페이지 */
+function photoSpec(es, i){
+  const P=printStyle(es), pr=PRINTS[P], nPrint=P==='P5'?4:P==='P7'?3:1;
+  if(i===0) return {aspect:230/269, spec:{views:[{l:'첨부 A',r:230/269},{l:'앨범 사진',r:3/4,py:.3},GRID_V], rec:[690,807], note:'첨부 A, 앨범, 이미지 페이지에 사용'}};
+  if(i<=nPrint) return {aspect:pr[1], spec:{views:[{l:'낱장 사진',r:pr[1]},GRID_V], rec:recFor(pr[1]), note:`낱장 사진(${pr[0]}), 이미지 페이지에 사용`}};
+  return {aspect:332/388, spec:{views:[GRID_V], rec:[664,776], note:'이미지 페이지에만 사용'}};
+}
+const photoSpecHelp = es => { const P=printStyle(es), nPrint=P==='P5'?4:P==='P7'?3:1;
+  return `<p class="help spec">1번: ${esc(specOf(photoSpec(es,0)))}<br>${nPrint>1?`2~${nPrint+1}번`:'2번'}: ${esc(specOf(photoSpec(es,1)))}<br>${nPrint+2}번부터: ${esc(specOf(photoSpec(es,nPrint+1)))}<br>자르기 화면의 점선 안쪽이 실제로 보이는 영역입니다.</p>`; };
 /* 이미 올린 이미지를 다시 자르기: 저장된 사본에서 다시 잘라 새로 올림(원본은 보관하지 않으므로 잘려 나간 부분은 되살릴 수 없음) */
 function loadUrlImg(src){ return new Promise((res,rej)=>{ const im=new Image(); im.crossOrigin='anonymous'; im.onload=()=>res(im); im.onerror=()=>rej(new Error('이미지를 불러오지 못했습니다.')); im.src=src; }); }
-async function recropImage(src, {aspect=null, title='다시 자르기', max=IMG_MAX, limit=IMG_LIMIT, thumb=false}={}){
+async function recropImage(src, {aspect=null, title='다시 자르기', max=IMG_MAX, limit=IMG_LIMIT, thumb=false, spec=null}={}){
   if(!safeSrc(src)) return null;
-  const img=await loadUrlImg(src); const box=await cropUI(img,{aspect,title}); if(!box) return null;
+  const img=await loadUrlImg(src); const box=await cropUI(img,{aspect,title,spec,max}); if(!box) return null;
   toast('올리는 중…');
   const out=await api.upload(auth.pw, await encode(img, box, max, limit));
   const th=thumb ? await api.upload(auth.pw, await encode(img, box, 360, live?60*1024:24*1024)) : '';
@@ -98,22 +124,22 @@ const LT = (v, attrs, rows=3) => `<textarea ${attrs} rows="${rows}" placeholder=
 const KO = {
   'Folder back':'폴더 뒷면','Folder front':'폴더 앞면',
   'Edit buttons':'수정 버튼 색',
-  'Folder peek (hover)':'빼꼼 (마우스오버)','Registered image':'등록한 이미지','Decoration (sticker)':'장식 (스티커)','Record sheet':'서류','Extra upload':'추가 업로드',
-  'Kind (left strip)':'종류 (왼쪽 띠)', 'Record form — pages, tabs, prints':'서식 — 페이지 레이아웃 · 인덱스 탭 · 두 번째 사진', 'Extra upload 2':'추가 업로드 2', 'Decoration 2':'장식 2', 'Decoration 3':'장식 3', 'Extra upload 3':'추가 업로드 3',
-  /* 요소 이미지 */ 'Seal (header)':'인장 (헤더)','Folder body':'폴더 몸체','Folder tab':'폴더 탭','Album sheet':'앨범 종이','Album photo frame':'앨범 사진 테두리','Open folder':'펼친 폴더','Record sheet (front)':'기록지 (맨 앞)',
+  'Folder peek (hover)':'빼꼼 (마우스 오버)','Registered image':'등록한 이미지','Decoration (sticker)':'장식','Record sheet':'서류','Extra upload':'추가 이미지 1',
+  'Kind (left strip)':'분류 (왼쪽 띠)', 'Record form — pages, tabs, prints':'서식 (레이아웃, 인덱스 탭, 두 번째 사진)', 'Extra upload 2':'추가 이미지 2', 'Decoration 2':'장식 2', 'Decoration 3':'장식 3', 'Extra upload 3':'추가 이미지 3',
+  /* 요소 이미지 */ 'Seal (header)':'상단 인장','Folder body':'폴더 몸체','Folder tab':'폴더 탭','Album sheet':'앨범 종이','Album photo frame':'앨범 사진 테두리','Open folder':'펼친 폴더','Record sheet (front)':'기록지 (첫 장)',
   'Sheet behind 1':'뒤 종이 1','Sheet behind 2':'뒤 종이 2','Index tab':'인덱스 탭','Binder clip':'바인더 집게','Attachment sheet':'첨부 종이','Photo print frame':'사진 인화지','Second print':'두 번째 사진','Paper clip':'종이 클립',
-  'Hanging tag':'꼬리표','Index card':'색인 카드','Cassette (way to tapes)':'카세트 (테이프로 가는 길)','Cassette — selected':'카세트 — 고른 것','VHS — selected':'VHS — 고른 것','Mini cassette — selected':'미니 카세트 — 고른 것','CD — selected':'CD — 고른 것',
-  'Cassette — in stack':'카세트 — 쌓인 것','VHS — in stack':'VHS — 쌓인 것','Mini cassette — in stack':'미니 카세트 — 쌓인 것','CD — in stack':'CD — 쌓인 것','Transcript sheet':'녹취록 종이','Notice strip':'공지 띠','Letter paper':'편지지','Script viewer panel':'스크립트 창',
-  'Cassette design (image)':'카세트 디자인 (이미지)',
-  /* 디자인 변수 */ 'Background':'배경','Ink':'글자','Muted text':'흐린 글자','Rules / lines':'선','Accent (stamps)':'강조 (도장)','Paper (main sheet)':'종이 (주 서류)','Interface':'화면 글꼴','Headings / labels':'제목 · 라벨','Typed values':'타자 값','Handwriting':'손글씨',
-  'Printed form':'인쇄 양식','Reading text (scripts)':'읽는 글 (스크립트)','Title (gate)':'제목 (게이트)','Base text size':'기본 글자 크기','Object size (file page)':'물건 크기 (파일 페이지)',
+  'Hanging tag':'꼬리표','Index card':'색인 카드','Cassette (way to tapes)':'카세트 (테이프 페이지 링크)','Cassette — selected':'카세트 (선택됨)','VHS — selected':'VHS (선택됨)','Mini cassette — selected':'미니 카세트 (선택됨)','CD — selected':'CD (선택됨)',
+  'Cassette — in stack':'카세트 (목록)','VHS — in stack':'VHS (목록)','Mini cassette — in stack':'미니 카세트 (목록)','CD — in stack':'CD (목록)','Transcript sheet':'녹취록 종이','Notice strip':'공지 띠','Letter paper':'편지지','Script viewer panel':'스크립트 창',
+  'Cassette design (image)':'카세트 이미지',
+  /* 디자인 변수 */ 'Background':'배경','Ink':'글자','Muted text':'보조 글자','Rules / lines':'선','Accent (stamps)':'강조색 (도장)','Paper (main sheet)':'종이 (기본 서류)','Interface':'기본 글꼴','Headings / labels':'제목, 라벨','Typed values':'기재 내용','Handwriting':'손글씨',
+  'Printed form':'양식','Reading text (scripts)':'본문 (스크립트)','Title (gate)':'제목 (게이트)','Base text size':'기본 글자 크기','Object size (file page)':'요소 크기 (파일 페이지)',
   /* 페이지 */ 'All pages':'모든 페이지','Gate':'게이트','Access (sign in)':'로그인','Loading':'로딩','Wards':'파일 목록','File':'파일','Tapes':'테이프','Notices':'공지','Script':'스크립트',
-  /* 고정 문구 */ 'Telephone':'전화','Cable':'전보','Town':'도시','Guardian':'보호자','Copy':'사본 표기','Subtitle':'부제','Footer left':'푸터 왼쪽','Footer right':'푸터 오른쪽','Signature':'서명','Signature title':'서명 직함',
-  /* 꾸미기 */ 'Look — colours, pattern, type':'생김새 — 색 · 무늬 · 글꼴','Element images':'요소 이미지','Arrangement & stickers':'배치 · 스티커','Cassettes & tapes':'카세트 · 테이프',
-  'none':'없음','lines':'줄','grid':'모눈','dots':'점','stripes':'사선','check':'체크','cross-hatch':'빗금 교차','own tile':'내 타일 이미지','Cassette':'카세트',
+  /* 고정 문구 */ 'Telephone':'전화','Cable':'전보','Town':'도시','Guardian':'보호자','Copy':'사본 표기','Subtitle':'부제','Footer left':'하단 왼쪽','Footer right':'하단 오른쪽','Signature':'서명','Signature title':'서명 직함',
+  /* 꾸미기 */ 'Look — colours, pattern, type':'스타일 (색, 무늬, 글꼴)','Element images':'요소 이미지','Arrangement & stickers':'배치, 장식','Cassettes & tapes':'카세트, 테이프',
+  'none':'없음','lines':'줄','grid':'모눈','dots':'점','stripes':'사선','check':'체크','cross-hatch':'교차 사선','own tile':'이미지 타일','Cassette':'카세트',
   /* 매체 · 섹션 */ 'VHS':'VHS','Mini cassette':'미니 카세트','CD':'CD',
   'IMAGE':'이미지','INFORMATION':'기본 정보','APPEARANCE':'외모','TRAITS':'특성','RELATIONSHIPS':'관계','SCHOOL':'학교','ORPHANAGE':'고아원','MEDICAL':'의료 기록','FEATS':'업적',
-  'Stamp (e.g. MISSING) — also on the hanging tag':'도장 (예: MISSING) — 꼬리표에도 찍힘','Stamp — first line in bold':'도장 — 첫 줄은 굵게'
+  'Stamp (e.g. MISSING) — also on the hanging tag':'도장 (예: MISSING, 꼬리표에도 표시)','Stamp — first line in bold':'도장 (첫 줄 굵게)'
 };
 const K = t => KO[t] ?? t;
 /* 기록 항목 이름 옆 한국어 설명 */
@@ -142,13 +168,13 @@ async function encode(img, box, max, limit){
     for(const q of [.9,.82,.74,.66,.58]){ let b=await toBlob(c,'image/webp',q); if(!b||b.type!=='image/webp') b=bg?await toBlob(c,'image/jpeg',q):await toBlob(c,'image/png'); if(b && b.size<=limit) return b; }
     k*=.8;
   }
-  fail('이미지를 충분히 줄이지 못했습니다. 더 작은 이미지를 골라 주세요.');
+  fail('이미지 용량을 줄이지 못했습니다. 더 작은 이미지를 선택하세요.');
 }
 /* 이미지 하나 받기: {src, th(작은 사본)} 또는 null(취소). aspect를 주면 그 비율로 자르기 시작 */
-async function getImage({aspect=null, title='이미지 자르기', max=IMG_MAX, limit=IMG_LIMIT, thumb=false, file=null}={}){
+async function getImage({aspect=null, title='이미지 자르기', max=IMG_MAX, limit=IMG_LIMIT, thumb=false, file=null, spec=null}={}){
   file = file || await pickFile(); if(!file) return null;
   if(!/^image\//.test(file.type)) { toast('이미지 파일만 올릴 수 있습니다.'); return null; }
-  const img=await loadImg(file); const box=await cropUI(img, {aspect, title}); if(!box){ URL.revokeObjectURL(img.src); return null; }
+  const img=await loadImg(file); const box=await cropUI(img, {aspect, title, spec, max}); if(!box){ URL.revokeObjectURL(img.src); return null; }
   toast('올리는 중…');
   try { const src=await api.upload(auth.pw, await encode(img, box, max, limit));
     const th=thumb ? await api.upload(auth.pw, await encode(img, box, 360, live?60*1024:24*1024)) : '';
@@ -156,17 +182,19 @@ async function getImage({aspect=null, title='이미지 자르기', max=IMG_MAX, 
   } finally { URL.revokeObjectURL(img.src); }
 }
 /* 크롭 화면: 상자를 끌어 옮기고, 네 모서리로 크기 조절. 비율 버튼 */
-function cropUI(img, {aspect=null, title='이미지 자르기'}={}){
+function cropUI(img, {aspect=null, title='이미지 자르기', spec=null, max=IMG_MAX}={}){
+  const views=(spec&&spec.views)||[];
   return new Promise(res=>{
     const W=img.naturalWidth, H=img.naturalHeight;
-    const ratios=[...(aspect?[['맞춤',aspect]]:[]),['자유',null],['원본 비율',W/H],['1:1',1],['3:4',3/4],['4:3',4/3],['16:9',16/9]];
+    const ratios=[...(aspect?[['칸 비율',aspect]]:[]),['자유',null],['원본 비율',W/H],['1:1',1],['3:4',3/4],['4:3',4/3],['16:9',16/9]];
     let ratio=aspect||null;
     const w=document.createElement('div'); w.className='crop-back';
-    w.innerHTML=`<div class="crop" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="crop-h"><b>${esc(title)}</b><span style="color:#8A8A8A">${W} × ${H}</span></div>
-      <div class="crop-stage"><img alt="" draggable="false"><div class="crop-box" tabindex="0" aria-label="자를 부분"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
-      <div class="crop-r"><span>비율:</span>${ratios.map(([l,r],i)=>`<button type="button" data-r="${i}" aria-pressed="${r===ratio&&(i===0||!aspect||l==='맞춤')?'true':'false'}">${l}</button>`).join('')}</div>
-      <div class="crop-r"><span>배경:</span><button type="button" data-bg="none" aria-pressed="true">투명 그대로</button><button type="button" data-bg="fill" aria-pressed="false">색 채우기</button><input type="color" data-bgc value="#F4F4F1" aria-label="배경 색" style="width:34px;height:22px;padding:0;border:1px solid #C6C6C6"><span style="color:#8A8A8A">배경을 지운 PNG는 '투명 그대로'로 두면 비친 채 올라갑니다.</span></div>
-      <div class="crop-f"><span class="crop-size"></span><span style="flex:1"></span><button type="button" class="lk" data-all>전체 이미지</button><button type="button" class="btn ghost" data-c>취소</button><button type="button" class="btn" data-ok>이 부분 사용</button></div></div>`;
+    w.innerHTML=`<div class="crop" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="crop-h"><b>${esc(title)}</b><span style="color:#8A8A8A">원본 ${W} × ${H}px</span></div>
+      ${spec?`<div class="crop-spec">${esc(specText(aspect,spec))}${views.length?`<br><span class="crop-leg">점선 안쪽이 실제로 보이는 영역입니다${views.length>1?' ('+views.map(v=>esc(v.l)).join(' · ')+')':''}.</span>`:''}</div>`:''}
+      <div class="crop-stage"><img alt="" draggable="false"><div class="crop-box" tabindex="0" aria-label="자르기 영역">${views.map((v,i)=>`<b class="crop-view" data-v="${i}"><em style="top:${i*17}px">${esc(v.l)}</em></b>`).join('')}<i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
+      <div class="crop-r"><span>비율:</span>${ratios.map(([l,r],i)=>`<button type="button" data-r="${i}" aria-pressed="${r===ratio&&(i===0||!aspect||l==='칸 비율')?'true':'false'}">${l}</button>`).join('')}</div>
+      <div class="crop-r"><span>배경:</span><button type="button" data-bg="none" aria-pressed="true">투명 유지</button><button type="button" data-bg="fill" aria-pressed="false">색 채우기</button><input type="color" data-bgc value="#F4F4F1" aria-label="배경 색" style="width:34px;height:22px;padding:0;border:1px solid #C6C6C6"></div>
+      <div class="crop-f"><span class="crop-size"></span><span style="flex:1"></span><button type="button" class="lk" data-all>전체 선택</button><button type="button" class="btn ghost" data-c>취소</button><button type="button" class="btn" data-ok>적용</button></div></div>`;
     document.body.appendChild(w);
     const st=$('.crop-stage',w), im=$('img',w), bx=$('.crop-box',w), sz=$('.crop-size',w);
     im.src=img.src; let bg=null;
@@ -178,7 +206,12 @@ function cropUI(img, {aspect=null, title='이미지 자르기'}={}){
     st.style.width=dw+'px'; st.style.height=dh+'px'; im.style.width=dw+'px'; im.style.height=dh+'px';
     let r={x:0,y:0,w:dw,h:dh};
     const fitRatio=()=>{ if(!ratio) return; let ww=dw, hh=ww/ratio; if(hh>dh){ hh=dh; ww=hh*ratio; } r={x:(dw-ww)/2,y:(dh-hh)/2,w:ww,h:hh}; };
-    const draw=()=>{ bx.style.left=r.x+'px'; bx.style.top=r.y+'px'; bx.style.width=r.w+'px'; bx.style.height=r.h+'px'; sz.textContent=`${Math.round(r.w/s)} × ${Math.round(r.h/s)} px`; };
+    const draw=()=>{ bx.style.left=r.x+'px'; bx.style.top=r.y+'px'; bx.style.width=r.w+'px'; bx.style.height=r.h+'px'; const cw=Math.round(r.w/s), ch=Math.round(r.h/s), k=Math.min(1,max/Math.max(cw,ch)), ow=Math.round(cw*k), oh=Math.round(ch*k), rc=spec&&spec.rec, lg=spec&&spec.long;
+      const small = rc ? (ow<rc[0]*.97 && oh<rc[1]*.97) : lg ? Math.max(ow,oh)<lg*.97 : false;
+      sz.innerHTML=`선택 영역 ${cw} × ${ch}px${k<1?` (저장 시 ${ow} × ${oh}px)`:''}${small?' <b style="color:#B4442E">권장 크기보다 작아 흐리게 보일 수 있습니다</b>':''}`;
+      views.forEach((v,i)=>{ const el=bx.querySelector(`[data-v="${i}"]`), R=r.w/r.h; let vw=r.w, vh=r.h, x=0, y=0;
+        if(v.r<R){ vw=r.h*v.r; x=(r.w-vw)*(v.px??.5); } else { vh=r.w/v.r; y=(r.h-vh)*(v.py??.5); }
+        Object.assign(el.style,{left:x+'px',top:y+'px',width:vw+'px',height:vh+'px',borderRadius:v.round?(v.round*vw)+'px':''}); }); };
     fitRatio(); draw();
     $$('[data-r]',w).forEach(b=>b.onclick=()=>{ ratio=ratios[+b.dataset.r][1]; $$('[data-r]',w).forEach(x=>x.setAttribute('aria-pressed',x===b)); if(ratio) fitRatio(); draw(); });
     $('[data-all]',w).onclick=()=>{ ratio=null; $$('[data-r]',w).forEach(x=>x.setAttribute('aria-pressed',ratios[+x.dataset.r][0]==='자유')); r={x:0,y:0,w:dw,h:dh}; draw(); };
@@ -219,12 +252,22 @@ const thumbOf = d => { const im=(d.images||[])[0]; return im ? (im.th||im.src||'
    페이지마다 꾸미기 → 서식에서 고른 레이아웃에 맞는 칸(줄 · 사진 · 글 · 체크 · 칸 너비)이 나옴 */
 const ROW_TYPES = [['r','항목'],['h','제목 줄'],['b','가림'],['c','체크']];
 const IMG_RATIO = {IMG:332/388, L2:106/124, L3:368/276, L4:1, L8:124/166};
+const pageSpecOf = (es, key, i) => { if(key==='image') return photoSpec(es, i); const lay=pageLayout(es,key), r=IMG_RATIO[lay]||null;
+  return {aspect:r, spec:{views:r?[{l:'페이지 사진 칸',r}]:[], rec:recFor(r, lay==='L3'?800:lay==='L4'?400:500)}}; };
 function editRecord(p){
   let saved=clone(p.data); const W={d:clone(p.data)}; p._dpv=W.d;
   const keysOf = () => { const d=W.d; if(!Array.isArray(d.pages)) d.pages=pageKeys(d); d.pageLabels=d.pageLabels||{}; return d.pages; };
   keysOf();
   let sel = secList(W.d)[recSec]?.[0] || keysOf()[0], adding=false, newName='', newLay='L1';
-  let rt=0; const live=()=>{ cancelAnimationFrame(rt); rt=requestAnimationFrame(()=>{ p._dpv=W.d; drawFile(p); }); };
+  let rt=0; const live=()=>{ cancelAnimationFrame(rt); rt=requestAnimationFrame(()=>{ p._dpv=W.d; drawFile(p); requestAnimationFrame(markCut); }); };
+  /* 데스크톱 종이에서 아래로 넘쳐 스크롤해야 보이는 줄, 레이아웃이 표시하지 않는 줄을 편집 창에 표시 */
+  const markCut = () => { const box=document.querySelector('.ed .rw')?.closest('.ed')||document; const rws=$$('.rw[data-ri]',box); if(!rws.length) return;
+    const body=$$('article[data-img=rec-sheet] .sh-body').find(x=>x.offsetParent && getComputedStyle(x).overflowY==='auto');
+    const bb=body?.getBoundingClientRect(), shown=new Set(), cut=new Set();
+    if(body) $$('[data-ri]',body).forEach(el=>{ const i=+el.dataset.ri; shown.add(i); if(el.getBoundingClientRect().bottom > bb.top + body.clientHeight + 1) cut.add(i); });
+    const first = cut.size ? Math.min(...cut) : -1;
+    rws.forEach(rw=>{ const i=+rw.dataset.ri; rw.classList.toggle('cut', cut.has(i)); rw.classList.toggle('nosee', !!body && !shown.has(i));
+      const mk=rw.previousElementSibling?.classList.contains('rw-cut') ? rw.previousElementSibling : null; if(mk && i!==first) mk.remove(); if(i===first && !mk) rw.insertAdjacentHTML('beforebegin','<p class="rw-cut">여기부터는 종이 안에서 스크롤해야 보입니다</p>'); }); };
   const go = key => { sel=key; const i=secList(W.d).findIndex(s=>s[0]===key); if(i>=0) recSec=i; };
   const sec = key => { const d=W.d; d.sections=d.sections||{}; const s=d.sections[key]=d.sections[key]||{}; s.rows=s.rows||[]; return s; };
   const imgsOf = key => { if(key==='image'){ W.d.images=W.d.images||[]; return W.d.images; } const s=sec(key); s.imgs=s.imgs||[]; return s.imgs; };
@@ -232,11 +275,11 @@ function editRecord(p){
   const esN = () => ({...p, _preview:undefined, data:W.d});
   const nameOfK = k => SEC_BASE[k] ? SEC_BASE[k].label : (String(W.d.pageLabels?.[k]||'').trim().toUpperCase()||'UNTITLED');
   const filled = k => k==='image' ? (W.d.images||[]).length>0 : ((secData(W.d,k).rows||[]).length>0 || !!secData(W.d,k).stamp || !!secData(W.d,k).text);
-  const LINK_HELP = '<span style="color:#8A8A8A">링크: [보일 글자](https://주소) · 검게 가리기: ||글자||</span>';
+  const LINK_HELP = '<span style="color:#8A8A8A">링크 [표시할 글자](https://주소), 검은 가림 ||글자||</span>';
   const rowsEd = (key, lay) => { const rows=sec(key).rows, types=ROW_TYPES.filter(t=>t[0]!=='c'||lay==='L7');
     const kl = lay==='L6' ? '날짜' : '항목 이름';
-    return `<p class="help">${lay==='L6'?'줄마다 날짜 · 내용 · 이니셜을 적습니다. 제목 줄은 묶음 이름이 됩니다.':lay==='L7'?'제목 줄로 묶음을 만들고, 그 아래에 체크 줄을 넣습니다. 항목 · 가림 줄은 아래 표로 나옵니다.':lay==='L9'?'항목마다 칸 너비(한 줄 = 6칸)를 고릅니다. 제목 줄은 한 줄을 다 씁니다.':'항목 = 이름 · 값, 제목 줄 = 검은 제목 줄, 가림 = 검게 가린 칸.'} ${LINK_HELP}</p>
-    ${rows.map((r,i)=>`<div class="rw"><div class="rw-h"><select data-r="${i}" data-f="t" aria-label="종류">${types.map(([v,n])=>`<option value="${v}" ${r.t===v?'selected':''}>${n}</option>`).join('')}</select>
+    return `<p class="help">${lay==='L6'?'제목 줄은 날짜 묶음의 이름으로 표시됩니다.':lay==='L7'?'제목 줄 아래에 체크 줄을 넣어 묶습니다. 항목 줄과 가림 줄은 아래 표에 표시됩니다.':lay==='L9'?'한 줄은 6칸입니다. 제목 줄은 한 줄 전체를 차지합니다.':'제목 줄은 검은 띠로, 가림 줄은 검게 가린 칸으로 표시됩니다.'} ${LINK_HELP}</p>
+    ${rows.map((r,i)=>`<div class="rw" data-ri="${i}"><div class="rw-h"><span class="rw-n">${pad(i+1)}</span><select data-r="${i}" data-f="t" aria-label="종류">${types.map(([v,n])=>`<option value="${v}" ${r.t===v?'selected':''}>${n}</option>`).join('')}</select>
         ${LI(r.k,`data-r="${i}" data-f="k" aria-label="${kl}" class="rw-k"`)}
         ${lay==='L6'&&r.t!=='h'?`<input type="text" class="rw-by" data-r="${i}" data-f="by" value="${esc(r.by||'')}" placeholder="이니셜" aria-label="이니셜 (BY)">`:''}
         ${lay==='L9'&&r.t!=='h'?`<select class="rw-span" data-r="${i}" data-f="span" aria-label="칸 너비">${[1,2,3,4,5,6].map(n=>`<option value="${n}" ${(+r.span||2)===n?'selected':''}>${n}칸</option>`).join('')}</select>`:''}
@@ -246,47 +289,47 @@ function editRecord(p){
       ${r.t==='r'?LT(r.v,`data-r="${i}" data-f="v" aria-label="값" class="rw-v"`,1):''}</div>`).join('')}
     <button class="lk" data-addrow>+ 줄 추가</button>${lay==='L7'?' &nbsp; <button class="lk" data-addrow="c">+ 체크 줄</button>':''}`; };
   const imgList = key => { const ims=imgsOf(key);
-    return `<p class="help">첫 번째 사진이 왼쪽 첨부(Attachment A)와 앨범 사진이 되고, 두 번째 사진부터 옆 낱장 사진에 놓입니다. 손글씨 메모와 날짜는 첫 번째 사진에만 보입니다. 최대 ${MAX_IMAGES}장.</p>
+    return `<p class="help">손글씨 메모와 날짜는 첫 번째 사진에만 표시됩니다. 최대 ${MAX_IMAGES}장.</p>${photoSpecHelp(effStyle(esN()))}
     ${ims.map((im,i)=>`<div class="item"><div class="item-h"><b>${pad(i+1)}</b><span class="tools"><button data-imv="${i}" data-d="-1" aria-label="Up">↑</button><button data-imv="${i}" data-d="1" aria-label="Down">↓</button><button data-idel="${i}" aria-label="Remove">✕</button></span></div>
       <div class="slot" style="border:0"><span class="thumb" style="background-image:url('${esc(safeSrc(im.th||im.src))}')"></span><div><label>설명</label>${LI(im.cap,`data-im="${i}" data-f="cap"`)}</div><span style="display:flex;flex-direction:column;gap:4px"><button class="lk" data-iup="${i}">바꾸기</button><button class="lk" data-irc="${i}">다시 자르기</button></span></div>
       ${i===0?`<div class="r2"><div><label>손글씨 메모</label>${LI(im.note,'data-im="0" data-f="note"')}</div><div><label>날짜</label><input type="text" data-im="0" data-f="date" data-plain value="${esc(L(im.date))}"></div></div>`:''}</div>`).join('')}
     ${ims.length<MAX_IMAGES?'<button class="lk" data-iup="-1">+ 이미지 추가</button>':''}`; };
   const imgSlots = (key, lay) => { const n=LAYOUT_IMGS[lay], ims=imgsOf(key);
-    return `<p class="help">이 페이지의 사진 ${n}장. 올릴 때 칸 비율로 잘립니다.</p><div class="mini-slots">${Array.from({length:n},(_,i)=>{ const im=ims[i], src=im&&safeSrc(im.th||im.src);
+    return `<p class="help">사진 ${n}장</p><p class="help spec">${esc(specOf(pageSpecOf(effStyle(esN()),key,0)))}</p><div class="mini-slots">${Array.from({length:n},(_,i)=>{ const im=ims[i], src=im&&safeSrc(im.th||im.src);
       return `<div class="mini-slot"><span class="thumb" style="${src?`background-image:url('${esc(src)}')`:''}"></span><span style="font-size:10.5px;color:#8A8A8A">${pad(i+1)}</span>${im?LI(im.cap,`data-im="${i}" data-f="cap" aria-label="설명"`):''}
         <span class="acts"><button class="lk" data-iup="${i}">${im?'바꾸기':'올리기'}</button>${im?`<button class="lk" data-irc="${i}">다시 자르기</button><button class="lk" data-idel="${i}">지우기</button>`:''}</span></div>`; }).join('')}</div>`; };
   const stampEd = key => { const s=sec(key), src=safeSrc(s.stampImg);
-    const note = key==='info' ? ' 글로 적은 도장은 꼬리표에도 찍힙니다.' : key==='orph' ? ' 글로 적으면 첫 줄은 굵게, 파란 도장으로 찍힙니다.' : '';
-    return `<h5 style="margin-top:16px">도장</h5><p class="help">글로 적거나 이미지를 넣습니다. 이미지가 있으면 글 대신 이미지가 찍힙니다. 둘 다 비우면 도장이 없습니다.${note}</p>
+    const note = key==='info' ? ' 글자 도장은 꼬리표에도 표시됩니다.' : key==='orph' ? ' 글자 도장은 파란색으로, 첫 줄은 굵게 표시됩니다.' : '';
+    return `<h5 style="margin-top:16px">도장</h5><p class="help">글자 또는 이미지로 넣습니다. 둘 다 있으면 이미지가 표시됩니다.${note}</p>
       ${LT(s.stamp||'','data-stamp',2)}
-      <div class="slot"><span class="thumb" style="${src?`background-image:url('${esc(src)}')`:''}"></span><span>도장 이미지<br><span style="color:#8A8A8A;font-size:10.5px">${src?'이미지 사용 중':'배경을 지운 PNG 권장'}</span></span>
+      <div class="slot"><span class="thumb" style="${src?`background-image:url('${esc(src)}')`:''}"></span><span>도장 이미지<br><span class="spec">${src?'이미지 사용 중 · ':''}${esc(specOf(STAMP_SPEC))}</span></span>
         <span style="display:flex;flex-wrap:wrap;gap:4px 10px"><button class="lk" data-stup>${src?'바꾸기':'올리기'}</button>${src?'<button class="lk" data-strc>다시 자르기</button><button class="lk" data-strm>지우기</button>':''}</span></div>`; };
   const pageBody = (key, lay) => { const s=sec(key); let h='';
     if(key==='image') h+=imgList(key); else if(LAYOUT_IMGS[lay]) h+=imgSlots(key, lay);
     if(lay==='L5') h+=`<div class="r2"><div><label>제목 줄</label><input type="text" data-tx="title" value="${esc(s.title||'')}" placeholder="CARETAKER’S CASE NOTES"></div><div></div></div>`;
-    if(lay==='L5'||lay==='L8') h+=`<label>글</label>${LT(s.text,'data-tx="text" data-l',10)}<p class="help">빈 줄로 문단을 나눕니다. ${LINK_HELP}</p>`;
-    if(lay==='L5') h+=`<div class="r2"><div><label>적은 사람 (ENTERED BY)</label><input type="text" data-tx="by" value="${esc(s.by||'')}"></div><div><label>날짜</label><input type="text" data-tx="date" value="${esc(s.date||'')}"></div></div>`;
+    if(lay==='L5'||lay==='L8') h+=`<label>글</label>${LT(s.text,'data-tx="text" data-l',10)}<p class="help">빈 줄을 넣으면 문단이 나뉩니다. ${LINK_HELP}</p>`;
+    if(lay==='L5') h+=`<div class="r2"><div><label>작성자 (ENTERED BY)</label><input type="text" data-tx="by" value="${esc(s.by||'')}"></div><div><label>날짜</label><input type="text" data-tx="date" value="${esc(s.date||'')}"></div></div>`;
     if(lay!=='IMG' && lay!=='L5') h+=rowsEd(key, lay);
     return h + stampEd(key); };
   const draw = () => { const keys=keysOf(), es=effStyle(esN()), T=tabStyle(es), hidden=[...SECTIONS.map(x=>x[0]), ...Object.keys(W.d.pageLabels)].filter(k=>!keys.includes(k));
     if(!keys.includes(sel)) sel=keys[0];
     const i=keys.indexOf(sel), lay=pageLayout(es,sel), custom=!SEC_BASE[sel];
-    return `<div class="r2"><div><label>이름 (폴더에 적힘)</label><input type="text" data-x="name" value="${esc(W.d.name||'')}"></div><div><label>케이스 번호</label><input type="text" data-x="caseNo" value="${esc(W.d.caseNo||'')}"></div></div>
-    <div class="r2" style="margin-top:2px"><div><label>인덱스 탭 모양 (04-T)</label><select data-ftab>${TABSTYLES.map(([k,n,dsc])=>`<option value="${k}" ${k===T?'selected':''}>${k} ${n} — ${dsc}</option>`).join('')}</select></div><div></div></div>
+    return `<div class="r2"><div><label>이름 (폴더에 표시)</label><input type="text" data-x="name" value="${esc(W.d.name||'')}"></div><div><label>케이스 번호</label><input type="text" data-x="caseNo" value="${esc(W.d.caseNo||'')}"></div></div>
+    <div class="r2" style="margin-top:2px"><div><label>인덱스 탭 모양</label><select data-ftab>${TABSTYLES.map(([k,n,dsc])=>`<option value="${k}" ${k===T?'selected':''}>${n} — ${dsc}</option>`).join('')}</select></div><div></div></div>
     <h5 style="margin-top:16px">페이지 (${keys.length}/${MAX_PAGES})</h5>
     <div class="pchips" role="tablist">${keys.map((k,j)=>`<button type="button" role="tab" class="pchip" data-psel="${esc(k)}" aria-selected="${k===sel}"><small>${String.fromCharCode(65+j)}</small>${esc(nameOfK(k))}</button>`).join('')}${keys.length<MAX_PAGES?`<button type="button" class="pchip add" data-padd>+ 새 페이지</button>`:''}</div>
-    ${adding?`<div class="pnew"><input type="text" id="pgNew" value="${esc(newName)}" placeholder="새 페이지 이름 (영어, 예: DIARY)" autocomplete="off"><select id="pgLay" aria-label="레이아웃">${LAYOUTS.map(l=>`<option value="${l[0]}" ${newLay===l[0]?'selected':''}>${l[0]} ${l[1]}</option>`).join('')}</select><button class="lk" data-pmake>만들기</button><button class="lk" data-pcancel>취소</button></div>`:''}
-    ${hidden.length?`<div class="phid"><span>삭제한 페이지</span>${hidden.map(k=>`<span class="phid-i">${esc(nameOfK(k))}${filled(k)?' <em>· 내용 있음</em>':''} ${keys.length<MAX_PAGES?`<button class="lk" data-pr="${esc(k)}">다시 넣기</button>`:''} <button class="lk" data-px="${esc(k)}">${SEC_BASE[k]?'내용까지 지우기':'완전히 지우기'}</button></span>`).join('')}</div>`:''}
+    ${adding?`<div class="pnew"><input type="text" id="pgNew" value="${esc(newName)}" placeholder="새 페이지 이름 (영어, 예: DIARY)" autocomplete="off"><select id="pgLay" aria-label="레이아웃">${LAYOUTS.map(l=>`<option value="${l[0]}" ${newLay===l[0]?'selected':''}>${l[1]}</option>`).join('')}</select><button class="lk" data-pmake>추가</button><button class="lk" data-pcancel>취소</button></div>`:''}
+    ${hidden.length?`<div class="phid"><span>삭제한 페이지</span>${hidden.map(k=>`<span class="phid-i">${esc(nameOfK(k))}${filled(k)?' <em>· 내용 있음</em>':''} ${keys.length<MAX_PAGES?`<button class="lk" data-pr="${esc(k)}">복원</button>`:''} <button class="lk" data-px="${esc(k)}">${SEC_BASE[k]?'내용까지 지우기':'완전히 지우기'}</button></span>`).join('')}</div>`:''}
     <div class="ppage">
       <div class="ppage-h"><b>${String.fromCharCode(65+i)} · ${esc(nameOfK(sel))}</b>
         <span class="tools"><button data-pm="-1" aria-label="앞으로" title="앞으로">←</button><button data-pm="1" aria-label="뒤로" title="뒤로">→</button></span></div>
-      <div class="r2">${custom?`<div><label>페이지 이름 (영어, 탭과 제목에 찍힘)</label><input type="text" data-pl value="${esc(W.d.pageLabels[sel]||'')}"></div>`:''}
-        <div><label>레이아웃 (04-L)</label><select data-flay>${(sel==='image'?[['IMG','사진 4칸 (기본)']]:[]).concat(LAYOUTS.map(l=>[l[0],`${l[0]} ${l[1]}`])).map(([v,n])=>`<option value="${v}" ${lay===v?'selected':''}>${n}</option>`).join('')}</select></div>${custom?'':'<div></div>'}</div>
-      <p class="help" style="margin-top:6px">${lay==='IMG'?'첨부 사진과 옆 낱장 사진 자리입니다.':esc((LAYOUTS.find(x=>x[0]===lay)||[])[2]||'')}. 레이아웃을 바꿔도 적어 둔 내용은 지워지지 않습니다.</p>
+      <div class="r2">${custom?`<div><label>페이지 이름 (영어, 탭과 제목에 표시)</label><input type="text" data-pl value="${esc(W.d.pageLabels[sel]||'')}"></div>`:''}
+        <div><label>레이아웃</label><select data-flay>${(sel==='image'?[['IMG','사진 4칸 (기본)']]:[]).concat(LAYOUTS.map(l=>[l[0],l[1]])).map(([v,n])=>`<option value="${v}" ${lay===v?'selected':''}>${n}</option>`).join('')}</select></div>${custom?'':'<div></div>'}</div>
+      <p class="help" style="margin-top:6px">${lay==='IMG'?'첨부 사진과 낱장 사진이 들어가는 페이지입니다.':esc((LAYOUTS.find(x=>x[0]===lay)||[])[2]||'')}. 레이아웃을 바꿔도 입력한 내용은 유지됩니다.</p>
       ${pageBody(sel, lay)}
-      ${keys.length>1?'<p style="margin-top:18px;text-align:right"><button class="lk" data-ph>이 페이지 삭제</button></p><p class="help" style="text-align:right">삭제한 페이지는 위 \'삭제한 페이지\'로 갑니다. 적어 둔 내용은 남아 있어 다시 넣을 수 있고, 완전히 지우려면 거기서 지웁니다.</p>':''}
+      ${keys.length>1?'<p style="margin-top:18px;text-align:right"><button class="lk" data-ph>이 페이지 삭제</button></p><p class="help" style="text-align:right">삭제한 페이지는 위 \'삭제한 페이지\'로 옮겨지며, 그곳에서 복원하거나 완전히 삭제할 수 있습니다.</p>':''}
     </div>`; };
-  panel({title:'수정 — 기록', sub:esc(nameOf(p)), draw, langs:true, wide:true,
+  panel({title:'기록 수정', sub:esc(nameOf(p)), draw, langs:true, wide:true,
     snap:()=>({d:W.d, sel}), restore:v=>{ W.d=v.d; keysOf(); go(W.d.pages.includes(v.sel)?v.sel:W.d.pages[0]); live(); },
     bind:(b,P)=>{
       b.oninput=b.onchange=e=>{ const t=e.target, key=sel;
@@ -312,7 +355,7 @@ function editRecord(p){
       $('[data-pmake]',b)?.addEventListener('click',make);
       $('#pgNew',b)?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); make(); } });
       $$('[data-pr]',b).forEach(x=>x.onclick=()=>{ const keys=keysOf(); if(keys.length<MAX_PAGES){ keys.push(x.dataset.pr); go(x.dataset.pr); } re(); });
-      $$('[data-px]',b).forEach(x=>x.onclick=()=>{ if(!twoClick(x,'한 번 더 누르면 내용까지 지움')) return; delete W.d.pageLabels[x.dataset.px]; if(W.d.sections) delete W.d.sections[x.dataset.px]; re(); });
+      $$('[data-px]',b).forEach(x=>x.onclick=()=>{ if(!twoClick(x,'한 번 더 누르면 완전히 삭제')) return; delete W.d.pageLabels[x.dataset.px]; if(W.d.sections) delete W.d.sections[x.dataset.px]; re(); });
       $$('[data-pm]',b).forEach(x=>x.onclick=()=>{ const keys=keysOf(), i=keys.indexOf(sel), j=i+(+x.dataset.pm); if(j<0||j>=keys.length) return; [keys[i],keys[j]]=[keys[j],keys[i]]; go(sel); re(); });
       $('[data-ph]',b)?.addEventListener('click',e=>{ if(!twoClick(e.currentTarget,'한 번 더 누르면 삭제')) return; const keys=keysOf(); if(keys.length<2) return; const i=keys.indexOf(sel); keys.splice(i,1); go(keys[Math.max(0,i-1)]); re(); });
       $$('[data-addrow]',b).forEach(x=>x.onclick=()=>{ sec(sel).rows.push(x.dataset.addrow==='c'?{t:'c',k:'',on:false}:R('','')); re(); });
@@ -320,19 +363,19 @@ function editRecord(p){
       $$('[data-del]',b).forEach(x=>x.onclick=()=>{ sec(sel).rows.splice(+x.dataset.del,1); re(); });
       $$('[data-imv]',b).forEach(x=>x.onclick=()=>{ const ims=imgsOf(sel), i=+x.dataset.imv, j=i+(+x.dataset.d); if(j<0||j>=ims.length) return; [ims[i],ims[j]]=[ims[j],ims[i]]; if(sel==='image') W.d.thumb=thumbOf(W.d); re(); });
       $$('[data-idel]',b).forEach(x=>x.onclick=()=>{ const ims=imgsOf(sel); ims.splice(+x.dataset.idel,1); if(sel==='image') W.d.thumb=thumbOf(W.d); re(); });
-      const ratio = key => key==='image' ? null : IMG_RATIO[pageLayout(effStyle(esN()),key)] || null;
+      const pageSpec = (key,i) => pageSpecOf(effStyle(esN()), key, i);
       $$('[data-iup]',b).forEach(x=>x.onclick=async()=>{ const key=sel, i=+x.dataset.iup, ims=imgsOf(key);
-        try { P.msg(''); const g=await getImage({aspect:key==='image'?(i===0||(i<0&&!ims.length)?230/269:null):ratio(key), thumb:true}); if(!g) return;
+        try { P.msg(''); const g=await getImage({...pageSpec(key, i<0?ims.length:i), thumb:true}); if(!g) return;
           if(i<0||!ims[i]) ims[i<0?ims.length:i]={src:g.src, th:g.th, cap:'', note:'', date:''}; else Object.assign(ims[i],{src:g.src, th:g.th});
           for(let q=0;q<ims.length;q++) if(!ims[q]) ims[q]={src:'',cap:''};
           if(key==='image') W.d.thumb=thumbOf(W.d); re(); } catch(e){ P.msg(e.message); } });
       $$('[data-irc]',b).forEach(x=>x.onclick=async()=>{ const key=sel, im=imgsOf(key)[+x.dataset.irc]; if(!im) return;
-        try { const g=await recropImage(im.src,{aspect:ratio(key), thumb:true}); if(!g) return; Object.assign(im,{src:g.src, th:g.th}); if(key==='image') W.d.thumb=thumbOf(W.d); re(); } catch(e){ P.msg(e.message); } });
-      $('[data-stup]',b)?.addEventListener('click',async()=>{ try { const g=await getImage({title:'도장 이미지'}); if(!g) return; sec(sel).stampImg=g.src; re(); } catch(e){ P.msg(e.message); } });
-      $('[data-strc]',b)?.addEventListener('click',async()=>{ try { const g=await recropImage(sec(sel).stampImg,{title:'도장 이미지 다시 자르기'}); if(!g) return; sec(sel).stampImg=g.src; re(); } catch(e){ P.msg(e.message); } });
+        try { const g=await recropImage(im.src,{...pageSpec(key, +x.dataset.irc), thumb:true}); if(!g) return; Object.assign(im,{src:g.src, th:g.th}); if(key==='image') W.d.thumb=thumbOf(W.d); re(); } catch(e){ P.msg(e.message); } });
+      $('[data-stup]',b)?.addEventListener('click',async()=>{ try { const g=await getImage({title:'도장 이미지', ...STAMP_SPEC}); if(!g) return; sec(sel).stampImg=g.src; re(); } catch(e){ P.msg(e.message); } });
+      $('[data-strc]',b)?.addEventListener('click',async()=>{ try { const g=await recropImage(sec(sel).stampImg,{title:'도장 이미지 다시 자르기', ...STAMP_SPEC}); if(!g) return; sec(sel).stampImg=g.src; re(); } catch(e){ P.msg(e.message); } });
       $('[data-strm]',b)?.addEventListener('click',()=>{ delete sec(sel).stampImg; re(); });
     },
-    onSave:async()=>{ const nd=clone(W.d); if(!(nd.pages||[]).length) fail('페이지가 하나는 있어야 합니다.');
+    onSave:async()=>{ const nd=clone(W.d); if(!(nd.pages||[]).length) fail('페이지는 하나 이상 있어야 합니다.');
       nd.name=String(nd.name||'').trim()||saved.name; nd.caseNo=String(nd.caseNo||'').trim(); nd.thumb=thumbOf(nd);
       nd.sections=nd.sections||{}; Object.keys(nd.sections).forEach(k=>{ if(!SEC_BASE[k] && (nd.pageLabels||{})[k]===undefined) delete nd.sections[k]; });
       const old=p.data; p.data=nd; try { await savePc(p); } catch(e){ p.data=old; throw e; } saved=clone(nd); W.d=clone(nd); live(); },
@@ -346,14 +389,14 @@ function editRecord(p){
 function editSection(p, k){
   const SC=secList(p.data)[k], key=SC[0]; const sd=clone(secData(p.data,key)); sd.rows=sd.rows||[];
   const extra = key==='info' ? {name:p.data.name||'', caseNo:p.data.caseNo||''} : null;
-  const draw=()=>`${extra?`<h5>폴더에 적히는 것</h5><div class="r2"><div><label>이름</label><input type="text" data-x="name" value="${esc(extra.name)}"></div><div><label>케이스 번호</label><input type="text" data-x="caseNo" value="${esc(extra.caseNo)}"></div></div>`:''}
-    <h5>${esc(SC[2])}</h5><p class="help">줄마다 종류를 고릅니다. 항목 = 이름·값, 제목 줄 = 검은 제목 줄, 가림 = 검게 가린 칸. 항목 이름(영어)은 기록에 그대로 찍히고, 아래 회색 글씨는 설명입니다.<br>값에서 ||글자|| 는 검게 가려지고, [ 로 시작하면 빈칸처럼 회색으로 보입니다.</p>
+  const draw=()=>`${extra?`<h5>폴더 표시 정보</h5><div class="r2"><div><label>이름</label><input type="text" data-x="name" value="${esc(extra.name)}"></div><div><label>케이스 번호</label><input type="text" data-x="caseNo" value="${esc(extra.caseNo)}"></div></div>`:''}
+    <h5>${esc(SC[2])}</h5><p class="help">제목 줄은 검은 띠로, 가림 줄은 검게 가린 칸으로 표시됩니다. 항목 이름 아래 회색 글씨는 설명입니다.<br>값에 ||글자||를 쓰면 검게 가려지고, [ 로 시작하면 회색 빈칸으로 표시됩니다.</p>
     ${sd.rows.map((r,i)=>`<div class="rowed"><select data-r="${i}" data-f="t"><option value="r" ${r.t==='r'?'selected':''}>항목</option><option value="h" ${r.t==='h'?'selected':''}>제목 줄</option><option value="b" ${r.t==='b'?'selected':''}>가림</option></select>
       <span class="kcell">${LI(r.k,`data-r="${i}" data-f="k" aria-label="항목 이름"`)}${gloss(r.k)?`<small>${esc(gloss(r.k))}</small>`:''}</span>${r.t!=='r'?'<textarea disabled placeholder="—" aria-label="값"></textarea>':LT(r.v,`data-r="${i}" data-f="v" aria-label="값"`,1)}
       <span class="tools"><button data-m="${i}" data-d="-1" aria-label="Up">↑</button><button data-m="${i}" data-d="1" aria-label="Down">↓</button><button data-del="${i}" aria-label="Remove">✕</button></span></div>`).join('')}
     <button class="lk" data-add>+ 줄 추가</button>
-    ${STAMPED[key]?`<h5>도장</h5><p class="help">${K(STAMPED[key])}. 비워 두면 도장이 찍히지 않습니다.</p>${LT(sd.stamp||'','data-stamp',3)}`:''}`;
-  panel({title:'수정 — '+K(SC[1]), sub:esc(nameOf(p)), draw, langs:true,
+    ${STAMPED[key]?`<h5>도장</h5><p class="help">${K(STAMPED[key])}. 비워 두면 표시되지 않습니다.</p>${LT(sd.stamp||'','data-stamp',3)}`:''}`;
+  panel({title:K(SC[1])+' 수정', sub:esc(nameOf(p)), draw, langs:true,
     bind:(b,P)=>{
       b.oninput=b.onchange=e=>{ const t=e.target; if(t.dataset.r!==undefined){ const r=sd.rows[+t.dataset.r], f=t.dataset.f; if(f==='t'){ r.t=t.value; P.redraw(); } else r[f]=LSet(r[f],EDL,t.value); }
         else if(t.dataset.x) extra[t.dataset.x]=t.value; else if(t.dataset.stamp!==undefined) sd.stamp=LSet(sd.stamp,EDL,t.value); };
@@ -366,32 +409,16 @@ function editSection(p, k){
 }
 /* 이미지: [replace image]·[add image]는 바로 파일 선택(→ 크롭), IMAGE 섹션의 [edit]은 목록 수정 */
 const MAX_IMAGES = 12;
+/* 책상에서 바로 바꾸기: replace = 첫 번째 사진(첨부 A), print = 두 번째 사진(낱장 사진) */
 async function quickImage(p, mode){
-  const ims=p.data.images||[]; if(mode==='add' && ims.length>=MAX_IMAGES){ toast(`이미지는 ${MAX_IMAGES}장까지 넣을 수 있습니다.`); return; }
-  try { const g=await getImage({aspect: mode==='replace'||!ims.length ? 230/269 : PRINTS[printStyle(effStyle(p))][1], title: mode==='replace'?'이미지 바꾸기':'이미지 추가', thumb:true}); if(!g) return;
+  const idx = mode==='print' ? 1 : 0;
+  try { const g=await getImage({...photoSpec(effStyle(p), idx), title: idx ? '낱장 사진' : '첨부 A 사진', thumb:true}); if(!g) return;
     const nd=clone(p.data); nd.images=nd.images||[];
-    if(mode==='replace' && nd.images.length) Object.assign(nd.images[0],{src:g.src, th:g.th}); else nd.images.push({src:g.src, th:g.th, cap:nd.images.length?'':'ON ADMISSION', note:'', date:''});
+    if(nd.images[idx]) Object.assign(nd.images[idx],{src:g.src, th:g.th});
+    else { while(nd.images.length<idx) nd.images.push({src:'', cap:''}); nd.images[idx]={src:g.src, th:g.th, cap:idx?'':'ON ADMISSION', note:'', date:''}; }
     nd.thumb=thumbOf(nd); const old=p.data; p.data=nd; try { await savePc(p); } catch(e){ p.data=old; throw e; }
     toast('저장했습니다.'); drawFile(p);
   } catch(err){ console.error(err); toast(err.message||'이미지를 올리지 못했습니다.'); }
-}
-function editImages(p){
-  const ims=clone(p.data.images||[]);
-  const draw=()=>`<p class="help">첫 번째 사진이 왼쪽 첨부(Attachment A)와 앨범 사진이 되고, 두 번째 사진이 그 옆 인화지에 놓입니다. 손글씨 메모와 날짜는 첫 번째 사진에만 보입니다. 최대 ${MAX_IMAGES}장.</p>
-    ${ims.map((im,i)=>`<div class="item"><div class="item-h"><b>${pad(i+1)}</b><span class="tools"><button data-m="${i}" data-d="-1" aria-label="Up">↑</button><button data-m="${i}" data-d="1" aria-label="Down">↓</button><button data-del="${i}" aria-label="Remove">✕</button></span></div>
-      <div class="slot" style="border:0"><span class="thumb" style="background-image:url('${esc(safeSrc(im.th||im.src))}')"></span><div><label>설명</label>${LI(im.cap,`data-i="${i}" data-f="cap"`)}</div><button class="lk" data-rep="${i}">바꾸기</button></div>
-      ${i===0?`<div class="r2"><div><label>손글씨 메모</label>${LI(im.note,'data-i="0" data-f="note"')}</div><div><label>날짜</label><input type="text" data-i="0" data-f="date" value="${esc(L(im.date))}"></div></div>`:''}</div>`).join('')}
-    ${ims.length<MAX_IMAGES?'<button class="lk" data-new>+ 이미지 추가</button>':''}`;
-  panel({title:'수정 — 이미지', sub:esc(nameOf(p)), draw, langs:true,
-    bind:(b,P)=>{
-      b.oninput=e=>{ const t=e.target; if(t.dataset.i!==undefined){ const im=ims[+t.dataset.i]; im[t.dataset.f]= t.dataset.f==='date' ? t.value : LSet(im[t.dataset.f],EDL,t.value); } };
-      $$('[data-m]',b).forEach(x=>x.onclick=()=>{ const i=+x.dataset.m, j=i+(+x.dataset.d); if(j<0||j>=ims.length) return; [ims[i],ims[j]]=[ims[j],ims[i]]; P.redraw(); });
-      $$('[data-del]',b).forEach(x=>x.onclick=()=>{ ims.splice(+x.dataset.del,1); P.redraw(); });
-      const up = async i => { try { P.msg(''); const g=await getImage({aspect:i===0?230/269:null, thumb:true}); if(!g) return; if(i<0) ims.push({src:g.src,th:g.th,cap:'',note:'',date:''}); else Object.assign(ims[i],{src:g.src,th:g.th}); P.redraw(); } catch(e){ P.msg(e.message); } };
-      $$('[data-rep]',b).forEach(x=>x.onclick=()=>up(+x.dataset.rep));
-      $('[data-new]',b)?.addEventListener('click',()=>up(-1));
-    },
-    onSave:async()=>{ const nd=clone(p.data); nd.images=ims; nd.thumb=thumbOf(nd); const old=p.data; p.data=nd; try { await savePc(p); } catch(e){ p.data=old; throw e; } drawFile(p); }});
 }
 /* 테이프(서사): 제목 · 날짜 · 매체 · 도장 · 색 · 녹취 내용 + 테이프마다 라벨 색 · 글꼴 · 디자인 이미지 · 스티커 */
 const fontSelect = (attrs, cur, none='(기본)') => `<select ${attrs}><option value="">${none}</option>${Object.keys(FONTS).map(f=>`<option ${f===cur?'selected':''}>${f}</option>`).join('')}</select>`;
@@ -400,17 +427,17 @@ function editTapes(p){
   let saved=clone(p.data.tapes||[]); const tapes=clone(saved); let open=tapeSel;
   let rt=0; const live=()=>{ cancelAnimationFrame(rt); rt=requestAnimationFrame(()=>{ p.data.tapes=clone(tapes); if(open>=0) tapeSel=open; drawTapes(p); }); };
   const lines = t => (t.lines||[]).map(l=>(l.time?l.time+' ':'')+LGet(l.text,EDL)).join('\n');
-  const draw=()=>`<p class="help">매체(VHS · 카세트 · 미니카세트 · CD)에 따라 테이프 모양이 바뀝니다. 녹취 내용은 한 줄에 하나씩 "00:00 내용" 형식으로 씁니다. ||글자|| 는 검게 가려집니다. 고른 테이프 하나만 크게 보입니다.</p>
+  const draw=()=>`<p class="help">녹취 내용은 한 줄에 하나씩 "00:00 내용" 형식으로 입력합니다. ||글자||는 검게 가려집니다.</p>
     ${tapes.map((t,i)=>`<div class="item"><div class="item-h"><button class="lk" data-o="${i}" style="text-decoration:none;color:#161616"><b>${pad(i+1)}</b> ${esc(L(t.title)||'Untitled')} <span style="color:#8A8A8A">${esc(K(MEDIA[t.medium]?.[0]||''))}</span></button><span class="tools"><button data-m="${i}" data-d="-1" aria-label="Up">↑</button><button data-m="${i}" data-d="1" aria-label="Down">↓</button><button data-del="${i}" aria-label="Remove">✕</button></span></div>
       ${open===i?`<div class="r2"><div><label>제목</label>${LI(t.title,`data-i="${i}" data-f="title" data-l`)}</div><div><label>날짜</label><input type="text" data-i="${i}" data-f="date" value="${esc(L(t.date))}"></div></div>
       <div class="r2"><div><label>매체</label><select data-i="${i}" data-f="medium">${Object.entries(MEDIA).map(([k,v])=>`<option value="${k}" ${t.medium===k?'selected':''}>${K(v[0])}</option>`).join('')}</select></div><div><label>도장</label>${LI(t.stamp,`data-i="${i}" data-f="stamp" data-l`)}</div></div>
       <label>몸체 색</label><div class="sw">${['#1E1E1E','#E9E9E6','#2B2D31','#8E8E8C','#D9D9D6'].map(c=>`<button type="button" data-bc="${i}" data-k="body" data-c="${c}" class="${c===tapeBody(t,i)?'on':''}" style="background:${c}" aria-label="${c}"></button>`).join('')}<input type="color" data-i="${i}" data-f="body" value="${tapeBody(t,i)}" aria-label="Custom colour"></div>
       <div class="r2"><div><label>라벨 색</label><span style="display:flex;gap:8px;align-items:center"><input type="color" data-i="${i}" data-f="lc" value="${safeColor(t.lc)||'#F4F4F2'}">${t.lc?`<button class="lk" data-clr="${i}" data-k="lc">되돌리기</button>`:''}</span></div><div><label>제목 글꼴</label>${fontSelect(`data-i="${i}" data-f="font"`, t.font)}</div></div>
-      <label>테이프 디자인 (이미지)</label><div class="slot" style="border:0"><span class="thumb" style="${safeSrc(t.img)?`background-image:url('${esc(t.img)}')`:''}"></span><span style="color:#8A8A8A;font-size:10.5px">${t.img?'이미지 사용 중 — 기본 모양은 숨겨짐':'기본 모양'}</span><span style="display:flex;gap:10px"><button class="lk" data-timg="${i}">${t.img?'바꾸기':'올리기'}</button>${t.img?`<button class="lk" data-clr="${i}" data-k="img">지우기</button>`:''}</span></div>
+      <label>테이프 이미지</label><div class="slot" style="border:0"><span class="thumb" style="${safeSrc(t.img)?`background-image:url('${esc(t.img)}')`:''}"></span><span class="spec">${t.img?'이미지 사용 중':'기본 모양'}<br>${esc(specOf(tapeSpec(t.medium)))}</span><span style="display:flex;gap:10px"><button class="lk" data-timg="${i}">${t.img?'바꾸기':'올리기'}</button>${t.img?`<button class="lk" data-clr="${i}" data-k="img">지우기</button>`:''}</span></div>
       <label>테이프 위 스티커</label>${stkEditor(t.stk, `data-ts="${i}"`)}
       <label>녹취 내용</label><textarea data-tr="${i}" rows="7" placeholder="${esc((t.lines||[]).map(l=>(l.time?l.time+' ':'')+LOther(l.text,EDL)).join('\n'))}">${esc(lines(t))}</textarea>`:''}</div>`).join('')}
     ${tapes.length<MAX_TAPES?'<button class="lk" data-add>+ 녹음 추가</button>':''}`;
-  panel({title:'수정 — 녹음', sub:esc(nameOf(p)), draw:()=>{ live(); return draw(); }, langs:true,
+  panel({title:'녹음 수정', sub:esc(nameOf(p)), draw:()=>{ live(); return draw(); }, langs:true,
     bind:(b,P)=>{
       b.oninput=b.onchange=e=>{ const t=e.target;
         if(t.dataset.i!==undefined){ const tp=tapes[+t.dataset.i], f=t.dataset.f; tp[f]= t.dataset.l!==undefined ? LSet(tp[f],EDL,t.value) : t.value; if(f==='medium'||f==='font') P.redraw(); }
@@ -420,8 +447,8 @@ function editTapes(p){
       $$('[data-o]',b).forEach(x=>x.onclick=()=>{ open=open===+x.dataset.o?-1:+x.dataset.o; live(); P.redraw(); });
       $$('[data-bc]',b).forEach(x=>x.onclick=()=>{ tapes[+x.dataset.bc].body=x.dataset.c; P.redraw(); });
       $$('[data-clr]',b).forEach(x=>x.onclick=()=>{ delete tapes[+x.dataset.clr][x.dataset.k]; P.redraw(); });
-      $$('[data-timg]',b).forEach(x=>x.onclick=async()=>{ try { const g=await getImage({title:'테이프 디자인', max:1200}); if(g){ tapes[+x.dataset.timg].img=g.src; P.redraw(); } } catch(e){ P.msg(e.message); } });
-      $$('[data-ts-up]',b).forEach(x=>x.onclick=async()=>{ const tp=tapes[+x.closest('[data-tsw]').dataset.tsw]; try { const g=await getImage({title:'스티커', max:800, limit:Math.min(IMG_LIMIT,300*1024)}); if(g){ tp.stk={src:g.src,x:70,y:30,w:30,r:0}; P.redraw(); } } catch(e){ P.msg(e.message); } });
+      $$('[data-timg]',b).forEach(x=>x.onclick=async()=>{ try { const g=await getImage({title:'테이프 디자인', max:1200, ...tapeSpec(tapes[+x.dataset.timg].medium)}); if(g){ tapes[+x.dataset.timg].img=g.src; P.redraw(); } } catch(e){ P.msg(e.message); } });
+      $$('[data-ts-up]',b).forEach(x=>x.onclick=async()=>{ const tp=tapes[+x.closest('[data-tsw]').dataset.tsw]; try { const g=await getImage({title:'스티커', max:800, limit:Math.min(IMG_LIMIT,300*1024), ...STK_SPEC}); if(g){ tp.stk={src:g.src,x:70,y:30,w:30,r:0}; P.redraw(); } } catch(e){ P.msg(e.message); } });
       $$('[data-ts-rm]',b).forEach(x=>x.onclick=()=>{ delete tapes[+x.closest('[data-tsw]').dataset.tsw].stk; P.redraw(); });
       $$('[data-m]',b).forEach(x=>x.onclick=()=>{ const i=+x.dataset.m, j=i+(+x.dataset.d); if(j<0||j>=tapes.length) return; [tapes[i],tapes[j]]=[tapes[j],tapes[i]]; open=j; P.redraw(); });
       $$('[data-del]',b).forEach(x=>x.onclick=()=>{ if(!twoClick(x,'?')) return; tapes.splice(+x.dataset.del,1); open=-1; P.redraw(); });
@@ -429,12 +456,13 @@ function editTapes(p){
     },
     onSave:async()=>{ const nd=clone(p.data); nd.tapes=clone(tapes); await api.savePc(p.id, auth.pw, nd); sweepLater(); p.data=nd; saved=clone(tapes); if(open>=0) tapeSel=open; drawTapes(p); },
     onRevert:()=>{ tapes.splice(0, tapes.length, ...clone(saved)); open=Math.min(open, tapes.length-1); live(); },
+    snap:()=>({t:tapes, o:open}), restore:v=>{ tapes.splice(0, tapes.length, ...v.t); open=Math.min(v.o, tapes.length-1); live(); },
     onCancel:()=>{ p.data.tapes=clone(saved); drawTapes(p); }});
 }
 /* 테이프 · 카세트 위 스티커 하나 (위치 · 크기는 %) */
 function stkEditor(s, attr){
   const key=attr.match(/"(\d+|cas)"/)?.[1]??'';
-  if(!s||!safeSrc(s.src)) return `<div data-tsw="${key}"><button class="lk" data-ts-up>+ 스티커 추가</button></div>`;
+  if(!s||!safeSrc(s.src)) return `<div data-tsw="${key}"><button class="lk" data-ts-up>+ 스티커 추가</button> <span class="spec">${esc(specOf(STK_SPEC))}</span></div>`;
   const sl=(f,l,min,max,v)=>`<div class="var"><span>${l}</span><input type="range" ${attr} data-sf="${f}" min="${min}" max="${max}" step="1" value="${v}"><span style="width:34px;text-align:right">${v}</span></div>`;
   return `<div data-tsw="${key}"><div class="slot" style="border:0"><span class="thumb" style="background-image:url('${esc(s.src)}')"></span><span></span><span style="display:flex;gap:10px"><button class="lk" data-ts-up>바꾸기</button><button class="lk" data-ts-rm>지우기</button></span></div>
     ${sl('x','가로 위치 (%)',-10,110,num(s.x,60,-20,120))}${sl('y','세로 위치 (%)',-10,110,num(s.y,20,-20,120))}${sl('w','크기 (%)',4,120,num(s.w,30,4,120))}${sl('r','회전 (°)',-180,180,num(s.r,0,-180,180))}</div>`;
@@ -443,10 +471,30 @@ const stkInput = (holder, t) => { if(!holder.stk) return; holder.stk[t.dataset.s
 
 /* ================= 8-3) 꾸미기 (자기 고아) =================
    고치는 동안 p._preview 에 작업본을 두고 화면에 바로 보여 줌. 저장하면 고아 기록(또는 연동된 부분은 등록자 데이터)에 씀 */
-const LOOK_COLOURS = [['folder','폴더'],['index','인덱스 탭'],['label','폴더 탭 이름표'],['paper','기록지 · 녹취록 종이'],['attach','첨부 종이'],['card','색인 카드'],['under1','뒤 종이 1'],['under2','뒤 종이 2'],['tag','꼬리표'],['accent','도장 (빨강)'],['stamp2','도장 (파랑, 고아원)'],['ink','손글씨 잉크']];
+const LOOK_COLOURS = [['folder','폴더'],['index','인덱스 탭'],['label','폴더 탭 라벨'],['paper','기록지, 녹취록 종이'],['attach','첨부 종이'],['card','색인 카드'],['under1','뒤 종이 1'],['under2','뒤 종이 2'],['tag','꼬리표'],['accent','도장 (빨간색)'],['stamp2','도장 (파란색, 고아원)'],['ink','손글씨 색']];
 const LOOK_DEF = {folder:'#B5B8B6',index:'#D5DADF',label:'#F6F6F4',paper:'#F4F4F1',attach:'#F2F2EF',card:'#FAFAF8',under1:'#E4E4E1',under2:'#DCE2E8',tag:'#E8E8E5',accent:'#8E2A20',stamp2:'#2B3E8C',ink:'#1C1C1C'};
-const LOOK_FONTS = [['fType','f-type','타자 값'],['fHand','f-hand','손글씨'],['fNarrow','f-narrow','제목 · 라벨'],['fForm','f-form','인쇄 양식']];
-let custTab = 'look';
+const LOOK_FONTS = [['fType','f-type','기재 내용'],['fHand','f-hand','손글씨'],['fNarrow','f-narrow','제목, 라벨'],['fForm','f-form','양식']];
+let custTab = 'file', custEl = 'print2';
+/* 파일 페이지 요소: mv=옮길 수 있는 물건 키, img=교체 이미지, col=색, fe=글꼴 적용 대상(data-img) */
+const EL_LIST = [['print2','두 번째 사진'],['index','인덱스 탭'],['tag','꼬리표'],['card','색인 카드'],['cassette','카세트'],['attach','첨부 종이'],['sheet','기록지'],['under','뒤 종이'],['clip','바인더 클립']];
+const ELS = {
+  print2:{mv:'print2', img:['rec-print2'], fe:'rec-print2'},
+  index:{img:['rec-index'], col:['index'], fe:'rec-index'},
+  tag:{mv:'tag', img:['rec-tag'], col:['tag'], fe:'rec-tag'},
+  card:{mv:'card', img:['rec-card'], col:['card'], fe:'rec-card'},
+  cassette:{mv:'cassette'},
+  attach:{mv:'attach', img:['rec-attach','rec-print','rec-paperclip'], col:['attach'], fe:'rec-attach'},
+  sheet:{img:['rec-sheet'], col:['paper'], fe:'rec-sheet'},
+  under:{img:['rec-under1','rec-under2'], col:['under1','under2']},
+  clip:{mv:'clip', img:['rec-clip']}
+};
+const FE_NAMES = {'f-type':'기재 내용','f-hand':'손글씨','f-narrow':'제목, 라벨','f-form':'양식','f-mono':'본문'};
+/* 요소 안 글자에 실제로 쓰인 글꼴 역할만 고름 (버튼 제외) */
+const feRoles = key => { const el=document.querySelector(`[data-img="${key}"]`); if(!el) return [];
+  const keep=el.style.cssText; FE_ROLES.forEach(r=>el.style.removeProperty('--'+r)); /* 이 요소에 지정한 글꼴을 잠시 빼고 원래 역할을 찾음 */
+  const cs=getComputedStyle(el), roleOf={}; FE_ROLES.forEach(r=>roleOf[r]=firstFam(cs.getPropertyValue('--'+r)));
+  const used=new Set(), walk=n=>{ for(const c of n.childNodes){ if(c.nodeType===3 && c.textContent.trim()){ const f=firstFam(getComputedStyle(n).fontFamily); FE_ROLES.forEach(r=>{ if(roleOf[r] && roleOf[r]===f) used.add(r); }); } else if(c.nodeType===1 && !c.matches('button,.mk')) walk(c); } };
+  walk(el); el.style.cssText=keep; return FE_ROLES.filter(r=>used.has(r)); };
 function customise(p){
   const work = effStyle(p); for(const [g] of STYLE_GROUPS) work[g]=work[g]||{};
   if(!work.look.folder && p.data.folderColor) work.look.folder=p.data.folderColor;
@@ -457,92 +505,116 @@ function customise(p){
   const look=()=>work.look, lay=()=>{ work.layout.pos=work.layout.pos||{}; work.layout.stickers=work.layout.stickers||[]; return work.layout; }, cas=()=>{ work.tape.cas=work.tape.cas||{}; return work.tape.cas; };
   const show = () => drawFile(p);
   const F = () => { work.form=work.form||{}; return work.form; };
-  const tabs = () => `<div class="tabs">${[['form','사진 · 탭'],['look','생김새'],['images','이미지'],['arrange','배치'],['deco','장식'],['tape','카세트'],['peek','빼꼼'],['tpl','템플릿 · 연동']].map(([k,l])=>`<button class="${k===custTab?'on':''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
+  const tabs = () => `<div class="tabs">${[['folder','폴더'],['file','파일 페이지'],['look','서류 색·글꼴'],['deco','장식'],['peek','빼꼼'],['tpl','템플릿, 연동']].map(([k,l])=>`<button class="${k===custTab?'on':''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
   const colRow = ([k,l]) => { const v=safeColor(look()[k]); return `<div class="var${v?' set':''}"><span>${l}</span><input type="color" data-lc="${k}" value="${v||LOOK_DEF[k]}">${v?`<button class="lk" data-lr="${k}">되돌리기</button>`:'<span class="lk" style="text-decoration:none;color:#B0B0B0">—</span>'}</div>`; };
-  const imgSlot = (k,label) => { const src=safeSrc(work.images[k]); return `<div class="slot"><span class="thumb" style="${src?`background-image:url('${esc(src)}')`:''}"></span><span>${esc(K(label))}<br><span style="color:#8A8A8A;font-size:10.5px">${src?'이미지 사용 중':IMG(k)?'관리자 이미지':'기본 모양'}</span><br><span style="color:#8A8A8A;font-size:10px" data-hint="${esc(k)}"></span></span><span style="display:flex;flex-wrap:wrap;gap:4px 10px"><button class="lk" data-up="${k}">${src?'바꾸기':'올리기'}</button>${src?`<button class="lk" data-rc="${k}">다시 자르기</button><button class="lk" data-rm="${k}">지우기</button>`:''}</span></div>`; };
-  const linked = g => links[g] ? '<p class="help" style="color:#161616">↔ 연동됨: 여기서 바꾸면 이 설정을 연동한 내 다른 고아들도 함께 바뀝니다.</p>' : '';
-  const IDX_BLOCK = () => { const L=lay(); return `<h5>인덱스 탭 크기 · 위치</h5><p class="help">크기와 탭마다 기울기 · 가로 위치를 바꿉니다. 가로 위치는 클수록 오른쪽으로 더 나옵니다. 긴 이름은 탭 안에 맞게 글자가 작아집니다. 바꾸지 않은 값은 관리자 기본값을 따릅니다.</p>
+  const imgSlot = (k,label) => { const src=safeSrc(work.images[k]); return `<div class="slot"><span class="thumb" style="${src?`background-image:url('${esc(src)}')`:''}"></span><span>${esc(K(label))}<br><span style="color:#8A8A8A;font-size:10.5px">${src?'이미지 사용 중':IMG(k)?'관리자 지정 이미지':'기본 모양'}</span><br><span style="color:#8A8A8A;font-size:10px" data-hint="${esc(k)}"></span></span><span style="display:flex;flex-wrap:wrap;gap:4px 10px"><button class="lk" data-up="${k}">${src?'바꾸기':'올리기'}</button>${src?`<button class="lk" data-rc="${k}">다시 자르기</button><button class="lk" data-rm="${k}">지우기</button>`:''}</span></div>`; };
+  const linked = g => links[g] ? '<p class="help" style="color:#161616">↔ 연동 중: 연동된 다른 캐릭터에도 함께 적용됩니다.</p>' : '';
+  const IDX_BLOCK = () => { const L=lay(); return `<h5>인덱스 탭 크기, 위치</h5><p class="help">가로 위치 값이 클수록 탭이 오른쪽으로 나옵니다. 바꾸지 않은 값은 관리자 기본값을 따릅니다.</p>
       ${IDX_SZ.map(([k,l,,lo,hi,st])=>{ const v=idxSize(work)[k], set=(L.tabSize||{})[k]!==undefined; return `<div class="var${set?' set':''}"><span>${l}</span><input type="range" data-tsz="${k}" min="${lo}" max="${hi}" step="${st}" value="${v}"><span>${v}</span></div>`; }).join('')}
-      <div style="display:flex;gap:14px;margin:6px 0 6px"><button class="lk" data-tbmix>↻ 무작위로 섞기</button>${Object.keys(L.tabs||{}).length||Object.keys(L.tabSize||{}).length?'<button class="lk" data-tbreset>모두 되돌리기</button>':''}</div>
+      <div style="display:flex;gap:14px;margin:6px 0 6px"><button class="lk" data-tbmix>↻ 무작위 배치</button>${Object.keys(L.tabs||{}).length||Object.keys(L.tabSize||{}).length?'<button class="lk" data-tbreset>모두 초기화</button>':''}</div>
       ${secList(p.data).map((x,k)=>{ const a=tabAdj(work,k), set=!!(L.tabs||{})[k]; return `<div class="item"><div class="item-h"><span>${pad(k+1)} ${esc(x[1])}</span>${set?`<button class="lk" data-tbr="${k}">되돌리기</button>`:''}</div>
         <div class="var"><span>기울기</span><input type="range" data-tabr="${k}" min="-15" max="15" step=".5" value="${a.r}"><span>${a.r}°</span></div>
         <div class="var"><span>가로 위치</span><input type="range" data-tabx="${k}" min="-20" max="60" step="1" value="${a.x}"><span>${a.x}</span></div></div>`; }).join('')}`; };
+  const linkNote = gs => { const on=gs.filter(g=>links[g]); return on.length ? '<p class="help" style="color:#161616">↔ 연동 중인 설정이 있습니다. 연동된 설정은 다른 캐릭터에도 함께 적용됩니다.</p>' : ''; };
+  const colBlock = ks => { const rows=LOOK_COLOURS.filter(c=>ks.includes(c[0])); return rows.length ? `<h5>색</h5>${rows.map(colRow).join('')}` : ''; };
+  const imgBlock = (ks, title='이미지 교체') => { const it=ks.map(k=>IMGS.find(x=>x[0]===k)).filter(Boolean); if(!it.length) return '';
+    return `<h5>${title}</h5><p class="help">올린 이미지가 이 요소를 대체합니다.${it.some(x=>x[3])?' 지정한 색이 이미지에 곱하기로 입혀집니다.':''}</p>${it.map(x=>imgSlot(x[0],x[2])).join('')}`; };
+  const feBlock = key => { const roles=feRoles(key), m=(look().fe||{})[key]||{}; if(!roles.length) return '';
+    return `<h5>글꼴</h5><p class="help">이 요소에만 적용됩니다. (기본)은 서류 색·글꼴 탭의 글꼴을 따릅니다.</p>${roles.map(r=>`<div class="var${m[r]?' set':''}"><span>${FE_NAMES[r]}</span>${fontSelect(`data-fe="${key}" data-fer="${r}"`, m[r])}<span></span></div>`).join('')}`; };
+  const mvBlock = k => { const L=lay(), q=mvPos(work,k);
+    return `<h5>위치, 회전</h5><p class="help">왼쪽 화면에서 끌어 옮길 수도 있습니다. 데스크톱 화면에만 적용됩니다.</p>
+      <div class="var"><span>가로 위치</span><input type="range" data-mvx="${k}" min="-200" max="1300" step="1" value="${q.x}"><span>${q.x}</span></div>
+      <div class="var"><span>세로 위치</span><input type="range" data-mvy="${k}" min="-100" max="1050" step="1" value="${q.y}"><span>${q.y}</span></div>
+      <div class="var"><span>회전</span><input type="range" data-rot="${k}" min="-180" max="180" step=".5" value="${q.r}"><span>${q.r}°</span></div>
+      ${L.pos[k]?`<button class="lk" data-pr="${k}">위치 되돌리기</button>`:''}`; };
   const bodies = {
-    form: () => { const T=tabStyle(work), PS=printStyle(work);
-      return `${linked('form')}<p class="help">페이지 레이아웃 · 인덱스 탭 모양 · 도장은 [edit]에서 바꿉니다.</p>
-      ${IDX_BLOCK()}
-      <h5>두 번째 사진 모양</h5><p class="help">첨부 사진 옆에 놓이는 낱장 사진입니다 (04-P). 증명사진 띠는 2~5번째, 필름 띠는 2~4번째 사진을 씁니다. [add image]로 올릴 때 이 모양의 비율로 잘립니다.</p>
-      <div class="opt-list">${Object.entries(PRINTS).map(([k,[n]])=>`<button type="button" class="opt" data-fprt="${k}" aria-pressed="${k===PS}"><b>${k}</b><span>${n}</span></button>`).join('')}</div>`; },
-    look: () => { const l=look(); return `${linked('look')}<h5>색</h5><p class="help">이 고아의 폴더 · 종이 · 도장 색입니다. 되돌리기를 누르면 기본 디자인 색으로 돌아갑니다.</p>${LOOK_COLOURS.map(colRow).join('')}
+    folder: () => { const l=look(); return `${linkNote(['look','images'])}${colBlock(['folder','label'])}
       <h5>폴더 무늬</h5><div class="var"><span>무늬</span><select data-lp="pattern">${PATTERNS.map(([k,n])=>`<option value="${k}" ${k===(l.pattern||'none')?'selected':''}>${K(n)}</option>`).join('')}</select><span></span></div>
-      ${(l.pattern||'none')!=='none'?`${l.pattern!=='image'?`${l.pattern==='check'?(()=>{ const ls=patLines(l); return `<p class="help">선마다 색 · 진하기 · 두께 · 간격 · 방향을 따로 정합니다. 겹치는 곳은 더 진해집니다. 최대 ${PAT_LINES_MAX}개.</p>${ls.map((ln,i)=>`<div class="item"><div class="item-h"><b>선 ${i+1}</b>${ls.length>1?`<button class="lk" data-pldel="${i}">빼기</button>`:''}</div>
+      ${(l.pattern||'none')!=='none'?`${l.pattern!=='image'?`${l.pattern==='check'?(()=>{ const ls=patLines(l); return `<p class="help">같은 방향의 선은 시작 위치를 다르게 해야 겹치지 않습니다. 최대 ${PAT_LINES_MAX}개.</p>${ls.map((ln,i)=>`<div class="item"><div class="item-h"><b>선 ${i+1}</b>${ls.length>1?`<button class="lk" data-pldel="${i}">빼기</button>`:''}</div>
           <div class="var"><span>색</span><input type="color" data-pln="${i}" data-plf="c" value="${safeColor(ln.c)||'#000000'}"><span></span></div>
           <div class="var"><span>진하기</span><input type="range" data-pln="${i}" data-plf="a" min="2" max="100" value="${num(ln.a,18,0,100)}"><span>${num(ln.a,18,0,100)}%</span></div>
           <div class="var"><span>두께</span><input type="range" data-pln="${i}" data-plf="w" min="1" max="80" value="${num(ln.w,6,0,400)}"><span>${num(ln.w,6,0,400)}px</span></div>
           <div class="var"><span>간격</span><input type="range" data-pln="${i}" data-plf="g" min="0" max="160" value="${num(ln.g,18,0,800)}"><span>${num(ln.g,18,0,800)}px</span></div>
+          <div class="var"><span>시작 위치</span><input type="range" data-pln="${i}" data-plf="o" min="0" max="${Math.max(1,num(ln.w,6,0,400)+num(ln.g,18,0,800))}" value="${num(ln.o,0,-800,800)}"><span>${num(ln.o,0,-800,800)}px</span></div>
           <div class="var"><span>방향</span><input type="range" data-pln="${i}" data-plf="d" min="-90" max="90" value="${num(ln.d,0,-180,180)}"><span>${num(ln.d,0,-180,180)}°</span></div></div>`).join('')}${ls.length<PAT_LINES_MAX?'<button class="lk" data-pladd>+ 선 추가</button>':''}`; })():`<div class="var"><span>무늬 색</span><input type="color" data-lp="patColor" value="${safeColor(l.patColor)||'#000000'}"><span></span></div>
         <div class="var"><span>진하기</span><input type="range" data-lp="patAlpha" min="2" max="80" value="${num(l.patAlpha,18,0,100)}"><span>${num(l.patAlpha,18,0,100)}%</span></div>`}
         <div class="var"><span>기울기</span><input type="range" data-lp="patTilt" min="-90" max="90" value="${num(l.patTilt,0,-90,90)}"><span>${num(l.patTilt,0,-90,90)}°</span></div>`:
-        `<div class="slot"><span class="thumb" style="${safeSrc(l.patImg)?`background-image:url('${esc(l.patImg)}')`:''}"></span><span>타일 이미지<br><span style="color:#8A8A8A;font-size:10.5px">폴더 전체에 반복됩니다</span></span><button class="lk" data-pimg>${l.patImg?'바꾸기':'올리기'}</button></div>`}
+        `<div class="slot"><span class="thumb" style="${safeSrc(l.patImg)?`background-image:url('${esc(l.patImg)}')`:''}"></span><span>타일 이미지<br><span class="spec">${esc(specOf(TILE_SPEC))}</span></span><button class="lk" data-pimg>${l.patImg?'바꾸기':'올리기'}</button></div>`}
         <div class="var"><span>크기</span><input type="range" data-lp="patSize" min="6" max="160" value="${num(l.patSize,24,6,160)}"><span>${num(l.patSize,24,6,160)}px</span></div>`:''}
-      <h5>글꼴</h5>${LOOK_FONTS.map(([k,role,n])=>`<div class="var${l[k]?' set':''}"><span>${n}</span>${fontSelect(`data-lf="${k}"`, l[k])}<span></span></div>`).join('')}`; },
-    images: () => `${linked('images')}<p class="help">배경을 지운 PNG를 올리면 그 요소가 이미지로 바뀝니다(이 고아에만). 폴더 · 인덱스는 위에서 고른 색이 이미지에 곱해집니다. 올리기 전에 자를 수 있습니다.</p>
-      <h5>파일 페이지</h5>${IMGS.filter(x=>x[1]==='file').map(x=>imgSlot(x[0],x[2])).join('')}
-      <h5>파일 목록</h5>${IMGS.filter(x=>x[1]==='wards'&&WARD_IMGS.has(x[0])).map(x=>imgSlot(x[0],x[2])).join('')}
-      <h5>테이프 페이지</h5>${IMGS.filter(x=>x[1]==='tapes').map(x=>imgSlot(x[0],x[2])).join('')}`,
-    arrange: () => { const L=lay(), sel=arrange?.sel||'';
-      return `${linked('layout')}<p class="help">왼쪽 책상 위의 물건을 끌어서 옮기거나, 아래 목록에서 골라 위치 · 회전을 숫자로 바꿉니다. 배치는 넓은 화면(데스크톱)에서 보입니다.</p>
-      <h5>물건</h5>${Object.keys(MV).map(k=>{ const q=mvPos(work,k), on=sel===k; return `<div class="item${on?' on':''}"><div class="item-h"><button class="lk" data-sel="${k}" style="text-decoration:none;color:#161616">${on?'▾ ':'▸ '}${K(MV_NAMES[k])}</button><span style="display:flex;gap:10px">${L.pos[k]?`<button class="lk" data-pr="${k}">되돌리기</button>`:''}</span></div>
-        ${on?`<div class="var"><span>가로 위치</span><input type="range" data-mvx="${k}" min="-200" max="1300" step="1" value="${q.x}"><span>${q.x}</span></div>
-        <div class="var"><span>세로 위치</span><input type="range" data-mvy="${k}" min="-100" max="1050" step="1" value="${q.y}"><span>${q.y}</span></div>
-        <div class="var"><span>회전</span><input type="range" data-rot="${k}" min="-180" max="180" step=".5" value="${q.r}"><span>${q.r}°</span></div>`:''}</div>`; }).join('')}
-      ${Object.keys(L.pos).length?'<p style="margin-top:14px"><button class="lk" data-lreset>물건 배치 모두 되돌리기</button></p>':''}`; },
+      ${feBlock('rec-folder-tab')}
+      ${imgBlock(['rec-folder','rec-folder-tab'],'이미지 교체 (파일 페이지)')}
+      ${imgBlock(IMGS.filter(x=>x[1]==='wards'&&WARD_IMGS.has(x[0])).map(x=>x[0]),'이미지 교체 (파일 목록)')}`; },
+    file: () => { if(arrange?.sel && MV[arrange.sel]){ const e=Object.keys(ELS).find(k=>ELS[k].mv===arrange.sel); if(e) custEl=e; }
+      if(!ELS[custEl]) custEl='print2'; const E=ELS[custEl], T=tabStyle(work), PS=printStyle(work), c=cas(), t=work.tape; let h='';
+      if(custEl==='print2') h+=`<h5>프레임</h5><p class="help">첨부 사진 옆 낱장 사진입니다. 증명사진 띠는 2~5번째, 필름 띠는 2~4번째 사진을 사용합니다.</p>
+        <div class="opt-list">${Object.entries(PRINTS).map(([k,[n]])=>`<button type="button" class="opt" data-fprt="${k}" aria-pressed="${k===PS}"><span>${n}</span></button>`).join('')}</div>`;
+      if(custEl==='index') h+=`<h5>모양</h5><div class="opt-list">${TABSTYLES.map(([k,n])=>`<button type="button" class="opt" data-ftab="${k}" aria-pressed="${k===T}"><span>${n}</span></button>`).join('')}</div>`+IDX_BLOCK();
+      if(E.mv) h+=mvBlock(E.mv);
+      if(custEl==='cassette') h+=`<h5>라벨</h5>
+      <label>라벨 문구</label>${LI(c.text,'data-ct="text"')}<p class="help">비워 두면 이름이 표시됩니다.</p>
+      <div class="var"><span>라벨 글자 크기</span><input type="range" data-cn="size" min="10" max="60" step="1" value="${num(c.size,21,8,72)}"><span>${num(c.size,21,8,72)}</span></div>
+      <label>보조 문구</label>${LI(c.sub,'data-ct="sub"')}
+      <div class="r2"><div><label>라벨 글꼴</label>${fontSelect('data-cf="font"', c.font)}</div><div><label>색</label><span style="display:flex;gap:8px;align-items:center">라벨 <input type="color" data-cc="lc" value="${safeColor(c.lc)||'#F2F2EF'}"> 몸체 <input type="color" data-cc="body" value="${safeColor(c.body)||'#1B1B1B'}"></span></div></div>
+      <label>카세트 위 스티커</label>${stkEditor(c.stk,'data-ts="cas"')}
+      <h5>테이프 페이지 기본값</h5><p class="help">모든 테이프에 적용됩니다. 테이프별 설정은 테이프 페이지의 [edit]에서 합니다.</p>
+      <div class="r2"><div><label>라벨 글꼴</label>${fontSelect('data-tf="font"', t.font)}</div><div><label>라벨 색</label><span style="display:flex;gap:8px;align-items:center"><input type="color" data-tc="lc" value="${safeColor(t.lc)||'#F4F4F2'}">${t.lc?'<button class="lk" data-tcr>되돌리기</button>':''}</span></div></div>`+imgBlock(['rec-cassette'])+imgBlock(IMGS.filter(x=>x[1]==='tapes').map(x=>x[0]),'이미지 교체 (테이프 페이지)');
+      if(E.col) h+=colBlock(E.col);
+      if(E.fe) h+=feBlock(E.fe);
+      if(E.img) h+=imgBlock(E.img);
+      return `${linkNote(['form','look','images','layout','tape'])}<div class="pchips" role="tablist" aria-label="요소">${EL_LIST.map(([k,n])=>`<button type="button" role="tab" class="pchip" data-el="${k}" aria-selected="${k===custEl}">${n}</button>`).join('')}</div>${h}
+      ${Object.keys(lay().pos).length?'<p style="margin-top:18px"><button class="lk" data-lreset>모든 요소 위치 초기화</button></p>':''}`; },
+    look: () => { const l=look(); return `${linkNote(['look'])}${colBlock(['accent','stamp2','ink'])}
+      <h5>기본 글꼴</h5><p class="help">모든 요소에 적용됩니다. 요소별 글꼴은 파일 페이지 탭에서 바꿉니다.</p>${LOOK_FONTS.map(([k,role,n])=>`<div class="var${l[k]?' set':''}"><span>${n}</span>${fontSelect(`data-lf="${k}"`, l[k])}<span></span></div>`).join('')}`; },
     deco: () => { const L=lay(), sel=arrange?.sel||'';
-      return `${linked('layout')}<h5>장식 (${L.stickers.length}/${MAX_STICKERS})</h5><p class="help">장식은 책상 위에 얹는 이미지입니다. 배경을 지운 PNG를 올리거나 기본 장식을 고른 뒤, 왼쪽에서 끌어서 놓습니다.</p>
-      <div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 10px">${L.stickers.length<MAX_STICKERS?`<button class="lk" data-sadd>+ 이미지 올리기</button><button class="lk" data-sid>+ 신분증 첨부</button>${Object.entries(DECO).map(([k,d])=>`<button class="lk" data-sdeco="${k}">+ ${d[0]}</button>`).join('')}`:'<span class="help">최대 개수입니다.</span>'}</div>
-      ${L.stickers.map((s,i)=>{ const on=sel==='stk:'+i, dk=DECO[s.kind]&&!safeSrc(s.src); return `<div class="item${on?' on':''}"><div class="item-h"><button class="lk" data-sel="stk:${i}" style="text-decoration:none;color:#161616;display:flex;gap:8px;align-items:center">${dk?`<span class="thumb" style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:9px">${DECO[s.kind][0].slice(0,2)}</span>`:`<span class="thumb" style="width:28px;height:28px;background-image:url('${esc(safeSrc(s.src))}')"></span>`}${on?'▾ ':'▸ '}${dk?DECO[s.kind][0]:(s.kind==='idcard'?'신분증 ':'장식 ')+pad(i+1)}</button><span class="tools">${dk?'':`<button data-src="${i}" aria-label="다시 자르기" title="다시 자르기" style="width:auto;padding:0 4px;font-size:10px">자르기</button>`}<button data-sd="${i}" aria-label="Remove">✕</button></span></div>
+      const framePicker = i => { const P=frameKey(i<0?framePick.P:L.stickers[i]?.P), seen=new Set(), pics=[];
+        (p.data.images||[]).forEach((im,k)=>{ const u=safeSrc(im?.src); if(u&&!seen.has(u)){ seen.add(u); pics.push([u, safeSrc(im.th)||u, `사진 ${k+1}`]); } });
+        L.stickers.forEach((st,k)=>{ const u=safeSrc(st.src); if(u&&!seen.has(u)&&st.kind!=='frame'){ seen.add(u); pics.push([u,u,`장식 ${pad(k+1)}`]); } });
+        ['img','img2','img3'].forEach((f,k)=>{ const u=safeSrc(work.peek?.[f]); if(u&&!seen.has(u)){ seen.add(u); pics.push([u,u,`빼꼼 ${k+1}`]); } });
+        return `<div class="fpick">${i<0?`<label>프레임 모양</label><select data-fpp>${Object.entries(PRINTS).map(([k,v])=>`<option value="${k}" ${P===k?'selected':''}>${v[0]}</option>`).join('')}</select>`:''}
+          <label>사진 선택</label><div class="fpick-g">${pics.map(([u,t,l])=>`<button type="button" data-fsrc="${esc(u)}" title="${esc(l)}"><span class="thumb" style="background-image:url('${esc(t)}')"></span><small>${esc(l)}</small></button>`).join('')}<button type="button" data-fup><span class="thumb fpick-new">+</span><small>업로드</small></button></div>
+          <p class="help spec">업로드: ${esc(specOf(frameSpec(P)))}</p>${i<0?'<button class="lk" data-fcancel>취소</button>':''}</div>`; };
+      return `${linked('layout')}<h5>장식 (${L.stickers.length}/${MAX_STICKERS})</h5><p class="help">추가한 장식은 왼쪽 화면에서 끌어 배치합니다.</p>
+      ${L.stickers.length<MAX_STICKERS?`<div class="addgrp"><span>이미지</span><span><button class="lk" data-sadd>+ 이미지</button><button class="lk" data-sid>+ 신분증</button><button class="lk" data-fnew>+ 프레임 사진</button></span></div>
+      <div class="addgrp"><span>기본 장식</span><span>${Object.entries(DECO).map(([k,d])=>`<button class="lk" data-sdeco="${k}">+ ${d[0]}</button>`).join('')}</span></div>
+      <p class="help spec">이미지: ${esc(specOf(STK_SPEC))}<br>신분증: ${esc(specOf(ID_SPEC))}<br>프레임 사진: 두 번째 사진의 프레임 모양에 사진을 넣습니다.</p>`:'<p class="help">장식은 최대 '+MAX_STICKERS+'개입니다.</p>'}
+      ${framePick&&framePick.i<0?framePicker(-1):''}
+      ${L.stickers.map((s,i)=>{ const on=sel==='stk:'+i, dk=DECO[s.kind]&&!safeSrc(s.src); return `<div class="item${on?' on':''}"><div class="item-h"><button class="lk" data-sel="stk:${i}" style="text-decoration:none;color:#161616;display:flex;gap:8px;align-items:center">${dk?`<span class="thumb" style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:9px">${DECO[s.kind][0].slice(0,2)}</span>`:`<span class="thumb" style="width:28px;height:28px;background-image:url('${esc(safeSrc(s.src))}')"></span>`}${on?'▾ ':'▸ '}${stkName(s)}${dk?'':' '+pad(i+1)}</button><span class="tools">${dk?'':`<button data-src="${i}" aria-label="다시 자르기" title="다시 자르기" style="width:auto;padding:0 4px;font-size:10px">다시 자르기</button>`}<button data-sd="${i}" aria-label="Remove">✕</button></span></div>
+        ${on&&s.kind==='frame'?`<div class="r2"><div><label>프레임 모양</label><select data-sfp="${i}">${Object.entries(PRINTS).map(([k,v])=>`<option value="${k}" ${frameKey(s.P)===k?'selected':''}>${v[0]}</option>`).join('')}</select></div><div><label>사진</label><button class="lk" data-fchg="${i}">${framePick&&framePick.i===i?'닫기':'사진 교체'}</button></div></div>${framePick&&framePick.i===i?framePicker(i):''}`:''}
         ${on?`<div class="var"><span>가로 위치</span><input type="range" data-ss="${i}" data-k="x" min="-200" max="1300" value="${num(s.x,500,-200,1300)}"><span>${num(s.x,500,-200,1300)}</span></div>
         <div class="var"><span>세로 위치</span><input type="range" data-ss="${i}" data-k="y" min="-100" max="1050" value="${num(s.y,400,-100,1050)}"><span>${num(s.y,400,-100,1050)}</span></div>
         <div class="var"><span>크기</span><input type="range" data-ss="${i}" data-k="w" min="6" max="700" value="${num(s.w,120,6,900)}"><span>${num(s.w,120,6,900)}</span></div>
         <div class="var"><span>회전</span><input type="range" data-ss="${i}" data-k="r" min="-180" max="180" value="${num(s.r,0,-180,180)}"><span>${num(s.r,0,-180,180)}°</span></div>
-        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-sb="${i}" ${s.back?'checked':''}> 서류 뒤로</label>
-        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-sfl="${i}" ${s.flip?'checked':''}> 좌우 뒤집기</label>`:''}</div>`; }).join('')}`; },
-    tape: () => { const c=cas(), t=work.tape; return `${linked('tape')}<h5>파일 페이지의 카세트</h5>
-      <label>라벨 글자</label>${LI(c.text,'data-ct="text"')}<p class="help">비워 두면 이름이 들어갑니다.</p>
-      <div class="var"><span>라벨 글자 크기</span><input type="range" data-cn="size" min="10" max="60" step="1" value="${num(c.size,21,8,72)}"><span>${num(c.size,21,8,72)}</span></div><p class="help">글자가 커서 라벨 선을 넘어가도 잘리지 않습니다.</p>
-      <label>작은 글씨</label>${LI(c.sub,'data-ct="sub"')}
-      <div class="r2"><div><label>라벨 글꼴</label>${fontSelect('data-cf="font"', c.font)}</div><div><label>색</label><span style="display:flex;gap:8px;align-items:center">라벨 <input type="color" data-cc="lc" value="${safeColor(c.lc)||'#F2F2EF'}"> 몸체 <input type="color" data-cc="body" value="${safeColor(c.body)||'#1B1B1B'}"></span></div></div>
-      ${imgSlot('rec-cassette','Cassette design (image)')}
-      <label>카세트 위 스티커</label>${stkEditor(c.stk,'data-ts="cas"')}
-      <h5>테이프 페이지 — 기본값</h5><p class="help">모든 테이프의 기본값입니다. 테이프마다 따로 바꾸려면 테이프 페이지의 [edit]에서 고르세요.</p>
-      <div class="r2"><div><label>라벨 글꼴</label>${fontSelect('data-tf="font"', t.font)}</div><div><label>라벨 색</label><span style="display:flex;gap:8px;align-items:center"><input type="color" data-tc="lc" value="${safeColor(t.lc)||'#F4F4F2'}">${t.lc?'<button class="lk" data-tcr>되돌리기</button>':''}</span></div></div>`; },
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-sb="${i}" ${s.back?'checked':''}> 서류 뒤로 보내기</label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-sfl="${i}" ${s.flip?'checked':''}> 좌우 반전</label>`:''}</div>`; }).join('')}`; },
     peek: () => { const sel=peekItems(work), full=sel.length>=PEEK_MAX, img=safeSrc(work.peek.img), idx=Math.max(0,ordered().findIndex(x=>x.id===p.id));
-      const HINT={photo:'첫 번째 사진',deco:'아래에서 고른 장식 · 꼬리표',deco2:'아래에서 고른 장식 · 꼬리표',deco3:'아래에서 고른 장식 · 꼬리표',doc:'기록지',cassette:'파일 페이지의 카세트',upload:'아래에서 따로 올린 이미지',upload2:'아래에서 따로 올린 이미지',upload3:'아래에서 따로 올린 이미지'};
-      return `${linked('peek')}<p class="help">파일 목록에서 이 고아 폴더에 마우스를 올리면 안에서 빼꼼 나오는 것입니다. 최대 ${PEEK_MAX}개까지 고르고, 여러 개면 부채꼴로 나옵니다. 고른 순서대로 왼쪽부터 놓입니다.</p>
+      const HINT={photo:'첫 번째 사진',deco:'아래에서 선택',deco2:'아래에서 선택',deco3:'아래에서 선택',doc:'기록지',cassette:'파일 페이지의 카세트',upload:'아래에서 업로드',upload2:'아래에서 업로드',upload3:'아래에서 업로드'};
+      return `${linked('peek')}<p class="help">파일 목록에서 폴더에 마우스를 올리면 나타납니다. 최대 ${PEEK_MAX}개이며, 선택한 순서대로 왼쪽부터 놓입니다.</p>
       <div class="pk-demo" aria-hidden="true"><div class="fd pk-open">${folderInner(p, idx, work)}</div></div>
-      <h5>위치</h5><div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 6px">${Object.keys(PEEK_POS).map(k=>`<button class="lk" data-pkpos="${k}" style="${peekPos(work)===k?'color:#161616;font-weight:600;text-decoration:none':''}">${peekPos(work)===k?'▸ ':''}${k} ${PEEK_NAMES[k]}</button>`).join('')}<button class="lk" data-pkmix>↻ 다시 섞기</button></div><p class="help">폴더마다 이름 탭 자리가 달라서, 탭을 덜 가리도록 배치가 좌우로 옮겨지거나 뒤집힙니다. 고아마다 조금씩 다르게 흐트러지고, 마음에 안 들면 '다시 섞기'를 누르세요.</p>
-      <h5>나오는 것 (${sel.length}/${PEEK_MAX})</h5>
+      <h5>위치</h5><div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 6px">${Object.keys(PEEK_POS).map(k=>`<button class="lk" data-pkpos="${k}" style="${peekPos(work)===k?'color:#161616;font-weight:600;text-decoration:none':''}">${peekPos(work)===k?'▸ ':''}${PEEK_NAMES[k]}</button>`).join('')}<button class="lk" data-pkmix>↻ 다시 섞기</button></div><p class="help">배치가 마음에 들지 않으면 '다시 섞기'를 누르세요.</p>
+      <h5>항목 (${sel.length}/${PEEK_MAX})</h5>
       ${PEEK_KINDS.map(([k,n])=>{ const on=sel.includes(k); return `<label style="display:flex;gap:8px;align-items:baseline;margin:6px 0;${!on&&full?'opacity:.45':''}"><input type="checkbox" data-pk="${k}" ${on?'checked':''} ${!on&&full?'disabled':''}> ${K(n)}${on?` <b style="font-weight:600">${sel.indexOf(k)+1}</b>`:''} <span style="color:#8A8A8A;font-size:10.5px">${HINT[k]}</span></label>`; }).join('')}
       ${['deco','deco2','deco3'].filter(k=>sel.includes(k)).map(k=>{ const n=PEEK_DECO[k], list=stickers(work), ds=(work.peek.decoSel||[])[n], cur=ds==='tag'?'tag':ds!==undefined&&ds!==null&&ds!==''?+ds:(list[n]?n:'tag');
-        return `<div class="var"><span>${K(PEEK_KINDS.find(x=>x[0]===k)[1])} — 어느 장식</span><select data-pkd="${n}"><option value="tag" ${cur==='tag'?'selected':''}>꼬리표</option>${list.map((st,i)=>`<option value="${i}" ${cur===i?'selected':''}>${st.kind==='idcard'?'신분증':DECO[st.kind]&&!safeSrc(st.src)?DECO[st.kind][0]:'장식'} ${pad(i+1)}</option>`).join('')}</select><span></span></div>`; }).join('')}
-      ${['upload','upload2','upload3'].filter(k=>sel.includes(k)).map(k=>{ const f=PEEK_IMG[k], im=safeSrc(work.peek[f]); return `<div class="slot"><span class="thumb" style="${im?`background-image:url('${esc(im)}')`:''}"></span><span>${K(PEEK_KINDS.find(x=>x[0]===k)[1])}<br><span style="color:#8A8A8A;font-size:10.5px">${im?'이미지 사용 중':'배경을 지운 PNG 권장'}</span></span><span style="display:flex;flex-wrap:wrap;gap:4px 10px"><button class="lk" data-pkup="${f}">${im?'바꾸기':'올리기'}</button>${im?`<button class="lk" data-pkrc="${f}">다시 자르기</button><button class="lk" data-pkrm="${f}">지우기</button>`:''}</span></div>`; }).join('')}`; },
+        return `<div class="var"><span>${K(PEEK_KINDS.find(x=>x[0]===k)[1])} 선택</span><select data-pkd="${n}"><option value="tag" ${cur==='tag'?'selected':''}>꼬리표</option>${list.map((st,i)=>`<option value="${i}" ${cur===i?'selected':''}>${stkName(st)} ${pad(i+1)}</option>`).join('')}</select><span></span></div>`; }).join('')}
+      ${['upload','upload2','upload3'].filter(k=>sel.includes(k)).map(k=>{ const f=PEEK_IMG[k], im=safeSrc(work.peek[f]); return `<div class="slot"><span class="thumb" style="${im?`background-image:url('${esc(im)}')`:''}"></span><span>${K(PEEK_KINDS.find(x=>x[0]===k)[1])}<br><span class="spec">${im?'이미지 사용 중 · ':''}${esc(specOf(STK_SPEC))}</span></span><span style="display:flex;flex-wrap:wrap;gap:4px 10px"><button class="lk" data-pkup="${f}">${im?'바꾸기':'올리기'}</button>${im?`<button class="lk" data-pkrc="${f}">다시 자르기</button><button class="lk" data-pkrm="${f}">지우기</button>`:''}</span></div>`; }).join('')}`; },
     tpl: () => { const od=ownerData(p.owner), list=od.templates||[];
-      return `<h5>내 다른 고아와 연동</h5><p class="help">켜 둔 부분은 내가 등록한 다른 고아들과 같은 설정을 씁니다. 연동을 켜면 이미 연동해 둔 설정이 있으면 그것을 따르고, 없으면 이 고아의 설정이 기준이 됩니다.</p>
+      return `<h5>다른 캐릭터와 연동</h5><p class="help">켠 항목은 내 다른 캐릭터와 설정을 공유합니다. 공유 중인 설정이 없으면 지금 캐릭터의 설정을 기준으로 합니다.</p>
         ${STYLE_GROUPS.map(([g,n])=>`<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-link="${g}" ${links[g]?'checked':''}> ${K(n)}</label>`).join('')}
-        <h5>템플릿</h5><p class="help">지금 꾸민 모양(생김새 · 이미지 · 배치 · 카세트)을 템플릿으로 저장해 두고, 다른 고아의 꾸미기에서 불러올 수 있습니다. 템플릿은 바로 저장됩니다.</p>
-        ${list.map((t,i)=>`<div class="item"><div class="item-h"><b>${esc(t.name||'Template '+(i+1))}</b><span style="display:flex;gap:12px"><button class="lk" data-tap="${i}">여기에 적용</button><button class="lk" data-tdel="${i}">삭제</button></span></div><span style="color:#8A8A8A;font-size:10.5px">${esc(fmtDay(t.at))}</span></div>`).join('')||'<p class="help">저장된 템플릿이 없습니다.</p>'}
+        <h5>템플릿</h5><p class="help">현재 꾸미기(스타일, 이미지, 배치, 카세트)를 템플릿으로 저장해 다른 캐릭터에 적용할 수 있습니다.</p>
+        ${list.map((t,i)=>`<div class="item"><div class="item-h"><b>${esc(t.name||'Template '+(i+1))}</b><span style="display:flex;gap:12px"><button class="lk" data-tap="${i}">적용</button><button class="lk" data-tdel="${i}">삭제</button></span></div><span style="color:#8A8A8A;font-size:10.5px">${esc(fmtDay(t.at))}</span></div>`).join('')||'<p class="help">저장된 템플릿이 없습니다.</p>'}
         <div class="r2" style="align-items:end"><div><label>템플릿 이름</label><input type="text" id="tplName" placeholder="예: 회색 폴더"></div><div style="padding-bottom:4px"><button class="btn ghost" data-tsave>템플릿으로 저장</button></div></div>`; }
   };
   const draw = () => tabs()+`<div style="padding-top:14px">${bodies[custTab]()}</div>`;
-  const setArr = () => { if(custTab==='arrange'||custTab==='deco'){ if(!arrange||arrange.id!==p.id) arrange={id:p.id, sel:null}; } else arrange=null; };
-  const P = panel({title:'꾸미기 — '+nameOf(p), sub:'이 고아', draw, clear:true, langs:true, saveLabel:'저장',
+  const setArr = () => { if(custTab==='file'||custTab==='deco'){ if(!arrange||arrange.id!==p.id) arrange={id:p.id, sel:custTab==='file'?(ELS[custEl]?.mv||null):null}; } else arrange=null; };
+  const P = panel({title:'꾸미기 — '+nameOf(p), draw, clear:true, langs:true, saveLabel:'저장',
     snap:()=>({w:work, l:links}), restore:v=>{ Object.keys(work).forEach(k=>delete work[k]); Object.assign(work, v.w); Object.keys(links).forEach(k=>delete links[k]); Object.assign(links, v.l||{}); p._preview=work; show(); },
     bind:(b,P)=>{
       $('.ed-b',P.el.parentNode).style.padding='0 20px 24px';
       $$('[data-tab]',b).forEach(x=>x.onclick=()=>{ custTab=x.dataset.tab; setArr(); show(); P.redraw(); });
+      $$('[data-el]',b).forEach(x=>x.onclick=()=>{ custEl=x.dataset.el; if(arrange) arrange.sel=ELS[custEl].mv||null; show(); P.redraw(); });
       b.oninput=b.onchange=e=>{ const t=e.target, d=t.dataset;
-        if(d.lc){ look()[d.lc]=t.value; show(); }
-        else if(d.pln!==undefined){ const L=look(); L.patLines=clone(patLines(L)); const ln=L.patLines[+d.pln]; if(!ln) return; ln[d.plf]= t.type==='range' ? +t.value : t.value; if(t.type==='range') t.closest('.var').lastElementChild.textContent=t.value+({a:'%',d:'°'}[d.plf]||'px'); show(); }
+        if(d.fe){ const L=look(); L.fe=L.fe||{}; const m=L.fe[d.fe]=L.fe[d.fe]||{}; if(t.value) m[d.fer]=t.value; else delete m[d.fer]; if(!Object.keys(m).length) delete L.fe[d.fe]; t.closest('.var')?.classList.toggle('set',!!t.value); show(); }
+        else if(d.lc){ look()[d.lc]=t.value; show(); }
+        else if(d.pln!==undefined){ const L=look(); L.patLines=clone(patLines(L)); const ln=L.patLines[+d.pln]; if(!ln) return; ln[d.plf]= t.type==='range' ? +t.value : t.value; if(t.type==='range') t.closest('.var').lastElementChild.textContent=t.value+({a:'%',d:'°'}[d.plf]||'px'); show(); if(e.type==='change'&&(d.plf==='w'||d.plf==='g')) P.redraw(); }
         else if(d.lp){ look()[d.lp]= t.type==='range' ? +t.value : t.value; if(t.type==='range') t.closest('.var').lastElementChild.textContent=t.value+(d.lp==='patSize'?'px':d.lp==='patTilt'?'°':'%'); show(); if(t.tagName==='SELECT'||e.type==='change') P.redraw(); }
         else if(d.lf!==undefined){ if(t.value) look()[d.lf]=t.value; else delete look()[d.lf]; show(); P.redraw(); }
         else if(d.tabr!==undefined||d.tabx!==undefined){ const k=d.tabr??d.tabx, L=lay(); L.tabs=L.tabs||{}; L.tabs[k]={...tabAdj(work,+k), [d.tabr!==undefined?'r':'x']:+t.value}; t.nextElementSibling.textContent=t.value+(d.tabr!==undefined?'°':''); show(); if(e.type==='change') P.redraw(); }
@@ -564,38 +636,46 @@ function customise(p){
         else if(d.pk){ const cur=peekItems(work).filter(k=>k!==d.pk); if(t.checked&&cur.length<PEEK_MAX) cur.push(d.pk); work.peek.items=cur; P.redraw(); }
         else if(d.link){ const g=d.link; links[g]=t.checked; if(!t.checked) delete links[g]; else if(shared[g]) { work[g]=clone(shared[g]); } show(); P.redraw(); } };
       const demo=$('.pk-demo',b); if(demo) applyImgs(demo);
-      $$('[data-pkup]',b).forEach(x=>x.onclick=async()=>{ try { const g=await getImage({title:'빼꼼 — 추가 이미지', max:900, limit:Math.min(IMG_LIMIT,300*1024)}); if(g){ work.peek[x.dataset.pkup]=g.src; P.redraw(); } } catch(e){ P.msg(e.message); } });
-      $$('[data-pkrc]',b).forEach(x=>x.onclick=async()=>{ try { const g=await recropImage(work.peek[x.dataset.pkrc],{title:'빼꼼 — 다시 자르기', max:900, limit:Math.min(IMG_LIMIT,300*1024)}); if(g){ work.peek[x.dataset.pkrc]=g.src; P.redraw(); } } catch(e){ P.msg(e.message); } });
+      $$('[data-pkup]',b).forEach(x=>x.onclick=async()=>{ try { const g=await getImage({title:'빼꼼 이미지', max:900, limit:Math.min(IMG_LIMIT,300*1024), ...STK_SPEC}); if(g){ work.peek[x.dataset.pkup]=g.src; P.redraw(); } } catch(e){ P.msg(e.message); } });
+      $$('[data-pkrc]',b).forEach(x=>x.onclick=async()=>{ try { const g=await recropImage(work.peek[x.dataset.pkrc],{title:'빼꼼 이미지 다시 자르기', max:900, limit:Math.min(IMG_LIMIT,300*1024), ...STK_SPEC}); if(g){ work.peek[x.dataset.pkrc]=g.src; P.redraw(); } } catch(e){ P.msg(e.message); } });
       $$('[data-pkpos]',b).forEach(x=>x.onclick=()=>{ work.peek.pos=x.dataset.pkpos; P.redraw(); });
       $('[data-pkmix]',b)?.addEventListener('click',()=>{ work.peek.seed=Math.floor(Math.random()*4294967295); P.redraw(); });
       $$('[data-pkrm]',b).forEach(x=>x.onclick=()=>{ delete work.peek[x.dataset.pkrm]; P.redraw(); });
       $$('[data-lr]',b).forEach(x=>x.onclick=()=>{ delete look()[x.dataset.lr]; show(); P.redraw(); });
       $('[data-pladd]',b)?.addEventListener('click',()=>{ const L=look(); L.patLines=clone(patLines(L)); if(L.patLines.length>=PAT_LINES_MAX) return; const last=L.patLines[L.patLines.length-1]||{}; L.patLines.push({c:last.c||'#000000', a:num(last.a,18,0,100), w:num(last.w,6,0,400), g:num(last.g,18,0,800), d:45}); show(); P.redraw(); });
       $$('[data-pldel]',b).forEach(x=>x.onclick=()=>{ const L=look(); L.patLines=clone(patLines(L)); L.patLines.splice(+x.dataset.pldel,1); show(); P.redraw(); });
-      $('[data-pimg]',b)?.addEventListener('click',async()=>{ try { const g=await getImage({title:'무늬 타일', aspect:1, max:600, limit:Math.min(IMG_LIMIT,200*1024)}); if(g){ look().patImg=g.src; show(); P.redraw(); } } catch(e){ P.msg(e.message); } });
-      $$('[data-up]',b).forEach(x=>x.onclick=async()=>{ try { const g=await getImage({title:'이미지 — '+K((IMGS.find(i=>i[0]===x.dataset.up)||[])[2]), aspect:aspectOf(x.dataset.up), max:1600}); if(g){ work.images[x.dataset.up]=g.src; show(); P.redraw(); } } catch(e){ P.msg(e.message); } });
+      $('[data-pimg]',b)?.addEventListener('click',async()=>{ try { const g=await getImage({title:'무늬 타일', max:600, limit:Math.min(IMG_LIMIT,200*1024), ...TILE_SPEC}); if(g){ look().patImg=g.src; show(); P.redraw(); } } catch(e){ P.msg(e.message); } });
+      $$('[data-up]',b).forEach(x=>x.onclick=async()=>{ try { const nm=K((IMGS.find(i=>i[0]===x.dataset.up)||[])[2]); const g=await getImage({title:'이미지 — '+nm, max:1600, ...keySpec(x.dataset.up, nm)}); if(g){ work.images[x.dataset.up]=g.src; show(); P.redraw(); } } catch(e){ P.msg(e.message); } });
       $$('[data-rm]',b).forEach(x=>x.onclick=()=>{ delete work.images[x.dataset.rm]; show(); P.redraw(); });
       $$('[data-ftab]',b).forEach(x=>x.onclick=()=>{ F().tabs=x.dataset.ftab; show(); P.redraw(); });
       $$('[data-fprt]',b).forEach(x=>x.onclick=()=>{ F().print=x.dataset.fprt; show(); P.redraw(); });
       $$('[data-sdeco]',b).forEach(x=>x.onclick=()=>{ const L=lay(), d=DECO[x.dataset.sdeco]; L.stickers.push({kind:x.dataset.sdeco, x:520+L.stickers.length*14, y:380+L.stickers.length*14, w:d[2], r:0}); arrange.sel='stk:'+(L.stickers.length-1); show(); P.redraw(); });
-      $$('[data-src]',b).forEach(x=>x.onclick=async()=>{ const s=lay().stickers[+x.dataset.src]; try { const g=await recropImage(s.src,{title:'장식 — 다시 자르기', max:900, limit:Math.min(IMG_LIMIT,300*1024)}); if(g){ s.src=g.src; show(); P.redraw(); } } catch(e){ P.msg(e.message); } });
-      $$('[data-rc]',b).forEach(x=>x.onclick=async()=>{ try { const g=await recropImage(work.images[x.dataset.rc],{title:'다시 자르기 — '+K((IMGS.find(i=>i[0]===x.dataset.rc)||[])[2]), aspect:aspectOf(x.dataset.rc)}); if(g){ work.images[x.dataset.rc]=g.src; show(); P.redraw(); } } catch(e){ P.msg(e.message); } });
+      $$('[data-src]',b).forEach(x=>x.onclick=async()=>{ const s=lay().stickers[+x.dataset.src]; try { const g=await recropImage(s.src,{title:'장식 이미지 다시 자르기', max:900, limit:Math.min(IMG_LIMIT,300*1024), ...(s.kind==='idcard'?ID_SPEC:s.kind==='frame'?frameSpec(s.P):STK_SPEC)}); if(g){ s.src=g.src; show(); P.redraw(); } } catch(e){ P.msg(e.message); } });
+      $$('[data-rc]',b).forEach(x=>x.onclick=async()=>{ try { const g=await recropImage(work.images[x.dataset.rc],{title:'다시 자르기 — '+K((IMGS.find(i=>i[0]===x.dataset.rc)||[])[2]), ...keySpec(x.dataset.rc, K((IMGS.find(i=>i[0]===x.dataset.rc)||[])[2]))}); if(g){ work.images[x.dataset.rc]=g.src; show(); P.redraw(); } } catch(e){ P.msg(e.message); } });
       $$('[data-sel]',b).forEach(x=>x.onclick=()=>{ arrange.sel=arrange.sel===x.dataset.sel?null:x.dataset.sel; show(); P.redraw(); });
       $$('[data-pr]',b).forEach(x=>x.onclick=()=>{ delete lay().pos[x.dataset.pr]; show(); P.redraw(); });
       $$('[data-sd]',b).forEach(x=>x.onclick=()=>{ lay().stickers.splice(+x.dataset.sd,1); arrange.sel=null; show(); P.redraw(); });
-      $('[data-sid]',b)?.addEventListener('click',async()=>{ try { const g=await getImage({title:'신분증 (카드 비율 85.6 : 54)', aspect:85.6/54, max:900, limit:Math.min(IMG_LIMIT,300*1024)}); if(!g) return; const L=lay(); L.stickers.push({kind:'idcard', src:g.src, x:300+L.stickers.length*14, y:600+L.stickers.length*14, w:200, r:-4}); arrange.sel='stk:'+(L.stickers.length-1); show(); P.redraw(); } catch(e){ P.msg(e.message); } });
-      $('[data-sadd]',b)?.addEventListener('click',async()=>{ try { const g=await getImage({title:'스티커', max:900, limit:Math.min(IMG_LIMIT,300*1024)}); if(!g) return; const L=lay(); L.stickers.push({src:g.src, x:480+L.stickers.length*14, y:360+L.stickers.length*14, w:150, r:0}); arrange.sel='stk:'+(L.stickers.length-1); show(); P.redraw(); } catch(e){ P.msg(e.message); } });
+      $('[data-sid]',b)?.addEventListener('click',async()=>{ try { const g=await getImage({title:'신분증', max:900, limit:Math.min(IMG_LIMIT,300*1024), ...ID_SPEC}); if(!g) return; const L=lay(); L.stickers.push({kind:'idcard', src:g.src, x:300+L.stickers.length*14, y:600+L.stickers.length*14, w:200, r:-4}); arrange.sel='stk:'+(L.stickers.length-1); show(); P.redraw(); } catch(e){ P.msg(e.message); } });
+      const putFrame = src => { const L=lay(); if(framePick.i<0){ const FP=frameKey(framePick.P); L.stickers.push({kind:'frame', P:FP, src, x:420+L.stickers.length*14, y:420+L.stickers.length*14, w:FRAME_SZ[FP][0], r:-3}); arrange.sel='stk:'+(L.stickers.length-1); } else if(L.stickers[framePick.i]) L.stickers[framePick.i].src=src; framePick=null; show(); P.redraw(); };
+      $('[data-fnew]',b)?.addEventListener('click',()=>{ framePick={i:-1, P:printStyle(work)}; P.redraw(); });
+      $('[data-fcancel]',b)?.addEventListener('click',()=>{ framePick=null; P.redraw(); });
+      $('[data-fpp]',b)?.addEventListener('change',e=>{ framePick.P=e.target.value; P.redraw(); });
+      $$('[data-fchg]',b).forEach(x=>x.onclick=()=>{ const i=+x.dataset.fchg; framePick=framePick&&framePick.i===i?null:{i}; P.redraw(); });
+      $$('[data-sfp]',b).forEach(x=>x.onchange=()=>{ const st=lay().stickers[+x.dataset.sfp], o=FRAME_SZ[frameKey(st.P)][0], k=num(st.w,o,6,900)/o; st.P=x.value; st.w=Math.round(FRAME_SZ[frameKey(st.P)][0]*k); show(); P.redraw(); });
+      $$('[data-fsrc]',b).forEach(x=>x.onclick=()=>putFrame(x.dataset.fsrc));
+      $('[data-fup]',b)?.addEventListener('click',async()=>{ try { const FP=frameKey(framePick.i<0?framePick.P:lay().stickers[framePick.i]?.P); const g=await getImage({title:'프레임 사진', max:1200, ...frameSpec(FP)}); if(g) putFrame(g.src); } catch(e){ P.msg(e.message); } });
+      $('[data-sadd]',b)?.addEventListener('click',async()=>{ try { const g=await getImage({title:'장식 이미지', max:900, limit:Math.min(IMG_LIMIT,300*1024), ...STK_SPEC}); if(!g) return; const L=lay(); L.stickers.push({src:g.src, x:480+L.stickers.length*14, y:360+L.stickers.length*14, w:150, r:0}); arrange.sel='stk:'+(L.stickers.length-1); show(); P.redraw(); } catch(e){ P.msg(e.message); } });
       $$('[data-tbr]',b).forEach(x=>x.onclick=()=>{ delete lay().tabs?.[x.dataset.tbr]; show(); P.redraw(); });
       $('[data-tbreset]',b)?.addEventListener('click',()=>{ delete lay().tabs; delete lay().tabSize; show(); P.redraw(); });
       $('[data-tbmix]',b)?.addEventListener('click',()=>{ const L=lay(), R=(a,b)=>a+Math.random()*(b-a); L.tabs={}; secList(p.data).forEach((x,k)=>{ L.tabs[k]={x:Math.round(R(-4,14)), r:Math.round(R(-3,3)*2)/2}; }); show(); P.redraw(); });
       $('[data-lreset]',b)?.addEventListener('click',e=>{ if(!twoClick(e.currentTarget,'한 번 더 누르면 되돌림')) return; lay().pos={}; show(); P.redraw(); });
       $('[data-tcr]',b)?.addEventListener('click',()=>{ delete work.tape.lc; P.redraw(); });
-      $$('[data-ts-up]',b).forEach(x=>x.onclick=async()=>{ try { const g=await getImage({title:'스티커', max:800, limit:Math.min(IMG_LIMIT,300*1024)}); if(g){ cas().stk={src:g.src,x:72,y:30,w:28,r:0}; show(); P.redraw(); } } catch(e){ P.msg(e.message); } });
+      $$('[data-ts-up]',b).forEach(x=>x.onclick=async()=>{ try { const g=await getImage({title:'스티커', max:800, limit:Math.min(IMG_LIMIT,300*1024), ...STK_SPEC}); if(g){ cas().stk={src:g.src,x:72,y:30,w:28,r:0}; show(); P.redraw(); } } catch(e){ P.msg(e.message); } });
       $$('[data-ts-rm]',b).forEach(x=>x.onclick=()=>{ delete cas().stk; show(); P.redraw(); });
       $('[data-tsave]',b)?.addEventListener('click',async()=>{ const od=clone(ownerData(p.owner)); od.templates=od.templates||[]; if(od.templates.length>=20){ P.msg('템플릿은 20개까지 저장할 수 있습니다.'); return; }
         od.templates.push({name:$('#tplName',b).value.trim()||nameOf(p), at:new Date().toISOString(), style:clone(work)}); P.msg('템플릿 저장 중…');
         try { await saveOwnerData(od); P.msg('템플릿을 저장했습니다.'); P.redraw(); } catch(e){ P.msg(e.message); } });
-      $$('[data-tap]',b).forEach(x=>x.onclick=()=>{ const t=(ownerData(p.owner).templates||[])[+x.dataset.tap]; if(!t) return; for(const [g] of STYLE_GROUPS) work[g]=clone(t.style?.[g]||{}); show(); P.msg('템플릿을 적용했습니다. 남기려면 저장을 누르세요.'); P.redraw(); });
+      $$('[data-tap]',b).forEach(x=>x.onclick=()=>{ const t=(ownerData(p.owner).templates||[])[+x.dataset.tap]; if(!t) return; for(const [g] of STYLE_GROUPS) work[g]=clone(t.style?.[g]||{}); show(); P.msg('템플릿을 적용했습니다. 저장해야 반영됩니다.'); P.redraw(); });
       $$('[data-tdel]',b).forEach(x=>x.onclick=async()=>{ if(!twoClick(x)) return; const od=clone(ownerData(p.owner)); od.templates.splice(+x.dataset.tdel,1); try { await saveOwnerData(od); P.redraw(); } catch(e){ P.msg(e.message); } });
     },
     onSave:async()=>{
@@ -618,57 +698,61 @@ function customise(p){
    관리자: 모든 고아 순서 · 삭제, 등록자 목록 · 삭제 · 비밀번호 새로 정하기(원래 비밀번호는 알 수 없음), 자기 고아 등록(비밀번호 없이) */
 async function refreshData(){ [PCS, OWNERS] = await Promise.all([api.list(), api.owners()]); if(page==='wards') pages.wards(); }
 const ownerLabel = o => { if(o==='admin') return 'admin'; const ids=Object.keys(OWNERS).filter(k=>k!=='admin').sort((a,b)=>String(OWNERS[a].created_at).localeCompare(String(OWNERS[b].created_at))); const i=ids.indexOf(o); return 'B-'+pad(i<0?0:i+1); };
-const wardRow = (p,extra='') => `<div class="item"><div class="item-h"><a href="#file/${esc(p.id)}" style="color:#161616"><b>${esc(nameOf(p))}</b> <span style="color:#8A8A8A">${esc(p.data.caseNo||'')}</span></a><span style="display:flex;gap:12px">${extra}<button class="lk" data-pdel="${esc(p.id)}">삭제</button></span></div></div>`;
+const visSel = (attr, priv) => `<select ${attr} aria-label="공개 설정"><option value="0" ${priv?'':'selected'}>전체 공개</option><option value="1" ${priv?'selected':''}>나만 보기</option></select>`;
+const withVis = (data, priv) => priv ? {...data, _private:true} : data;
+const wardRow = (p,extra='') => `<div class="item"><div class="item-h"><a href="#file/${esc(p.id)}" style="color:#161616"><b>${esc(nameOf(p))}</b> <span style="color:#8A8A8A">${esc(p.data.caseNo||'')}</span></a><span style="display:flex;align-items:center;gap:12px">${extra}${(p.owner||'admin')===meKey()?visSel(`data-pvis="${esc(p.id)}" class="pvis"`, p.private):''}<button class="lk" data-pdel="${esc(p.id)}">삭제</button></span></div></div>`;
 function openRegister(){
-  const f={name:'',caseNo:'',pw:'',pw2:''};
-  panel({title:'고아 등록', saveLabel:'등록', stay:false,
-    body:`<p class="help">고아 기록을 하나 만들고, 그 기록을 고칠 비밀번호를 정합니다.</p>
-      <p class="help">이 비밀번호로 로그인하면 화면에 ADMIN으로 표시되고, <b>내가 등록한 고아만</b> 내용 · 이미지를 고치고 꾸밀 수 있습니다. 고아를 더 등록하려면 이 비밀번호로 로그인한 채 [my wards]에서 추가하세요.</p>
-      <p class="help">비밀번호는 암호로만 보관되어 관리자도 볼 수 없습니다. 잊으면 관리자에게 새 비밀번호를 정해 달라고 하세요.</p>
+  const f={name:'',caseNo:'',pw:'',pw2:'',vis:'0'};
+  panel({title:'캐릭터 등록', saveLabel:'등록', stay:false,
+    body:`<p class="help">캐릭터 기록을 만들고 수정용 비밀번호를 정합니다.</p>
+      <p class="help">이 비밀번호로 로그인하면 <b>내가 등록한 캐릭터만</b> 수정할 수 있습니다. 캐릭터 추가는 로그인 후 [my wards]에서 합니다.</p>
+      <p class="help">비밀번호는 암호화되어 관리자도 볼 수 없습니다. 잊어버린 경우 관리자에게 재설정을 요청하세요.</p>
       <div class="r2"><div><label>이름</label><input type="text" data-f="name" placeholder="Den Hill" autocomplete="off"></div><div><label>케이스 번호</label><input type="text" data-f="caseNo" placeholder="D0-714-H" autocomplete="off"></div></div>
-      <div class="r2"><div><label>비밀번호 (4자 이상)</label><input type="password" data-f="pw" autocomplete="new-password"></div><div><label>비밀번호 한 번 더</label><input type="password" data-f="pw2" autocomplete="new-password"></div></div>`,
-    bind:b=>{ b.oninput=e=>{ if(e.target.dataset.f) f[e.target.dataset.f]=e.target.value; }; },
-    onSave:async()=>{ const nm=f.name.trim(); if(!nm) fail('이름을 입력하세요.'); if(f.pw.length<4) fail(ERR.short); if(f.pw!==f.pw2) fail('두 비밀번호가 다릅니다.');
-      const r=await api.register(f.pw, newWard(nm, f.caseNo.trim()));
+      <div class="r2"><div><label>비밀번호 (4자 이상)</label><input type="password" data-f="pw" autocomplete="new-password"></div><div><label>비밀번호 확인</label><input type="password" data-f="pw2" autocomplete="new-password"></div></div>
+      <div class="r2"><div><label>공개 설정</label>${visSel('data-f="vis"', false)}</div><div></div></div><p class="help">나만 보기는 이 비밀번호로 로그인했을 때만 목록과 파일이 보입니다. 나중에 [my wards]에서 바꿀 수 있습니다.</p>`,
+    bind:b=>{ b.oninput=b.onchange=e=>{ if(e.target.dataset.f) f[e.target.dataset.f]=e.target.value; }; },
+    onSave:async()=>{ const nm=f.name.trim(); if(!nm) fail('이름을 입력하세요.'); if(f.pw.length<4) fail(ERR.short); if(f.pw!==f.pw2) fail('비밀번호가 일치하지 않습니다.');
+      const r=await api.register(f.pw, withVis(newWard(nm, f.caseNo.trim()), f.vis==='1'));
       auth={role:'owner', id:r.owner, pw:f.pw}; entered=true; saveAuth(); await refreshData(); location.hash='#file/'+r.id; }});
 }
 async function openMine(){
   try { await refreshData(); } catch(e){}
-  const draw=()=>{ const mine=myWards(); return `<h5>내 고아 (${mine.length})</h5><p class="help">내가 등록한 고아들입니다. 고아 파일을 열면 [customise] · [edit]로 꾸미고 고칠 수 있습니다.</p>
-    ${mine.map(p=>wardRow(p)).join('')||'<p class="help">등록한 고아가 없습니다.</p>'}
-    <h5>고아 추가</h5><p class="help">같은 비밀번호로 고칩니다. 비밀번호를 새로 정할 필요가 없습니다.</p>
-    <div class="r2"><div><label>이름</label><input type="text" id="nwName" autocomplete="off"></div><div><label>케이스 번호</label><input type="text" id="nwCase" autocomplete="off"></div></div><p style="margin-top:8px"><button class="btn" id="nwGo">추가</button></p>
-    ${isAdmin()?'':`<h5>내 비밀번호</h5><div class="r2"><div><label>새 비밀번호</label><input type="password" id="npw" autocomplete="new-password"></div><div><label>한 번 더</label><input type="password" id="npw2" autocomplete="new-password"></div></div><p style="margin-top:8px"><button class="btn ghost" id="npGo">바꾸기</button></p>`}`; };
-  panel({title:'내 고아', sub:'관리자', draw, bind:(b,P)=>bindWardActions(b,P)});
+  const draw=()=>{ const mine=myWards(); return `<h5>내 캐릭터 (${mine.length})</h5>
+    ${mine.map(p=>wardRow(p)).join('')||'<p class="help">등록한 캐릭터가 없습니다.</p>'}
+    <h5>캐릭터 추가</h5><p class="help">현재 비밀번호로 함께 관리됩니다.</p>
+    <div class="r2"><div><label>이름</label><input type="text" id="nwName" autocomplete="off"></div><div><label>케이스 번호</label><input type="text" id="nwCase" autocomplete="off"></div></div><div class="r2"><div><label>공개 설정</label>${visSel('id="nwVis"', false)}</div><div></div></div><p style="margin-top:8px"><button class="btn" id="nwGo">추가</button></p>
+    ${isAdmin()?'':`<h5>내 비밀번호</h5><div class="r2"><div><label>새 비밀번호</label><input type="password" id="npw" autocomplete="new-password"></div><div><label>비밀번호 확인</label><input type="password" id="npw2" autocomplete="new-password"></div></div><p style="margin-top:8px"><button class="btn ghost" id="npGo">바꾸기</button></p>`}`; };
+  panel({title:'내 캐릭터', sub:'관리자', draw, bind:(b,P)=>bindWardActions(b,P)});
 }
 function bindWardActions(b,P){
   const go = async (fn, ok) => { P.msg('처리 중…'); try { await fn(); await refreshData(); P.msg(ok); P.redraw(); } catch(e){ P.msg(e.message); } };
   $$('[data-pdel]',b).forEach(x=>x.onclick=()=>{ if(!twoClick(x)) return; go(()=>api.deletePc(auth.pw,x.dataset.pdel).then(sweepLater), '삭제했습니다.'); });
+  $$('[data-pvis]',b).forEach(x=>x.onchange=()=>{ const v=x.value==='1'; go(()=>api.setPrivate(auth.pw,x.dataset.pvis,v), v?'나만 보기로 바꿨습니다.':'전체 공개로 바꿨습니다.'); });
   $('#nwGo',b)?.addEventListener('click',()=>{ const nm=$('#nwName',b).value.trim(), cs=$('#nwCase',b).value.trim(); if(!nm){ P.msg('이름을 입력하세요.'); return; }
-    go(async()=>{ const id=await api.createPc(auth.pw,newWard(nm,cs)); toast('고아를 추가했습니다.'); return id; }, '고아를 추가했습니다.'); });
-  $('#npGo',b)?.addEventListener('click',()=>{ const a=$('#npw',b).value, c=$('#npw2',b).value; if(a!==c){ P.msg('두 비밀번호가 다릅니다.'); return; }
+    go(async()=>{ const id=await api.createPc(auth.pw,withVis(newWard(nm,cs), $('#nwVis',b)?.value==='1')); toast('캐릭터를 추가했습니다.'); return id; }, '캐릭터를 추가했습니다.'); });
+  $('#npGo',b)?.addEventListener('click',()=>{ const a=$('#npw',b).value, c=$('#npw2',b).value; if(a!==c){ P.msg('비밀번호가 일치하지 않습니다.'); return; }
     go(async()=>{ await api.setOwnerPw(auth.pw, auth.id, a); auth.pw=a; saveAuth(); }, '비밀번호를 바꿨습니다.'); });
 }
 /* 열 때마다 서버에서 고아 · 등록자 목록을 새로 받아 옴 (그 사이 게스트가 등록한 계정도 보이게) */
 async function openManage(){
   try { await refreshData(); } catch(e){}
   const draw=()=>{ const all=ordered(), mine=all.filter(p=>(p.owner||'admin')==='admin'), owners=Object.keys(OWNERS).filter(k=>k!=='admin').sort((a,b)=>String(OWNERS[a].created_at).localeCompare(String(OWNERS[b].created_at)));
-    return `<h5>목록 순서 (${all.length})</h5><p class="help">목록에 놓이는 순서입니다. 관리자는 등록자의 고아를 지울 수 있지만, 내용은 등록한 사람만 고칩니다.</p>
-      ${all.map((p,i)=>`<div class="item"><div class="item-h"><a href="#file/${esc(p.id)}" style="color:#161616"><b>${pad(i+1,3)} · ${esc(nameOf(p))}</b> <span style="color:#8A8A8A">${esc(ownerLabel(p.owner||'admin'))}</span></a><span class="tools"><button data-sort="${i}" data-d="-1" aria-label="Up">↑</button><button data-sort="${i}" data-d="1" aria-label="Down">↓</button><button data-pdel="${esc(p.id)}" aria-label="Delete" title="delete">✕</button></span></div></div>`).join('')||'<p class="help">고아가 없습니다.</p>'}
-      <h5>내 고아 (admin) · ${mine.length}</h5><p class="help">관리자 고아는 비밀번호 없이, 관리자 로그인으로 고치고 꾸밉니다.</p>
-      <div class="r2"><div><label>이름</label><input type="text" id="nwName" autocomplete="off"></div><div><label>케이스 번호</label><input type="text" id="nwCase" autocomplete="off"></div></div><p style="margin-top:8px"><button class="btn" id="nwGo">추가</button></p>
-      <h5>게스트가 등록한 계정 (${owners.length})</h5><p class="help">게스트가 등록한 계정입니다. 비밀번호는 볼 수 없고, 새로 정해 줄 수만 있습니다. 계정을 지우면 그 계정의 고아도 모두 지워집니다.</p>
-      ${owners.map(o=>{ const ws=all.filter(p=>p.owner===o); return `<div class="item"><div class="item-h"><b>${esc(ownerLabel(o))}</b><span style="color:#8A8A8A">${esc(fmtDay(OWNERS[o].created_at))} 등록 · 고아 ${ws.length}</span></div>
-        <div style="margin:4px 0 6px">${ws.map(p=>`<a href="#file/${esc(p.id)}" style="color:#161616;text-decoration:underline">${esc(nameOf(p))}</a>`).join(' · ')||'<span style="color:#8A8A8A">고아 없음</span>'}</div>
-        <div class="r2" style="align-items:end"><div><label>이 계정의 새 비밀번호</label><input type="password" data-opw="${esc(o)}" autocomplete="new-password"></div><div style="display:flex;gap:12px;padding-bottom:6px"><button class="lk" data-oset="${esc(o)}">비밀번호 새로 정하기</button><button class="lk" data-odel="${esc(o)}">계정 삭제</button></div></div></div>`; }).join('')||'<p class="help">아직 없습니다.</p>'}
+    return `<h5>목록 순서 (${all.length})</h5><p class="help">파일 목록에 표시되는 순서입니다. 등록자의 캐릭터는 삭제만 할 수 있습니다.</p>
+      ${all.map((p,i)=>`<div class="item"><div class="item-h"><a href="#file/${esc(p.id)}" style="color:#161616"><b>${pad(i+1,3)} · ${esc(nameOf(p))}</b> <span style="color:#8A8A8A">${esc(ownerLabel(p.owner||'admin'))}${p.private?', 나만 보기':''}</span></a><span class="tools">${(p.owner||'admin')==='admin'?visSel(`data-pvis="${esc(p.id)}" class="pvis"`, p.private):''}<button data-sort="${i}" data-d="-1" aria-label="Up">↑</button><button data-sort="${i}" data-d="1" aria-label="Down">↓</button><button data-pdel="${esc(p.id)}" aria-label="Delete" title="delete">✕</button></span></div></div>`).join('')||'<p class="help">캐릭터가 없습니다.</p>'}
+      <h5>내 캐릭터 (admin) · ${mine.length}</h5>
+      <div class="r2"><div><label>이름</label><input type="text" id="nwName" autocomplete="off"></div><div><label>케이스 번호</label><input type="text" id="nwCase" autocomplete="off"></div></div><div class="r2"><div><label>공개 설정</label>${visSel('id="nwVis"', false)}</div><div></div></div><p style="margin-top:8px"><button class="btn" id="nwGo">추가</button></p>
+      <h5>게스트가 등록한 계정 (${owners.length})</h5><p class="help">비밀번호는 확인할 수 없고 재설정만 가능합니다. 계정을 삭제하면 해당 캐릭터도 모두 삭제됩니다.</p>
+      ${owners.map(o=>{ const ws=all.filter(p=>p.owner===o); return `<div class="item"><div class="item-h"><b>${esc(ownerLabel(o))}</b><span style="color:#8A8A8A">${esc(fmtDay(OWNERS[o].created_at))} 등록, 캐릭터 ${ws.length}</span></div>
+        <div style="margin:4px 0 6px">${ws.map(p=>`<a href="#file/${esc(p.id)}" style="color:#161616;text-decoration:underline">${esc(nameOf(p))}</a>`).join(' · ')||'<span style="color:#8A8A8A">캐릭터 없음</span>'}</div>
+        <div class="r2" style="align-items:end"><div><label>새 비밀번호</label><input type="password" data-opw="${esc(o)}" autocomplete="new-password"></div><div style="display:flex;gap:12px;padding-bottom:6px"><button class="lk" data-oset="${esc(o)}">비밀번호 재설정</button><button class="lk" data-odel="${esc(o)}">계정 삭제</button></div></div></div>`; }).join('')||'<p class="help">아직 없습니다.</p>'}
       <h5>관리자 비밀번호</h5><input type="password" id="adPw" autocomplete="new-password" placeholder="새 관리자 비밀번호"><p style="margin-top:8px"><button class="btn ghost" id="adGo">바꾸기</button></p>`; };
-  panel({title:'고아 관리', sub:'관리자', draw, bind:(b,P)=>{
+  panel({title:'캐릭터 관리', sub:'관리자', draw, bind:(b,P)=>{
     bindWardActions(b,P);
     const go = async (fn, ok) => { P.msg('처리 중…'); try { await fn(); await refreshData(); P.msg(ok); P.redraw(); } catch(e){ P.msg(e.message); } };
     $$('[data-sort]',b).forEach(x=>x.onclick=()=>{ const list=ordered(), i=+x.dataset.sort, j=i+(+x.dataset.d); if(j<0||j>=list.length) return;
       go(async()=>{ const a=list[i], c=list[j], sa=a.sort, sc=c.sort===sa?sa+(j>i?1:-1):c.sort; await api.setSort(auth.pw,a.id,sc); await api.setSort(auth.pw,c.id,sa); }, '순서를 바꿨습니다.'); });
-    $$('[data-oset]',b).forEach(x=>x.onclick=()=>{ const o=x.dataset.oset, np=$(`[data-opw="${o}"]`,b).value; if(!np){ P.msg('새 비밀번호를 입력하세요.'); return; } go(()=>api.setOwnerPw(auth.pw,o,np), '새 비밀번호를 정했습니다. 등록자에게 알려 주세요.'); });
-    $$('[data-odel]',b).forEach(x=>x.onclick=()=>{ if(!twoClick(x,'한 번 더 누르면 계정과 고아 모두 삭제')) return; go(()=>api.deleteOwner(auth.pw,x.dataset.odel).then(sweepLater), '계정을 삭제했습니다.'); });
+    $$('[data-oset]',b).forEach(x=>x.onclick=()=>{ const o=x.dataset.oset, np=$(`[data-opw="${o}"]`,b).value; if(!np){ P.msg('새 비밀번호를 입력하세요.'); return; } go(()=>api.setOwnerPw(auth.pw,o,np), '비밀번호를 재설정했습니다. 등록자에게 알려 주세요.'); });
+    $$('[data-odel]',b).forEach(x=>x.onclick=()=>{ if(!twoClick(x,'한 번 더 누르면 계정과 캐릭터 모두 삭제')) return; go(()=>api.deleteOwner(auth.pw,x.dataset.odel).then(sweepLater), '계정을 삭제했습니다.'); });
     $('#adGo',b)?.addEventListener('click',()=>{ const np=$('#adPw',b).value; if(!np) return; go(async()=>{ await api.setAdminPw(auth.pw,np); auth.pw=np; saveAuth(); }, '관리자 비밀번호를 바꿨습니다.'); });
   }});
 }
@@ -677,18 +761,24 @@ async function openManage(){
 async function saveSettings(){ const nd=clone(S); delete nd._updated; await api.saveSettings(auth.pw, nd); sweepLater(); }
 function editNotices(){
   const list=clone(noticesRaw()); let i=Math.min(noticeSel,list.length-1);
-  const F=[['kind','종류 (왼쪽 띠)'],['ref','문서 번호'],['dateShort','날짜 (띠)'],['date','날짜 (편지)'],['subject','제목'],['salutation','첫인사'],['stamp','도장']];
-  const draw=()=>{ const c=list[i]; return `<div class="sw" style="gap:4px 10px">${list.map((n,k)=>`<button class="lk" data-pick="${k}" style="width:auto;height:auto;border:0;${k===i?'color:#161616;font-weight:600':''}">${k+1}</button>`).join('')}<button class="lk" data-add style="width:auto;height:auto;border:0">+ 새로</button></div>
+  const F=[['kind','분류 (왼쪽 띠)'],['ref','문서 번호'],['dateShort','날짜 (띠)'],['date','날짜 (편지)'],['subject','제목'],['salutation','인사말'],['stamp','도장']];
+  const draw=()=>{ const c=list[i]; return `<div class="sw" style="gap:4px 10px">${list.map((n,k)=>`<button class="lk" data-pick="${k}" style="width:auto;height:auto;border:0;${k===i?'color:#161616;font-weight:600':''}">${k+1}</button>`).join('')}<button class="lk" data-add style="width:auto;height:auto;border:0">+ 새 공지</button></div>
     ${c?`${F.map(([k,l])=>`<label>${l}</label>${LI(c[k],`data-f="${k}"`)}`).join('')}
-    <label>본문</label><p class="help">빈 줄로 문단을 나눕니다.</p>${LT(c.body,'data-f="body"',7)}
-    <label>항목 목록</label><p class="help">한 줄에 하나, "항목 | 값". 비워 두면 표시하지 않습니다.</p>${LT(c.fields,'data-f="fields"',5)}
+    <label>본문</label><p class="help">빈 줄을 넣으면 문단이 나뉩니다.</p>${LT(c.body,'data-f="body"',7)}
+    <label>항목 목록</label><p class="help">한 줄에 하나씩 "항목 | 값" 형식으로 입력합니다.</p>${LT(c.fields,'data-f="fields"',5)}
     <p style="margin-top:14px"><button class="lk" data-del>이 공지 삭제</button></p>`:'<p class="help">공지가 없습니다.</p>'}`; };
-  panel({title:'수정 — 공지', draw, langs:true,
-    bind:(b,P)=>{ b.oninput=e=>{ const t=e.target; if(t.dataset.f) list[i][t.dataset.f]=LSet(list[i][t.dataset.f],EDL,t.value); };
+  let savedN=S.notices, rt=0;
+  const live = () => { cancelAnimationFrame(rt); rt=requestAnimationFrame(()=>{ S.notices=list; noticeSel=Math.max(0,i); if(page==='notices') pages.notices(); }); };
+  panel({title:'공지 수정', draw:()=>{ live(); return draw(); }, langs:true,
+    bind:(b,P)=>{ b.oninput=e=>{ const t=e.target; if(t.dataset.f){ list[i][t.dataset.f]=LSet(list[i][t.dataset.f],EDL,t.value); live(); } };
       $$('[data-pick]',b).forEach(x=>x.onclick=()=>{ i=+x.dataset.pick; P.redraw(); });
       $('[data-add]',b).onclick=()=>{ list.push({kind:'Notice',ref:'[REF]',dateShort:'[DATE]',date:'[DATE]',subject:'[SUBJECT]',salutation:'To all wards,',body:'[Body.]',fields:'',stamp:''}); i=list.length-1; P.redraw(); };
       $('[data-del]',b)?.addEventListener('click',e=>{ if(!twoClick(e.currentTarget)) return; list.splice(i,1); i=Math.max(0,i-1); P.redraw(); }); },
-    onSave:async()=>{ const old=S.notices; S.notices=list; try { await saveSettings(); } catch(e){ S.notices=old; throw e; } noticeSel=i; pages.notices(); }});
+    onSave:async()=>{ S.notices=list; try { await saveSettings(); } catch(e){ S.notices=savedN; throw e; } savedN=clone(list); noticeSel=i; pages.notices(); },
+    snap:()=>({l:list, i}), restore:v=>{ list.splice(0, list.length, ...v.l); i=Math.min(v.i, list.length-1); live(); },
+    onRevert:()=>{ list.splice(0, list.length, ...clone(savedN||[])); i=Math.min(Math.max(i,0), list.length-1); live(); },
+    onCancel:()=>{ S.notices=savedN; if(page==='notices') pages.notices(); },
+    onClose:()=>{ if(S.notices===list && JSON.stringify(list)!==JSON.stringify(savedN)){ S.notices=savedN; if(page==='notices') pages.notices(); } }});
 }
 /* 스크립트 글 파일(.txt · .md) ↔ NPC 항목. 머리 줄(NPC: · Role: · Location: · Source: · Last edit:), Profile: 다음 줄들,
    == 묶음 이름, ## 사건 제목, 그 아래 Where: · When: · Needs: · Passage: (있으면), 나머지는 본문(쓰는 법은 수정 창과 같음) */
@@ -754,33 +844,33 @@ function goDesignPage(tab){
 }
 function openDesign(startTab){
   let backup=clone(D()); let tab=startTab || (PAGES.some(x=>x[0]===page)?page:'common'); let dirty=false;
-  const tabs=()=>`<div class="tabs">${PAGES.map(([k,l])=>`<button class="${k===tab?'on':''}" data-tab="${k}">${K(l)}</button>`).join('')}<button data-manage>고아 · 비밀번호 →</button></div>`;
+  const tabs=()=>`<div class="tabs">${PAGES.map(([k,l])=>`<button class="${k===tab?'on':''}" data-tab="${k}">${K(l)}</button>`).join('')}<button data-manage>캐릭터, 비밀번호 관리 →</button></div>`;
   const varRow=v=>{ const [k,type,label,def,unit,min,max,step]=v, own=D().vars[tab]?.[k], val=varOf(tab,k);
     const ctl = type==='color' ? `<input type="color" data-v="${k}" value="${safeColor(val)||def}">`
       : type==='font' ? `<select data-v="${k}">${Object.keys(FONTS).map(f=>`<option ${f===val?'selected':''}>${f}</option>`).join('')}</select>`
       : `<span style="display:flex;gap:6px;align-items:center"><input type="range" data-v="${k}" min="${min}" max="${max}" step="${step}" value="${val}" style="width:120px"><span style="width:44px;text-align:right">${val}${unit}</span></span>`;
-    return `<div class="var${own!==undefined?' set':''}"><span>${esc(K(label))}</span>${ctl}${own!==undefined?`<button class="lk" data-reset="${k}" title="${tab==='common'?'기본값으로':'All pages 값을 따름'}">되돌리기</button>`:'<span class="lk" style="text-decoration:none;color:#B0B0B0">—</span>'}</div>`; };
+    return `<div class="var${own!==undefined?' set':''}"><span>${esc(K(label))}</span>${ctl}${own!==undefined?`<button class="lk" data-reset="${k}" title="${tab==='common'?'기본값으로':'모든 페이지 값 사용'}">되돌리기</button>`:'<span class="lk" style="text-decoration:none;color:#B0B0B0">—</span>'}</div>`; };
   const slot=(k,label)=>{ const src=IMG(k); return `<div class="slot"><span class="thumb" style="${src?`background-image:url('${esc(src)}')`:''}"></span><span>${esc(K(label))}<br><span style="color:#8A8A8A;font-size:10.5px">${src?'이미지 사용 중':'기본 모양'}</span><br><span style="color:#8A8A8A;font-size:10px" data-hint="${esc(k)}"></span></span><span style="display:flex;gap:10px"><button class="lk" data-up="${k}">${src?'바꾸기':'올리기'}</button>${src?`<button class="lk" data-rm="${k}">지우기</button>`:''}</span></div>`; };
   const draw=()=>{ const slots=IMGS.filter(x=>x[1]===tab), texts=TEXTS.filter(x=>x[1]===tab), tagged=UI_TEXT.filter(x=>x[0].split(' ').includes(tab)), uis=tagged.filter(x=>x[0].split(' ')[0]===tab), shared=tagged.filter(x=>x[0].split(' ')[0]!==tab);
-    return tabs()+`<div style="padding-top:14px">${tab==='common'?'<p class="help">여기서 바꾼 값은 모든 페이지에 적용됩니다. 각 페이지 탭에서 따로 바꾼 값(굵게 표시)이 있으면 그 페이지에서는 그 값이 우선합니다. 고아마다 등록자가 꾸민 부분은 그 꾸미기가 우선합니다.</p>':`<p class="help">이 페이지에만 적용됩니다. 되돌리기를 누르면 모든 페이지 값을 따릅니다.${tab==='loading'?' <button class="lk" data-preview>로딩 화면 보기</button>':''}</p>`}
+    return tabs()+`<div style="padding-top:14px">${tab==='common'?'<p class="help">모든 페이지에 적용됩니다. 페이지별로 바꾼 값(굵게 표시)과 등록자의 꾸미기가 우선합니다.</p>':`<p class="help">이 페이지에만 적용됩니다.${tab==='loading'?' <button class="lk" data-preview>로딩 화면 보기</button>':''}</p>`}
       <h5>색</h5>${VARS.filter(v=>v[1]==='color').map(varRow).join('')}
       <h5>글꼴</h5>${VARS.filter(v=>v[1]==='font').map(varRow).join('')}
       <h5>크기</h5>${VARS.filter(v=>v[1]==='size'&&(v[0]!=='scale'||tab==='file'||tab==='common')).map(varRow).join('')}
-      <h5>이미지</h5><p class="help">배경을 지운 PNG를 올리면 그 요소가 이미지로 바뀝니다. 폴더 · 인덱스처럼 색을 고르는 요소는 이미지 위에 그 색이 곱해집니다. 올리기 전에 자를 수 있습니다.</p>
-      ${tab==='file'?(()=>{ const I=D().idx||{}; return `<h5>인덱스 탭 (기본값)</h5><p class="help">모든 고아 파일 페이지의 인덱스 탭 기본값입니다. 고아마다 꾸미기 → 배치에서 따로 바꾼 값이 있으면 그 값이 우선합니다.</p>
+      <h5>이미지</h5><p class="help">올린 이미지가 해당 요소를 대체합니다. 색을 지정하는 요소는 그 색이 이미지에 곱하기로 입혀집니다.</p>
+      ${tab==='file'?(()=>{ const I=D().idx||{}; return `<h5>인덱스 탭 (기본값)</h5><p class="help">모든 파일 페이지에 적용되는 기본값입니다. 캐릭터별 꾸미기 설정이 우선합니다.</p>
         ${IDX_SZ.map(([k,l,def,lo,hi,st])=>{ const v=num(I[k],def,lo,hi); return `<div class="var${I[k]!==undefined?' set':''}"><span>${l}</span><input type="range" data-isz="${k}" min="${lo}" max="${hi}" step="${st}" value="${v}"><span>${v}</span></div>`; }).join('')}
-        <div style="display:flex;gap:14px;margin:6px 0"><button class="lk" data-itmix>↻ 무작위로 섞기</button>${Object.keys(I).length?'<button class="lk" data-itreset>모두 되돌리기</button>':''}</div>
+        <div style="display:flex;gap:14px;margin:6px 0"><button class="lk" data-itmix>↻ 무작위 배치</button>${Object.keys(I).length?'<button class="lk" data-itreset>모두 초기화</button>':''}</div>
         ${SECTIONS.map((x,k)=>{ const a=tabAdj({},k); return `<div class="item"><div class="item-h"><span>${pad(k+1)} ${esc(x[1])}</span></div>
           <div class="var"><span>기울기</span><input type="range" data-itr="${k}" min="-15" max="15" step=".5" value="${a.r}"><span>${a.r}°</span></div>
           <div class="var"><span>가로 위치</span><input type="range" data-itx="${k}" min="-20" max="60" step="1" value="${a.x}"><span>${a.x}</span></div></div>`; }).join('')}`; })():''}
       ${slot(tab==='common'?'bg':'bg@'+tab, tab==='common'?'배경 질감':'배경 질감 (이 페이지만)')}${slots.map(x=>slot(x[0],x[2])).join('')}
-      ${texts.length||tagged.length?`<h5>화면 글자 (${texts.length+tagged.length})</h5><p class="help">이 페이지에 보이는 글자입니다. 왼쪽은 영어 화면, 오른쪽은 한국어 화면(ko)에 보입니다. 한국어 칸을 비워 두면 ko 화면에서도 영어가 그대로 보입니다. {n}처럼 중괄호로 묶인 자리에는 숫자 · 이름이 들어가니 그대로 두고 앞뒤 글자만 고치세요.</p>
+      ${texts.length||tagged.length?`<h5>화면 글자 (${texts.length+tagged.length})</h5><p class="help">왼쪽은 영어 화면, 오른쪽은 한국어 화면에 표시됩니다. 한국어 칸을 비우면 영어가 표시됩니다. {n}처럼 중괄호로 묶인 부분은 숫자나 이름으로 바뀌므로 그대로 두세요.</p>
         <div class="r2" style="margin-bottom:2px"><span class="help" style="margin:0">en</span><span class="help" style="margin:0">ko</span></div>
         ${texts.map(([k,,l,def])=>{ const v=D().texts[k]??def; return `<label style="margin-top:8px">${esc(K(l))}</label><div class="r2" style="margin:2px 0 5px"><input type="text" data-tx="${k}" data-tl="en" value="${esc(LGet(v,'en'))}" placeholder="${esc(def||'(비어 있음)')}"><input type="text" data-tx="${k}" data-tl="ko" value="${esc(LGet(v,'ko'))}" placeholder="(비우면 영어)"></div>`; }).join('')}
         ${texts.length&&uis.length?'<div style="height:8px"></div>':''}
-        ${tab==='common'?`<h5>설정 옮기기</h5><p class="help">디자인 · 화면 글자 · 공지 · 스크립트를 파일 하나로 내보내고, 다른 곳(예: 공개한 사이트)에서 가져옵니다. 고아 기록은 들어가지 않습니다. 가져오면 지금 설정을 모두 덮어씁니다.</p>
+        ${tab==='common'?`<h5>설정 옮기기</h5><p class="help">디자인, 화면 글자, 공지, 스크립트를 파일로 내보내거나 가져옵니다. 캐릭터 기록은 포함되지 않으며, 가져오면 현재 설정을 덮어씁니다.</p>
         <div style="display:flex;gap:14px"><button class="lk" data-exp>내보내기</button><button class="lk" data-imp>가져오기</button></div><div data-xbox style="margin-top:8px"></div>`:''}
-        ${[uis,shared].map((g,j)=>g.length?`${j&&uis.length+texts.length?'<p class="help" style="margin-top:14px">다른 페이지에도 나오는 글자 (여기서 고치면 모든 페이지에서 바뀝니다)</p>':''}${g.map(([,en])=>{ const o=D().ui[en]||{}; return `<div class="r2" style="margin:5px 0"><input type="text" data-ui="${esc(en)}" data-ul="en" value="${esc(o.en||'')}" placeholder="${esc(en)}"><input type="text" data-ui="${esc(en)}" data-ul="ko" value="${esc(o.ko||'')}" placeholder="(비우면 영어)"></div>`; }).join('')}`:'').join('')}`:''}</div>`; };
+        ${[uis,shared].map((g,j)=>g.length?`${j&&uis.length+texts.length?'<p class="help" style="margin-top:14px">공통 글자 (모든 페이지에 적용)</p>':''}${g.map(([,en])=>{ const o=D().ui[en]||{}; return `<div class="r2" style="margin:5px 0"><input type="text" data-ui="${esc(en)}" data-ul="en" value="${esc(o.en||'')}" placeholder="${esc(en)}"><input type="text" data-ui="${esc(en)}" data-ul="ko" value="${esc(o.ko||'')}" placeholder="(비우면 영어)"></div>`; }).join('')}`:'').join('')}`:''}</div>`; };
   const liveUp=()=>{ dirty=true; loadFonts(); refreshFrame(); };
   panel({title:'페이지 디자인', sub:'관리자', draw, keep:true, clear:true, saveLabel:'디자인 저장',
     bind:(b,P)=>{
@@ -790,7 +880,7 @@ function openDesign(startTab){
       $$('[data-v]',b).forEach(x=>{ x.oninput=()=>{ const v=D().vars; v[tab]=v[tab]||{}; const def=VARS.find(q=>q[0]===x.dataset.v); v[tab][x.dataset.v]=def[1]==='size'?+x.value:x.value; liveUp(); if(def[1]==='size') x.nextElementSibling.textContent=x.value+def[4]; };
         x.onchange=()=>P.redraw(); });
       $$('[data-reset]',b).forEach(x=>x.onclick=()=>{ delete D().vars[tab][x.dataset.reset]; liveUp(); P.redraw(); });
-      $$('[data-up]',b).forEach(x=>x.onclick=async()=>{ try { const g=await getImage({title:'이미지 — '+K(x.dataset.up), aspect:x.dataset.up.startsWith('bg')?null:aspectOf(x.dataset.up), max:x.dataset.up.startsWith('bg')?2000:IMG_MAX}); if(!g) return; D().images[x.dataset.up]=g.src; liveUp(); P.redraw(); } catch(e){ P.msg(e.message); } });
+      $$('[data-up]',b).forEach(x=>x.onclick=async()=>{ try { const bgK=x.dataset.up.startsWith('bg'); const g=await getImage({title:'이미지 — '+K(x.dataset.up), max:bgK?2000:IMG_MAX, ...(bgK?{aspect:null, spec:{long:1920, note:'화면 크기에 따라 가장자리가 잘림'}}:keySpec(x.dataset.up, K(x.dataset.up)))}); if(!g) return; D().images[x.dataset.up]=g.src; liveUp(); P.redraw(); } catch(e){ P.msg(e.message); } });
       $$('[data-rm]',b).forEach(x=>x.onclick=()=>{ delete D().images[x.dataset.rm]; liveUp(); P.redraw(); });
       $$('[data-tx]',b).forEach(x=>x.onchange=()=>{ const k=x.dataset.tx, def=(TEXTS.find(t=>t[0]===k)||[])[3]??'', T0=D().texts; let v=LSet(T0[k]??def, x.dataset.tl, x.value.trim());
         /* 영어 칸을 비우면 기본 영어로 */ if(x.dataset.tl==='en' && !x.value.trim()){ const ko=LGet(T0[k]??def,'ko'); v = ko ? (def?{en:def,ko}:ko) : def; }
@@ -804,11 +894,11 @@ function openDesign(startTab){
       $('[data-itreset]',b)?.addEventListener('click',()=>{ delete D().idx; dirty=true; route(true); P.redraw(); });
       $('[data-exp]',b)?.addEventListener('click',()=>{ if(dirty){ P.msg('먼저 디자인을 저장하세요.'); return; }
         const nd=clone(S); delete nd._updated; const json=JSON.stringify({domus:'settings', v:1, at:new Date().toISOString(), settings:nd});
-        const box=$('[data-xbox]',b); box.innerHTML=`<p class="help">파일이 내려받아지지 않으면 아래 글을 전부 복사해서 메모장 등에 붙여 두세요.</p><textarea rows="5" readonly style="width:100%;font-size:11px">${esc(json)}</textarea><button class="lk" data-copy>전부 복사</button>`;
+        const box=$('[data-xbox]',b); box.innerHTML=`<p class="help">파일이 다운로드되지 않으면 아래 내용을 모두 복사해 따로 보관하세요.</p><textarea rows="5" readonly style="width:100%;font-size:11px">${esc(json)}</textarea><button class="lk" data-copy>모두 복사</button>`;
         $('[data-copy]',box).onclick=async()=>{ const t=$('textarea',box); t.select(); try { await navigator.clipboard.writeText(json); P.msg('복사했습니다.'); } catch(e){ try { document.execCommand('copy'); P.msg('복사했습니다.'); } catch(x){ P.msg('직접 선택해서 복사하세요.'); } } };
         try { const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([json],{type:'application/json'})); a.download='domus-settings-'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); } catch(e){} });
       $('[data-imp]',b)?.addEventListener('click',()=>{ const box=$('[data-xbox]',b);
-        box.innerHTML=`<p class="help">내보낸 파일을 고르거나, 복사해 둔 글을 붙여 넣으세요.</p><input type="file" accept=".json,application/json" data-ifile><textarea rows="4" data-itext style="width:100%;margin-top:6px;font-size:11px" placeholder="여기에 붙여 넣기"></textarea><button class="btn" data-igo style="margin-top:6px">가져와서 저장</button>`;
+        box.innerHTML=`<p class="help">내보낸 파일을 선택하거나 복사한 내용을 붙여 넣으세요.</p><input type="file" accept=".json,application/json" data-ifile><textarea rows="4" data-itext style="width:100%;margin-top:6px;font-size:11px" placeholder="여기에 붙여 넣기"></textarea><button class="btn" data-igo style="margin-top:6px">가져와서 저장</button>`;
         $('[data-ifile]',box).onchange=async e=>{ const f=e.target.files[0]; if(f) $('[data-itext]',box).value=await f.text(); };
         $('[data-igo]',box).onclick=async e=>{ let o; try { o=JSON.parse($('[data-itext]',box).value); } catch(x){ P.msg('파일 내용을 읽지 못했습니다.'); return; }
           if(!o || o.domus!=='settings' || !o.settings || typeof o.settings!=='object'){ P.msg('Domus 설정 파일이 아닙니다.'); return; }
@@ -819,90 +909,433 @@ function openDesign(startTab){
     },
     onSave:async()=>{ await saveSettings(); dirty=false; backup=clone(D()); },
     onRevert:()=>{ S.design=clone(backup); dirty=false; loadFonts(); route(true); },
+    snap:()=>({d:D()}), restore:v=>{ S.design=v.d; dirty=true; loadFonts(); route(true); },
     onCancel:()=>{ if(dirty){ S.design=backup; loadFonts(); route(true); } },
     onClose:()=>{ if(loadHold){ loadHold=false; if(page==='loading') route(); } }});
 }
 
 /* ================= 스크립트 쓰기 페이지 (관리자): 블로그 글쓰기처럼 넓은 화면에서 NPC 하나를 쓰고 고침 =================
    #write/new = 새 NPC, #write/3 = 4번째 NPC 고치기. 저장하기 전까지는 작업본(writeWork)에만 있음 */
-let writeWork = null; // {key, k, c}
+/* ----- 스크립트 쓰기 -----
+   #write/new · #write/n  : NPC 정보(이름, 역할, 프로필)와 그 NPC의 스크립트 목록(순서, 묶음, 삭제)
+   #write/n/new · #write/n/아이디 : 스크립트 한 편(제목, 개요, 등장인물, 조건 등 + 장면과 선택지). 한 편씩 따로 저장 */
+const SCENE_ENDS = [['next','다음 장면으로'],['pick','하나 고르기'],['all','모두 보기'],['cond','조건별 결과'],['end','끝']];
+const RES_SIGNS = ['+++','++','+','-','--','---'];
+const scrTags = () => { const t=S.scriptTags||{}; return {cond:[...(t.cond||[])], res:[...(t.res||[])], cast:[...(t.cast||[])], qa:[...(t.qa||[])]}; };
+const parseCond = v => { v=String(v||'').trim().replace(/^\[|\]$/g,'').trim(); if(!v) return null; let m=v.match(/^(.+?)\s*:\s*(.+)$/); if(m) return {n:m[1].trim(), v:m[2].trim()};
+  m=v.match(/^(.+?)\s+([<>≤≥=]?\s*\d[\w%+-]*)$/); if(m) return {n:m[1].trim(), v:m[2].replace(/\s+/g,'')}; return {n:v}; };
+const parseRes = (v, sig='+') => { v=String(v||'').trim(); if(!v) return []; const out=[]; let m;
+  const re=/([+-]{1,3})\s*([A-Za-z][\w'’ .]*?)(?=\s+[+-]|\s*$)|([A-Za-z][\w'’ .]*?)\s*([+-]{1,3})(?=\s|$)/g;
+  while((m=re.exec(v))){ if(m[1]) out.push({n:m[2].trim(), s:m[1]}); else out.push({n:m[3].trim(), s:m[4]}); }
+  return out.length ? out : [{n:v, s:sig}]; };
+/* 글 붙여넣기 형식 → 머리 칸 + 장면 */
+const SCENE_SAMPLE = `Title: Whitney at the gate
+Group: FIRST MEETING
+Summary: Whitney turns up at the orphanage and wants a tour.
+Cast: Whitney, Bailey
+Where: Domus Orphanage
+Needs: Whitney love 10+
+
+# 1 (모두 보기)
+Whitney leans on the gate. "So this is where you live?"
+> Show the kitchen → 2
+> [Defiant] Tell her to leave (+Rage -Love) → 3
+→ 4
+
+# 2
+WHITNEY: Is that all you eat?
+→ 1
+
+# 3 (조건별 결과)
+You stand in the way.
+? [Athletics: Challenging] → 4
+? [Athletics: Easy] (++Rage) → 4
+
+# 4
+Bailey's door opens.
+→ @Bailey's office`;
+function parseScenes(txt){
+  const head={}, scenes=[]; let cur=null, buf=[];
+  const HK={title:'title','제목':'title',group:'grp','묶음':'grp',summary:'summary','개요':'summary',cast:'chars','등장인물':'chars',where:'where','장소':'where',when:'when','시간':'when',needs:'needs','조건':'needs',passage:'passage'};
+  const ENDK={'다음 장면으로':'next','next':'next','하나 고르기':'pick','pick':'pick','모두 보기':'all','all':'all','조건별 결과':'cond','조건':'cond','cond':'cond','끝':'end','end':'end'};
+  const target = t => { t=String(t||'').trim(); if(!t || /^(끝|end)$/i.test(t)) return {to:''}; if(t[0]==='@') return {to:'@', toName:t.slice(1).trim()}; return {to:t.replace(/^#\s*/,'')}; };
+  const flush = () => { if(cur) cur.text=buf.join('\n').replace(/^\n+|\n+$/g,''); buf=[]; };
+  const parts = l => { let rest=l, cond=[], res=[], m; const arrow=rest.match(/\s*(?:→|->)\s*([^→]*)$/); let tg={to:''}; if(arrow){ tg=target(arrow[1]); rest=rest.slice(0,arrow.index); }
+    while((m=rest.match(/^\s*\[([^\]]+)\]/))){ const c=parseCond(m[1]); if(c) cond.push(c); rest=rest.slice(m[0].length); }
+    while((m=rest.match(/\s*\(([^()]*[+-][^()]*)\)\s*$/))){ res=parseRes(m[1]).concat(res); rest=rest.slice(0,m.index); }
+    return {text:rest.trim(), cond, res, ...tg}; };
+  for(const raw of String(txt).replace(/\r\n?/g,'\n').split('\n')){ const l=raw.replace(/\s+$/,''); let m;
+    if((m=l.match(/^#\s*([^\s(]+)\s*(.*?)\s*(?:\(([^)]+)\))?\s*$/))){ flush(); cur={id:m[1], title:m[2]||'', text:'', end:'', choices:[], outs:[], next:''}; if(m[3]&&ENDK[m[3].trim()]) cur.end=ENDK[m[3].trim()]; scenes.push(cur); continue; }
+    if(!cur && !scenes.length && (m=l.match(/^([A-Za-z가-힣]+)\s*:\s*(.*)$/)) && HK[m[1].toLowerCase()]){ const k=HK[m[1].toLowerCase()]; head[k]= k==='chars' ? m[2].split(/[,，]/).map(x=>x.trim()).filter(Boolean) : m[2].trim(); continue; }
+    if(!cur && l.trim()){ cur={id:'1', title:'', text:'', end:'', choices:[], outs:[], next:''}; scenes.push(cur); }
+    if(!cur) continue;
+    if((m=l.match(/^>\s*(.*)$/))){ const p=parts(m[1]); cur.choices.push({text:p.text, cond:p.cond, res:p.res, to:p.to, toName:p.toName||''}); continue; }
+    if((m=l.match(/^\?\s*(.*)$/))){ const p=parts(m[1]); cur.outs.push({cond:p.cond, res:p.res, to:p.to, toName:p.toName||''}); continue; }
+    if((m=l.match(/^(?:→|->)\s*(.*)$/))){ const t=target(m[1]); cur.next=t.to; cur.nextName=t.toName||''; continue; }
+    buf.push(l); }
+  flush();
+  scenes.forEach(sc=>{ if(!sc.end) sc.end = sc.choices.length ? 'pick' : sc.outs.length ? 'cond' : sc.next ? 'next' : 'end'; });
+  return {head, scenes};
+}
+function scenesToText(row, lang){ const g=v=>isLV(v)?String(v[lang]??''):String(v??''), h=row.head||{}, out=[];
+  [['Title',g(h.title)],['Group',row.grp||''],['Summary',g(h.summary)],['Cast',(h.chars||[]).join(', ')],['Where',g(h.where)],['When',g(h.when)],['Needs',g(h.needs)],['Passage',g(h.passage)]].forEach(([k,v])=>{ if(String(v).trim()) out.push(`${k}: ${v}`); });
+  const tg=(to,name)=> !to ? '끝' : to[0]==='@' ? '@'+(name||'') : to;
+  (row.body?.scenes||[]).forEach(sc=>{ const end=sceneEnd(sc); out.push('', `# ${sc.id}${sc.title?' '+g(sc.title):''}${end==='all'||end==='cond'?` (${end==='all'?'모두 보기':'조건별 결과'})`:''}`); if(g(sc.text)) out.push(g(sc.text));
+    if(end==='pick'||end==='all') (sc.choices||[]).forEach(c=>out.push(`> ${(c.cond||[]).map(x=>'['+condTxt(x)+'] ').join('')}${g(c.text)}${(c.res||[]).length?' ('+c.res.map(resTxt).join(' ')+')':''} → ${tg(c.to,c.toName)}`));
+    if(end==='cond') (sc.outs||[]).forEach(c=>out.push(`? ${(c.cond||[]).map(x=>'['+condTxt(x)+'] ').join('')}${(c.res||[]).length?'('+c.res.map(resTxt).join(' ')+') ':''}→ ${tg(c.to,c.toName)}`));
+    if((end==='next'||end==='all') && sc.next) out.push(`→ ${tg(sc.next,sc.nextName)}`); });
+  return out.join('\n').trim(); }
+
+let writeWork = null; // NPC: {key, k, c, rows, order}  스크립트: {key, k, row}
 const blankNpc = () => ({name:'',role:'',place:'',edit:'',source:'',relations:'',profile:'',events:[]});
-pages.write = (id) => {
+const newNpcId = () => 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const writeMsg = (f, t) => { const m=$('.wr-msg',f); if(!m) return; m.textContent=t; clearTimeout(writeMsg.t); writeMsg.t=setTimeout(()=>{ m.textContent=''; },5000); };
+const growTA = t => { t.style.height='auto'; t.style.height=(t.scrollHeight+2)+'px'; };
+const wrLang = () => `<span class="edl" role="group" aria-label="쓰는 언어"><span>쓰는 언어</span>${[['en','English'],['ko','한국어']].map(([l,n])=>`<button type="button" data-wl="${l}" aria-pressed="${l===EDL}">${n}</button>`).join('')}</span>`;
+/* 예전 형식(설정 안 events) → 스크립트 한 편씩 */
+const legacyRow = (npc, e, ord) => ({id:null, npc, grp:L(e.group,'en')||'EVENTS', ord, head:{title:e.title||'', where:e.where||'', when:e.when||'', needs:e.needs||'', passage:e.passage||'', summary:'', chars:[]}, body:{scenes:[{id:'1', title:'', text:e.text||'', end:'end', choices:[], outs:[], next:''}]}, links:[]});
+const findText = (row, npcName) => { const vals=[]; const add=v=>{ if(isLV(v)) Object.values(v).forEach(x=>vals.push(x)); else if(Array.isArray(v)) v.forEach(add); else if(v!=null && typeof v!=='object') vals.push(v); };
+  const h=row.head||{}; [npcName,row.grp,h.title,h.summary,h.chars,h.where,h.when,h.needs,h.passage].forEach(add);
+  (row.body?.scenes||[]).forEach(sc=>{ add(sc.title); add(sc.text); [...(sc.choices||[]),...(sc.outs||[])].forEach(c=>{ add(c.text); (c.cond||[]).forEach(x=>add(condTxt(x))); (c.res||[]).forEach(x=>add(resTxt(x))); }); });
+  return vals.map(String).join('\n').toLowerCase(); };
+const linksOf = row => { const s=new Set(); (row.body?.scenes||[]).forEach(sc=>{ [sc.next, ...(sc.choices||[]).map(c=>c.to), ...(sc.outs||[]).map(c=>c.to)].forEach(t=>{ if(t && t[0]==='@' && t.length>1) s.add(t.slice(1)); }); }); return [...s]; };
+
+pages.write = async (id, sub) => {
   if(!isAdmin()){ toLogin(); return; }
-  const list = npcsRaw(), isNew = id==='new' || id===undefined || id==='' || isNaN(+id) || !list[+id], k = isNew ? -1 : +id, key = isNew ? 'new' : String(k);
-  if(!writeWork || writeWork.key!==key) writeWork = {key, k, c: isNew ? blankNpc() : clone(list[k])};
-  const c = writeWork.c; c.events = c.events || [];
+  const list=npcsRaw(), k=(id==='new'||id===undefined||id===''||isNaN(+id)||!list[+id]) ? -1 : +id;
+  if(k>=0 && sub && sub.startsWith('qa-')) return writeQa(k, sub.slice(3));
+  if(k>=0 && sub) return writeScript(k, sub);
+  return writeNpc(k);
+};
+
+async function writeNpc(k){
+  const list=npcsRaw(), isNew=k<0, key=isNew?'new':String(k);
+  if(!writeWork || writeWork.key!==key){ const c=isNew?blankNpc():clone(list[k]); writeWork={key, k, c, rows:null}; }
+  const W=writeWork, c=W.c; c.events=c.events||[];
+  if(!isNew && c.id && !W.rows){ try { W.rows=await api.scriptList(c.id); } catch(e){ W.rows=[]; } W.order=W.rows.map(r=>r.id+'|'+r.grp).join(','); }
+  if(!isNew && c.id && !W.qas){ try { W.qas=await api.qaList(c.id); } catch(e){ W.qas=[]; } W.qorder=W.qas.map(r=>r.id+'|'+r.grp).join(','); }
+  if(writeWork!==W) return;
+  const rows=W.rows||[], qas=W.qas||[];
   const g = v => LGet(v, EDL), ph = v => LOther(v, EDL);
-  const inp = (f, label, cls='') => `<label class="wr-f ${cls}"><span>${label}</span><input type="text" data-w="${f}" value="${esc(g(c[f]))}" placeholder="${esc(ph(c[f]))}"></label>`;
-  const area = (attr, v, rows, placeholder='') => `<textarea class="wr-ta" ${attr} rows="${rows}" placeholder="${esc(ph(v)||placeholder)}">${esc(g(v))}</textarea>`;
-  const groups = [...new Set(c.events.map(e=>L(e.group)).concat(['FIRST MEETING','RECURRING','CONDITIONAL','DIALOGUE POOL','OUTCOMES']))];
-  const evHTML = (e, j) => `<section class="wr-ev" id="wev-${j}">
-    <div class="wr-evh"><b>${evId(j)}</b><input type="text" class="wr-grp" data-e="${j}" data-ef="group" data-plain value="${esc(L(e.group))}" list="wrGroups" placeholder="묶음" aria-label="묶음">
-      <input type="text" class="wr-evt" data-e="${j}" data-ef="title" value="${esc(g(e.title))}" placeholder="${esc(ph(e.title)||'사건 제목')}" aria-label="사건 제목">
-      <span class="wr-tools"><button type="button" data-mv="${j}" data-d="-1" title="위로">↑</button><button type="button" data-mv="${j}" data-d="1" title="아래로">↓</button><button type="button" data-rmev="${j}" title="삭제">✕</button></span></div>
-    <div class="wr-meta">${[['where','장소'],['when','때'],['needs','조건'],['passage','패시지 (게임 속 장면 이름)']].map(([f,l])=>`<label class="wr-f"><span>${l}</span><input type="text" data-e="${j}" data-ef="${f}" value="${esc(g(e[f]))}" placeholder="${esc(ph(e[f]))}"></label>`).join('')}</div>
-    ${area(`data-e="${j}" data-ef="text"`, e.text, 10, '본문')}</section>`;
-  const back = isNew ? '#script' : '#script/'+k;
+  const inp = (f, label) => `<label class="wr-f"><span>${label}</span><input type="text" data-w="${f}" value="${esc(g(c[f]))}" placeholder="${esc(ph(c[f]))}"></label>`;
+  const groups=[...new Set([...rows.map(r=>r.grp), ...c.events.map(e=>L(e.group,'en')), 'FIRST MEETING','RECURRING','CONDITIONAL','DIALOGUE POOL','OUTCOMES'].filter(Boolean))];
+  const back = '#'+viewNow+(isNew?'':'/'+k);
+  const row = (r, j) => `<div class="wr-li"><b>${evId(c.events.length+j)}</b><input type="text" class="wr-grp" data-rg="${j}" value="${esc(r.grp)}" list="wrGroups" aria-label="묶음">
+      <a href="#write/${k}/${esc(r.id)}" class="wr-lt">${esc(L(r.head?.title)||'(제목 없음)')}</a>
+      <span class="wr-tools"><button type="button" data-rm="${j}" data-d="-1" title="위로">↑</button><button type="button" data-rm="${j}" data-d="1" title="아래로">↓</button><button type="button" data-rdel="${j}" title="삭제">✕</button></span></div>`;
+  const qrow = (r, j) => `<div class="wr-li"><b>${qaId(j)}</b><input type="text" class="wr-grp" data-qg="${j}" value="${esc(r.grp)}" list="wrQGroups" aria-label="묶음">
+      <a href="#write/${k}/qa-${esc(r.id)}" class="wr-lt">${esc(String(L(r.body?.steps?.[0]?.q)||'').split('\n')[0]||'(질문 없음)')}</a>
+      <span class="wr-tools"><button type="button" data-qm="${j}" data-d="-1" title="위로">↑</button><button type="button" data-qm="${j}" data-d="1" title="아래로">↓</button><button type="button" data-qdel="${j}" title="삭제">✕</button></span></div>`;
+  const old = (e, j) => `<div class="wr-li old"><b>${evId(j)}</b><span>${esc(L(e.group))}</span><span class="wr-lt">${esc(L(e.title)||'(제목 없음)')}</span><span class="wr-tools"><button type="button" data-odel="${j}" title="삭제">✕</button></span></div>`;
   const f = mount('script','wr-page', `${header('script')}<main class="mainw">
-    <div class="crumb"><span><a href="${back}" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}${isNew?'NEW':esc(String(L(c.name)||'').replace(/\s+/g,'-'))}\\WRITE\\</span>
-      <span class="edl" role="group" aria-label="Writing language"><span>쓰는 언어</span>${[['en','English'],['ko','한국어']].map(([l,n])=>`<button type="button" data-wl="${l}" aria-pressed="${l===EDL}">${n}</button>`).join('')}</span></div>
+    <div class="crumb"><span><a href="${back}" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}${isNew?'NEW':esc(String(L(c.name)||'').replace(/\s+/g,'-'))}\\WRITE\\</span>${wrLang()}</div>
     <div class="wr">
-      <div class="wr-drop" data-drop><span>글 파일(.txt · .md)을 여기에 끌어다 놓으면 아래 내용이 그 파일로 채워집니다.</span>
-        <span class="wr-links"><label class="lk">파일 고르기<input type="file" accept=".txt,.md,text/plain,text/markdown" data-wfile hidden></label><button type="button" class="lk" data-wsample>양식 보기</button><button type="button" class="lk" data-wtext>지금 내용을 글로 보기</button></span>
-        <div data-wbox></div></div>
-      <p class="wr-help">${isNew?'새 NPC':'NPC 고치기'} · 지금 <b>${EDL==='ko'?'한국어':'English'}</b> 칸을 쓰는 중입니다. 다른 언어 칸에 쓴 글은 흐리게 보입니다. 비워 두면 그 언어 화면에서도 다른 언어 글이 보입니다.</p>
+      <p class="wr-help">${isNew?'새 NPC':'NPC 수정'}. 지금 <b>${EDL==='ko'?'한국어':'English'}</b> 칸을 쓰고 있습니다. 흐린 글자는 다른 언어로 쓴 내용입니다.</p>
       <input type="text" class="wr-title" data-w="name" value="${esc(g(c.name))}" placeholder="${esc(ph(c.name)||'NPC NAME')}" aria-label="NPC 이름">
       <div class="wr-row">${inp('role','역할')}${inp('place','장소')}${inp('source','출처 (예: DoL (vanilla) 0.5.13.8)')}${inp('edit','마지막 수정')}</div>
-      <h3 class="wr-h">프로필</h3>${area('data-w="profile"', c.profile, 8)}
-      <h3 class="wr-h">사건 (${c.events.length})</h3>
-      <details class="wr-help"><summary>본문 쓰는 법</summary>빈 줄 = 문단 나눔 · <b>BAILEY: 대사</b> = 대사 줄 · <b>IF 조건</b> 다음 줄 = 조건 상자 · <b>&gt; 선택지 -&gt; E05</b> = 선택지(사건 번호로 이동) · [ 로 시작 = 빈칸(회색) · ||글자|| = 가림. 묶음이 같은 사건끼리 묶입니다.</details>
-      ${c.events.map(evHTML).join('')}
+      <h3 class="wr-h">프로필</h3><textarea class="wr-ta" data-w="profile" rows="8" placeholder="${esc(ph(c.profile))}">${esc(g(c.profile))}</textarea>
+      <h3 class="wr-h">스크립트 (${rows.length+c.events.length})</h3>
+      ${c.events.length?`<p class="wr-help">아래 ${c.events.length}편은 예전 형식입니다. 저장하면 한 편씩 따로 저장되고, 그다음부터 장면과 선택지를 나눠 쓸 수 있습니다.</p>${c.events.map(old).join('')}`:''}
+      ${rows.map(row).join('')}
       <datalist id="wrGroups">${groups.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-      <button type="button" class="lk wr-add" data-addev>+ 사건 추가</button>
+      ${isNew||!c.id?'<p class="wr-help" style="margin-top:12px">NPC를 먼저 저장하면 스크립트와 Q&A를 추가할 수 있습니다.</p>':`<a class="lk wr-add" href="#write/${k}/new">+ 새 스크립트</a>
+      <h3 class="wr-h">Q&A (${qas.length})</h3>
+      ${qas.map(qrow).join('')}
+      <datalist id="wrQGroups">${[...new Set(qas.map(r=>r.grp).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <a class="lk wr-add" href="#write/${k}/qa-new">+ 새 Q&A</a>`}
     </div>
     <div class="wr-bar"><span class="wr-msg" role="status"></span>${isNew?'':'<button type="button" class="lk" data-wdel>이 NPC 삭제</button>'}<button type="button" class="btn ghost" data-wcancel>취소</button><button type="button" class="btn" data-wsave>저장</button></div>
     </main>`);
-  const msg = t => { const m=$('.wr-msg',f); m.textContent=t; clearTimeout(msg.t); msg.t=setTimeout(()=>{ m.textContent=''; },4000); };
-  const redraw = () => { const y=window.scrollY; pages.write(id); window.scrollTo(0,y); };
-  const grow = t => { t.style.height='auto'; t.style.height=(t.scrollHeight+2)+'px'; };
-  $$('.wr-ta',f).forEach(grow);
+  const msg = t => writeMsg(f,t);
+  const redraw = () => { const y=window.scrollY; writeNpc(k).then(()=>window.scrollTo(0,y)); };
+  $$('.wr-ta',f).forEach(growTA);
   f.addEventListener('input', e => { const t=e.target, d=t.dataset;
     if(d.w) c[d.w]=LSet(c[d.w],EDL,t.value);
-    else if(d.e!==undefined){ const ev=c.events[+d.e]; ev[d.ef] = d.plain!==undefined ? t.value : LSet(ev[d.ef],EDL,t.value); }
-    if(t.tagName==='TEXTAREA') grow(t); });
+    else if(d.rg!==undefined){ rows[+d.rg].grp=t.value.trim().toUpperCase(); }
+    else if(d.qg!==undefined){ qas[+d.qg].grp=t.value.trim().toUpperCase(); }
+    if(t.tagName==='TEXTAREA') growTA(t); });
   $$('[data-wl]',f).forEach(b=>b.onclick=()=>{ EDL=b.dataset.wl; redraw(); });
-  $('[data-addev]',f).onclick=()=>{ const last=c.events[c.events.length-1]; c.events.push({group:last?last.group:'FIRST MEETING',title:'',where:'',when:'',needs:'',passage:'',text:''}); redraw(); setTimeout(()=>{ const el=document.getElementById('wev-'+(c.events.length-1)); el?.scrollIntoView({behavior:'smooth',block:'center'}); el?.querySelector('.wr-evt')?.focus(); },50); };
-  $$('[data-mv]',f).forEach(b=>b.onclick=()=>{ const j=+b.dataset.mv, t=j+(+b.dataset.d); if(t<0||t>=c.events.length) return; [c.events[j],c.events[t]]=[c.events[t],c.events[j]]; redraw(); });
-  $$('[data-rmev]',f).forEach(b=>b.onclick=()=>{ if(!twoClick(b,'한 번 더')) return; c.events.splice(+b.dataset.rmev,1); redraw(); });
-  /* 글 파일 → 지금 쓰는 언어 칸 */
-  const fill = (txt, name) => { const p=parseScriptText(txt); if(!p.name && !L(c.name)) p.name=String(name||'').replace(/\.[^.]+$/,'').toUpperCase();
-    for(const x of ['name','role','place','edit','source','relations','profile']) if(p[x]!=='') c[x]=LSet(c[x],EDL,p[x]);
-    const old=c.events; c.events=p.events.map((e,j)=>{ const o={...(old[j]||{})}; for(const x of ['title','where','when','needs','passage','text']) o[x]=LSet(o[x]??'',EDL,e[x]); o.group=e.group; return o; });
-    redraw(); setTimeout(()=>{ const m=$('.wr-msg'); if(m) m.textContent='파일 내용을 넣었습니다. 확인하고 저장하세요.'; },30); };
-  const readOne = async file => { if(!file) return; if(file.size>2*1024*1024){ msg('2MB보다 큰 파일은 올릴 수 없습니다.'); return; } fill(await file.text(), file.name); };
-  $('[data-wfile]',f).onchange=e=>readOne(e.target.files[0]);
-  const dz=$('[data-drop]',f);
-  dz.addEventListener('dragover',e=>{ e.preventDefault(); dz.classList.add('on'); });
-  dz.addEventListener('dragleave',()=>dz.classList.remove('on'));
-  dz.addEventListener('drop',e=>{ e.preventDefault(); dz.classList.remove('on'); readOne(e.dataTransfer.files[0]); });
-  $('[data-wsample]',f).onclick=()=>{ $('[data-wbox]',f).innerHTML=`<textarea class="wr-ta" rows="16" readonly>${esc(SCRIPT_SAMPLE)}</textarea>`; };
-  $('[data-wtext]',f).onclick=()=>{ $('[data-wbox]',f).innerHTML=`<textarea class="wr-ta" rows="16" readonly>${esc(scriptToText(c,EDL))}</textarea>`; grow($('[data-wbox] textarea',f)); };
+  $$('[data-rm]',f).forEach(b=>b.onclick=()=>{ const j=+b.dataset.rm, t=j+(+b.dataset.d); if(t<0||t>=rows.length) return; [rows[j],rows[t]]=[rows[t],rows[j]]; redraw(); });
+  $$('[data-qm]',f).forEach(b=>b.onclick=()=>{ const j=+b.dataset.qm, t=j+(+b.dataset.d); if(t<0||t>=qas.length) return; [qas[j],qas[t]]=[qas[t],qas[j]]; redraw(); });
+  $$('[data-qdel]',f).forEach(b=>b.onclick=async()=>{ if(!twoClick(b,'한 번 더 누르면 삭제')) return; const r=qas[+b.dataset.qdel];
+    try { await api.deleteQa(auth.pw, r.id); qas.splice(+b.dataset.qdel,1); W.qorder=qas.map(r=>r.id+'|'+r.grp).join(','); qaDrop(c.id); redraw(); } catch(x){ msg(x.message); } });
+  $$('[data-odel]',f).forEach(b=>b.onclick=()=>{ if(!twoClick(b,'한 번 더')) return; c.events.splice(+b.dataset.odel,1); redraw(); });
+  $$('[data-rdel]',f).forEach(b=>b.onclick=async()=>{ if(!twoClick(b,'한 번 더 누르면 삭제')) return; const r=rows[+b.dataset.rdel];
+    try { await api.deleteScript(auth.pw, r.id); rows.splice(+b.dataset.rdel,1); W.order=rows.map(r=>r.id+'|'+r.grp).join(','); scrDrop(c.id); redraw(); } catch(x){ msg(x.message); } });
   const leave = to => { writeWork=null; location.hash=to; };
   $('[data-wcancel]',f).onclick=()=>leave(back);
   $('[data-wback]',f).onclick=e=>{ e.preventDefault(); leave(back); };
-  $('[data-wdel]',f)?.addEventListener('click',async e=>{ if(!twoClick(e.currentTarget,'한 번 더 누르면 삭제')) return;
-    const l=clone(npcsRaw()); l.splice(k,1); const old=S.npcs; S.npcs=l; try { await saveSettings(); scriptSel=Math.max(0,k-1); leave('#script'); } catch(x){ S.npcs=old; msg(x.message); } });
-  $('[data-wsave]',f).onclick=async()=>{ if(!String(L(c.name)||'').trim()){ msg('NPC 이름을 넣어 주세요.'); return; }
-    const l=clone(npcsRaw()); let at=k; if(isNew){ l.push(c); at=l.length-1; } else l[k]=c;
-    const old=S.npcs; S.npcs=l; try { await saveSettings(); scriptSel=at; scriptEv=0; leave('#script/'+at); toast('저장했습니다.'); } catch(x){ S.npcs=old; msg(x.message); } };
-};
+  $('[data-wdel]',f)?.addEventListener('click',async e=>{ if(!twoClick(e.currentTarget,'한 번 더 누르면 NPC와 스크립트 모두 삭제')) return;
+    const l=clone(npcsRaw()); const gone=l.splice(k,1)[0]; const old=S.npcs; S.npcs=l;
+    try { if(gone?.id) await api.deleteNpcScripts(auth.pw, gone.id); await saveSettings(); if(gone?.id){ scrDrop(gone.id); qaDrop(gone.id); } scriptSel=Math.max(0,k-1); leave('#'+viewNow); } catch(x){ S.npcs=old; msg(x.message); } });
+  $('[data-wsave]',f).onclick=async e=>{ if(!String(L(c.name)||'').trim()){ msg('NPC 이름을 입력하세요.'); return; }
+    const btn=e.currentTarget; btn.disabled=true; msg('저장 중…');
+    try {
+      if(!c.id) c.id=newNpcId();
+      /* 예전 형식 사건을 한 편씩 따로 저장 */
+      if(c.events.length){ const base=rows.length; for(let j=0;j<c.events.length;j++){ const r=legacyRow(c.id, c.events[j], base+j+1); r.find=findText(r, L(c.name)); r.id=await api.saveScript(auth.pw, r); rows.push({id:r.id, npc:c.id, grp:r.grp, ord:r.ord, head:r.head, links:[]}); } c.events=[]; }
+      const ord=rows.map(r=>r.id+'|'+r.grp).join(','); if(ord!==W.order && rows.length){ await api.orderScripts(auth.pw, rows.map(r=>r.id), rows.map(r=>r.grp||'EVENTS')); W.order=ord; }
+      const qo=qas.map(r=>r.id+'|'+r.grp).join(','); if(qo!==W.qorder && qas.length){ await api.orderQa(auth.pw, qas.map(r=>r.id), qas.map(r=>r.grp||'')); W.qorder=qo; qaDrop(c.id); }
+      const l=clone(npcsRaw()); let at=k; const save={...c}; delete save.events; if(isNew){ l.push(save); at=l.length-1; } else l[k]=save;
+      const old=S.npcs; S.npcs=l; try { await saveSettings(); } catch(x){ S.npcs=old; throw x; }
+      scrDrop(c.id); scriptSel=at; scriptEv=0; msg('저장했습니다.');
+      if(isNew){ writeWork=null; location.hash='#write/'+at; } else redraw();
+    } catch(x){ msg(x.message); } finally { btn.disabled=false; } };
+}
+
+/* 스크립트 한 편 */
+async function writeScript(k, sid){
+  const n=npcsRaw()[k]; if(!n.id){ location.hash='#write/'+k; return; }
+  const key=k+'/'+sid;
+  if(!writeWork || writeWork.key!==key){
+    let row=null;
+    if(sid==='new'){ let rows=[]; try { rows=await api.scriptList(n.id); } catch(e){}
+      const last=rows[rows.length-1]; row={id:null, npc:n.id, grp:last?last.grp:'FIRST MEETING', ord:(last?last.ord:0)+1, head:{title:'',summary:'',chars:[],where:'',when:'',needs:'',passage:''}, body:{scenes:[{id:'1',title:'',text:'',end:'end',choices:[],outs:[],next:''}]}, links:[]}; }
+    else { try { row=await api.scriptGet(sid); } catch(e){ console.error(e); } if(!row){ toast('스크립트를 찾지 못했습니다.'); location.hash='#write/'+k; return; } }
+    row.head=row.head||{}; row.body=row.body||{}; row.body.scenes=row.body.scenes||[]; if(!row.body.scenes.length) row.body.scenes.push({id:'1',title:'',text:'',end:'end',choices:[],outs:[],next:''});
+    writeWork={key, k, row, pick:null, saved:JSON.stringify(row)};
+  }
+  const W=writeWork, row=W.row, h=row.head, sc=row.body.scenes, tags=scrTags();
+  const g = v => LGet(v, EDL), ph = v => LOther(v, EDL);
+  const inp = (f, label) => `<label class="wr-f"><span>${label}</span><input type="text" data-h="${f}" value="${esc(g(h[f]))}" placeholder="${esc(ph(h[f]))}"></label>`;
+  const back='#write/'+k;
+  const sceneName = (j) => `장면 ${pad(j+1)}${g(sc[j].title)?' · '+g(sc[j].title):''}`;
+  const targetSel = (path, to, name) => { const known=!to || to[0]==='@' || sc.some(x=>x.id===to);
+    return `<select class="wr-to" data-to="${path}" aria-label="이어질 곳"><option value="" ${!to?'selected':''}>끝</option>${sc.map((x,j)=>`<option value="${esc(x.id)}" ${to===x.id?'selected':''}>${esc(sceneName(j))}</option>`).join('')}
+      ${to&&to[0]==='@'?`<option value="${esc(to)}" selected>${to.length>1?'다른 스크립트':'고르지 않음'}: ${esc(name||'')}</option>`:''}${known?'':`<option value="${esc(to)}" selected>(지운 장면)</option>`}<option value="@pick">다른 스크립트 고르기…</option></select>`; };
+  const picker = path => W.pick && W.pick.path===path ? `<div class="wr-pick"><input type="search" data-pq placeholder="스크립트 제목, NPC, 내용으로 찾기" value="${esc(W.pick.q||'')}"><div class="wr-pick-r">${(W.pick.res||[]).map(r=>`<button type="button" data-pr="${esc(r.id)}" data-pn="${esc(fromName(r))}">${esc(fromName(r))}</button>`).join('')||`<span class="wr-help">${W.pick.q?(W.pick.busy?'찾는 중…':'결과 없음'):'두 글자 이상 입력하세요.'}</span>`}</div><button type="button" class="lk" data-pcancel>닫기</button></div>` : '';
+  const chips = (path, arr, kind) => `<div class="wr-tags">${arr.map((x,i)=>`<span class="wr-chip ${kind}">${esc(kind==='res'?resTxt(x):condTxt(x))}<button type="button" data-trm="${path}|${i}" aria-label="빼기">×</button></span>`).join('')}
+      <input type="text" class="wr-tin" data-tin="${path}" list="dl-${kind}" placeholder="${kind==='res'?'결과 (예: Rage)':kind==='cast'?'등장인물':'조건 (예: Defiant, Athletics: Challenging)'}">${kind==='res'?`<select class="wr-sig" data-tsig="${path}" aria-label="세기">${RES_SIGNS.map(x=>`<option ${x==='+'?'selected':''}>${x}</option>`).join('')}</select>`:''}</div>`;
+  const choiceRow = (si, ci, c, kind) => { const p=`${kind}:${si}:${ci}`;
+    return `<div class="wr-ch"><div class="wr-ch-h"><span class="wr-n">${kind==='c'?pad(ci+1):'조건 '+pad(ci+1)}</span>${kind==='c'?`<input type="text" class="wr-ct" data-ct="${si}:${ci}" value="${esc(g(c.text))}" placeholder="${esc(ph(c.text)||'선택지 문구')}">`:'<span></span>'}${targetSel(p,c.to,c.toName)}
+        <span class="wr-tools"><button type="button" data-cm="${p}" data-d="-1" title="위로">↑</button><button type="button" data-cm="${p}" data-d="1" title="아래로">↓</button><button type="button" data-cdel="${p}" title="삭제">✕</button></span></div>
+      <div class="wr-ch-t"><span class="wr-lab">조건</span>${chips(p+':cond', c.cond||[], 'cond')}<span class="wr-lab">결과</span>${chips(p+':res', c.res||[], 'res')}</div>${picker(p)}</div>`; };
+  const sceneHTML = (x, si) => { const end=sceneEnd(x);
+    return `<section class="wr-sc" id="wsc-${si}"><div class="wr-evh"><b>장면 ${pad(si+1)}</b><input type="text" data-st="${si}" value="${esc(g(x.title))}" placeholder="장면 이름 (선택)" aria-label="장면 이름"><span></span>
+        <span class="wr-tools"><button type="button" data-sm="${si}" data-d="-1" title="위로">↑</button><button type="button" data-sm="${si}" data-d="1" title="아래로">↓</button><button type="button" data-sdel="${si}" title="삭제">✕</button></span></div>
+      <textarea class="wr-ta" data-sx="${si}" rows="5" placeholder="${esc(ph(x.text)||'본문')}">${esc(g(x.text))}</textarea>
+      <div class="wr-end"><label class="wr-f"><span>끝나는 방식</span><select data-se="${si}">${SCENE_ENDS.map(([v,l])=>`<option value="${v}" ${end===v?'selected':''}>${l}</option>`).join('')}</select></label>
+        ${end==='next'||end==='all'?`<label class="wr-f"><span>${end==='all'?'다 본 뒤 이어질 곳':'이어질 곳'}</span>${targetSel('n:'+si, x.next, x.nextName)}</label>`:''}</div>
+      ${end==='next'||end==='all'?picker('n:'+si):''}
+      ${end==='pick'||end==='all'?`<div class="wr-chs">${(x.choices||[]).map((c,ci)=>choiceRow(si,ci,c,'c')).join('')}<button type="button" class="lk" data-cadd="c:${si}">+ 선택지 추가</button></div>`:''}
+      ${end==='cond'?`<div class="wr-chs">${(x.outs||[]).map((c,ci)=>choiceRow(si,ci,c,'o')).join('')}<button type="button" class="lk" data-cadd="o:${si}">+ 조건 추가</button></div>`:''}
+    </section>`; };
+  const groups=[...new Set(['FIRST MEETING','RECURRING','CONDITIONAL','DIALOGUE POOL','OUTCOMES', row.grp].filter(Boolean))];
+  const castNames=[...new Set([...tags.cast, ...npcsRaw().map(x=>L(x.name,'en')).filter(Boolean)])];
+  const f = mount('script','wr-page', `${header('script')}<main class="mainw">
+    <div class="crumb"><span><a href="${back}" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}${esc(String(L(n.name)||'').replace(/\s+/g,'-'))}\\${row.id?'WRITE':'NEW'}\\</span>${wrLang()}</div>
+    <div class="wr">
+      <details class="wr-drop" ${W.pasteOpen?'open':''} data-paste><summary>글 붙여넣기</summary>
+        <p class="wr-help">아래 형식으로 쓴 글을 붙여넣고 [칸 채우기]를 누르면 위의 칸과 장면이 채워집니다. 지금 쓰는 언어(${EDL==='ko'?'한국어':'English'}) 칸에 들어갑니다.<br># 장면, &gt; 선택지, ? 조건별 결과, [ ] 조건, ( ) 결과, → 이어질 곳(장면 번호, @스크립트 제목, 끝)</p>
+        <textarea class="wr-ta" data-pastebox rows="8" placeholder="${esc(SCENE_SAMPLE)}"></textarea>
+        <span class="wr-links"><button type="button" class="lk" data-pfill>칸 채우기</button><button type="button" class="lk" data-psample>형식 예시 넣기</button><button type="button" class="lk" data-pexport>지금 내용을 글로 보기</button></span></details>
+      <div class="wr-row" style="margin-top:14px"><label class="wr-f"><span>묶음</span><input type="text" data-grp value="${esc(row.grp||'')}" list="wrGroups"></label><span></span></div>
+      <input type="text" class="wr-title" data-h="title" value="${esc(g(h.title))}" placeholder="${esc(ph(h.title)||'스크립트 제목')}" aria-label="제목">
+      <h3 class="wr-h">개요</h3><textarea class="wr-ta" data-h="summary" rows="3" placeholder="${esc(ph(h.summary)||'어떤 사건인지 짧게')}">${esc(g(h.summary))}</textarea>
+      <h3 class="wr-h">등장인물</h3>${chips('cast', (h.chars||[]).map(x=>({n:x})), 'cast')}
+      <div class="wr-meta" style="margin-top:12px">${inp('where','장소')}${inp('when','시간')}${inp('needs','볼 수 있는 조건')}${inp('passage','패시지 (게임 장면 이름)')}</div>
+      <h3 class="wr-h">장면 (${sc.length})</h3>
+      <p class="wr-help">보는 화면에는 지금 장면과 선택지만 나오고, 이전 선택지로 돌아가 다른 선택지도 볼 수 있습니다.</p>
+      ${sc.map(sceneHTML).join('')}
+      <button type="button" class="lk wr-add" data-sadd>+ 장면 추가</button>
+      <datalist id="wrGroups">${groups.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="dl-cond">${tags.cond.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="dl-res">${tags.res.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="dl-cast">${castNames.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+    </div>
+    <div class="wr-bar"><span class="wr-msg" role="status"></span>${row.id?'<button type="button" class="lk" data-wdel>이 스크립트 삭제</button>':''}<button type="button" class="btn ghost" data-wcancel>취소</button><button type="button" class="btn" data-wsave>저장</button></div>
+    </main>`);
+  const msg = t => writeMsg(f,t);
+  const redraw = (focus) => { const y=window.scrollY; writeScript(k, sid).then(()=>{ window.scrollTo(0,y); if(focus){ const el=document.querySelector(focus); el?.focus(); } }); };
+  $$('.wr-ta',f).forEach(growTA);
+  const at = p => { const [kind,si,ci]=p.split(':'); const x=sc[+si]; if(kind==='n') return {x, o:x}; return {x, o:(kind==='c'?x.choices:x.outs)[+ci], arr:kind==='c'?x.choices:x.outs, ci:+ci}; };
+  f.addEventListener('input', e => { const t=e.target, d=t.dataset;
+    if(d.h) h[d.h]=LSet(h[d.h],EDL,t.value);
+    else if(d.grp!==undefined) row.grp=t.value.trim().toUpperCase();
+    else if(d.st!==undefined) sc[+d.st].title=LSet(sc[+d.st].title,EDL,t.value);
+    else if(d.sx!==undefined) sc[+d.sx].text=LSet(sc[+d.sx].text,EDL,t.value);
+    else if(d.ct!==undefined){ const [si,ci]=d.ct.split(':').map(Number); const c=sc[si].choices[ci]; c.text=LSet(c.text,EDL,t.value); }
+    else if(d.pq!==undefined){ W.pick.q=t.value; clearTimeout(W.pick.t); W.pick.t=setTimeout(async()=>{ const q=W.pick?.q?.trim(); if(!q||q.length<2) return; W.pick.busy=1; try { W.pick.res=(await api.scriptFind(q)).filter(r=>r.id!==row.id); } catch(x){ W.pick.res=[]; } W.pick.busy=0; redraw('[data-pq]'); }, 300); }
+    if(t.tagName==='TEXTAREA') growTA(t); });
+  f.addEventListener('change', e => { const t=e.target, d=t.dataset;
+    if(d.se!==undefined){ const x=sc[+d.se]; x.end=t.value; x.choices=x.choices||[]; x.outs=x.outs||[]; if((x.end==='pick'||x.end==='all')&&!x.choices.length) x.choices.push({text:'',cond:[],res:[],to:''}); if(x.end==='cond'&&!x.outs.length) x.outs.push({cond:[],res:[],to:''}); redraw(); }
+    else if(d.to!==undefined){ const {x,o}=at(d.to), isN=d.to[0]==='n'; if(t.value==='@pick'){ W.pick={path:d.to, q:'', res:[]}; redraw('[data-pq]'); return; }
+      if(isN){ x.next=t.value; x.nextName=''; } else { o.to=t.value; o.toName=''; } }
+    else if(d.tin!==undefined){ addTag(d.tin, t.value); } });
+  const addTag = (path, v) => { v=String(v||'').trim(); if(!v) return;
+    if(path==='cast'){ h.chars=h.chars||[]; v.split(/[,，]/).map(x=>x.trim()).filter(Boolean).forEach(x=>{ if(!h.chars.includes(x)) h.chars.push(x); }); redraw(`[data-tin="cast"]`); return; }
+    const parts=path.split(':'), field=parts.pop(), {o}=at(parts.join(':')); o[field]=o[field]||[];
+    if(field==='cond'){ const c=parseCond(v); if(c) o.cond.push(c); }
+    else { const sig=$(`[data-tsig="${path}"]`,f)?.value||'+'; parseRes(v,sig).forEach(r=>o.res.push(r)); }
+    redraw(`[data-tin="${path}"]`); };
+  $$('[data-tin]',f).forEach(i=>i.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addTag(i.dataset.tin, i.value); } }));
+  $$('[data-trm]',f).forEach(b=>b.onclick=()=>{ const [path,i]=b.dataset.trm.split('|'); if(path==='cast'){ h.chars.splice(+i,1); } else { const parts=path.split(':'), field=parts.pop(), {o}=at(parts.join(':')); o[field].splice(+i,1); } redraw(); });
+  $$('[data-pr]',f).forEach(b=>b.onclick=()=>{ const {x,o}=at(W.pick.path); if(W.pick.path[0]==='n'){ x.next='@'+b.dataset.pr; x.nextName=b.dataset.pn; } else { o.to='@'+b.dataset.pr; o.toName=b.dataset.pn; } W.pick=null; redraw(); });
+  $('[data-pcancel]',f)?.addEventListener('click',()=>{ W.pick=null; redraw(); });
+  $$('[data-wl]',f).forEach(b=>b.onclick=()=>{ EDL=b.dataset.wl; redraw(); });
+  $('[data-sadd]',f).onclick=()=>{ const ids=new Set(sc.map(x=>x.id)); let i=sc.length+1; while(ids.has(String(i))) i++; const prev=sc[sc.length-1]; sc.push({id:String(i),title:'',text:'',end:'end',choices:[],outs:[],next:''});
+    if(prev && sceneEnd(prev)==='end'){ prev.end='next'; prev.next=String(i); } redraw(`#wsc-${sc.length-1} textarea`); };
+  $$('[data-sm]',f).forEach(b=>b.onclick=()=>{ const j=+b.dataset.sm, t=j+(+b.dataset.d); if(t<0||t>=sc.length) return; [sc[j],sc[t]]=[sc[t],sc[j]]; redraw(); });
+  $$('[data-sdel]',f).forEach(b=>b.onclick=()=>{ if(sc.length<2) return; if(!twoClick(b,'한 번 더')) return; const gone=sc.splice(+b.dataset.sdel,1)[0];
+    sc.forEach(x=>{ if(x.next===gone.id) x.next=''; [...(x.choices||[]),...(x.outs||[])].forEach(c=>{ if(c.to===gone.id) c.to=''; }); }); redraw(); });
+  $$('[data-cadd]',f).forEach(b=>b.onclick=()=>{ const [kind,si]=b.dataset.cadd.split(':'); const x=sc[+si]; if(kind==='c'){ x.choices.push({text:'',cond:[],res:[],to:''}); redraw(`[data-ct="${si}:${x.choices.length-1}"]`); } else { x.outs.push({cond:[],res:[],to:''}); redraw(); } });
+  $$('[data-cm]',f).forEach(b=>b.onclick=()=>{ const {arr,ci}=at(b.dataset.cm), t=ci+(+b.dataset.d); if(t<0||t>=arr.length) return; [arr[ci],arr[t]]=[arr[t],arr[ci]]; redraw(); });
+  $$('[data-cdel]',f).forEach(b=>b.onclick=()=>{ const {arr,ci}=at(b.dataset.cdel); arr.splice(ci,1); redraw(); });
+  $('[data-paste]',f).addEventListener('toggle',e=>{ W.pasteOpen=e.currentTarget.open; });
+  $('[data-psample]',f).onclick=()=>{ const t=$('[data-pastebox]',f); t.value=SCENE_SAMPLE; growTA(t); };
+  $('[data-pexport]',f).onclick=()=>{ const t=$('[data-pastebox]',f); t.value=scenesToText(row,EDL); growTA(t); };
+  $('[data-pfill]',f).onclick=e=>{ const txt=$('[data-pastebox]',f).value; if(!txt.trim()){ msg('붙여넣을 글이 없습니다.'); return; }
+    const filled=sc.some(x=>g(x.text).trim()||(x.choices||[]).length); if(filled && !twoClick(e.currentTarget,'지금 장면을 바꿉니다. 한 번 더 누르세요')) return;
+    const p=parseScenes(txt); if(!p.scenes.length){ msg('장면을 찾지 못했습니다. # 1 처럼 장면을 시작하세요.'); return; }
+    for(const kk of ['title','summary','where','when','needs','passage']) if(p.head[kk]!==undefined) h[kk]=LSet(h[kk],EDL,p.head[kk]);
+    if(p.head.chars) h.chars=p.head.chars; if(p.head.grp) row.grp=p.head.grp.toUpperCase();
+    row.body.scenes=p.scenes.map(x=>({...x, title:x.title?LSet('',EDL,x.title):'', text:LSet('',EDL,x.text), choices:x.choices.map(c=>({...c, text:LSet('',EDL,c.text)}))}));
+    W.pasteOpen=false; redraw(); setTimeout(()=>{ const m=$('.wr-msg'); if(m) m.textContent='칸을 채웠습니다. 확인 후 저장하세요.'; },30); };
+  const leave = to => { writeWork=null; location.hash=to; };
+  $('[data-wcancel]',f).onclick=()=>leave(back);
+  $('[data-wback]',f).onclick=e=>{ e.preventDefault(); leave(back); };
+  $('[data-wdel]',f)?.addEventListener('click',async e=>{ if(!twoClick(e.currentTarget,'한 번 더 누르면 삭제')) return; try { await api.deleteScript(auth.pw,row.id); scrDrop(n.id); leave(back); } catch(x){ msg(x.message); } });
+  $('[data-wsave]',f).onclick=async e=>{ const btn=e.currentTarget;
+    if(!String(L(h.title)||'').trim()){ msg('제목을 입력하세요.'); return; }
+    /* 붙여넣기로 들어온 @제목은 제목이 정확히 같은 스크립트 하나로 연결 */
+    const loose=[]; sc.forEach((x,si)=>{ if(x.next==='@') loose.push({o:x, f:'next', nf:'nextName', si}); [...(x.choices||[]),...(x.outs||[])].forEach(c=>{ if(c.to==='@') loose.push({o:c, f:'to', nf:'toName', si}); }); });
+    btn.disabled=true; msg('저장 중…');
+    try {
+      for(const l of loose){ const name=String(l.o[l.nf]||'').trim().toLowerCase(); const hits=name?(await api.scriptFind(name)).filter(r=>String(L(r.head?.title,'en')||'').trim().toLowerCase()===name || String(L(r.head?.title,'ko')||'').trim().toLowerCase()===name):[];
+        if(hits.length===1){ l.o[l.f]='@'+hits[0].id; l.o[l.nf]=fromName(hits[0]); } }
+      const left=loose.filter(l=>l.o[l.f]==='@'); if(left.length){ const m=`장면 ${[...new Set(left.map(l=>pad(l.si+1)))].join(', ')}: 이어질 스크립트를 골라 주세요.`; redraw(); setTimeout(()=>{ const el=$('.wr-msg'); if(el) el.textContent=m; },60); return; }
+      row.links=linksOf(row); row.find=findText(row, L(n.name));
+      const t=scrTags(); let dirty=false; const addT=(arr,v)=>{ v=String(v||'').trim(); if(v && !arr.some(x=>x.toLowerCase()===v.toLowerCase())){ arr.push(v); dirty=true; } };
+      sc.forEach(x=>[...(x.choices||[]),...(x.outs||[])].forEach(c=>{ (c.cond||[]).forEach(z=>addT(t.cond,z.n)); (c.res||[]).forEach(z=>addT(t.res,z.n)); })); (h.chars||[]).forEach(z=>addT(t.cast,z));
+      const newId=await api.saveScript(auth.pw, row); const wasNew=!row.id; row.id=newId; W.saved=JSON.stringify(row);
+      if(dirty){ const old=S.scriptTags; S.scriptTags=t; try { await saveSettings(); } catch(x){ S.scriptTags=old; console.warn(x); } }
+      scrDrop(n.id); delete SCR.full[newId]; msg('저장했습니다.');
+      if(wasNew){ sid=newId; writeWork.key=k+'/'+newId; history.replaceState(null,'','#write/'+k+'/'+newId); redraw(); }
+    } catch(x){ msg(x.message); } finally { btn.disabled=false; } };
+}
+
+/* Q&A 한 편: 질문 → 답, 이어지는 질문은 차례대로 */
+const QA_SAMPLE = `Group: [GROUP]
+Tags: [NPC], [NPC]
+Q: [question]
+A: [answer]
+Q: [follow-up question]
+A: [answer]`;
+function parseQa(txt){
+  const head={}, steps=[]; let cur=null, field=null;
+  const HK={group:'grp','묶음':'grp',tags:'tags','태그':'tags'};
+  for(const raw of String(txt).replace(/\r\n?/g,'\n').split('\n')){ const l=raw.replace(/\s+$/,''); let m;
+    if((m=l.match(/^(?:Q|질문)\s*\d*\s*:\s?(.*)$/i))){ cur={q:m[1], a:''}; steps.push(cur); field='q'; continue; }
+    if((m=l.match(/^(?:A|답)\s*\d*\s*:\s?(.*)$/i))){ if(!cur){ cur={q:'', a:''}; steps.push(cur); } cur.a = cur.a ? cur.a+'\n'+m[1] : m[1]; field='a'; continue; }
+    if(!cur && (m=l.match(/^([A-Za-z가-힣]+)\s*:\s*(.*)$/)) && HK[m[1].toLowerCase()]){ const key=HK[m[1].toLowerCase()]; head[key] = key==='tags' ? m[2].split(/[,，]/).map(x=>x.trim()).filter(Boolean) : m[2].trim(); continue; }
+    if(cur && field) cur[field] += '\n'+l; }
+  steps.forEach(x=>{ x.q=x.q.replace(/^\n+|\n+$/g,''); x.a=x.a.replace(/^\n+|\n+$/g,''); });
+  return {head, steps};
+}
+function qaToText(row, lang){ const g=v=>isLV(v)?String(v[lang]??''):String(v??''), out=[];
+  if(row.grp) out.push('Group: '+row.grp); if((row.head?.tags||[]).length) out.push('Tags: '+row.head.tags.join(', '));
+  (row.body?.steps||[]).forEach(x=>{ out.push('Q: '+g(x.q)); out.push('A: '+g(x.a)); });
+  return out.join('\n'); }
+const qaFindText = (row, npcName) => { const vals=[]; const add=v=>{ if(isLV(v)) Object.values(v).forEach(x=>vals.push(x)); else if(Array.isArray(v)) v.forEach(add); else if(v!=null && typeof v!=='object') vals.push(v); };
+  [npcName, row.grp, row.head?.tags].forEach(add); (row.body?.steps||[]).forEach(x=>{ add(x.q); add(x.a); }); return vals.map(String).join('\n').toLowerCase(); };
+async function writeQa(k, qid){
+  const n=npcsRaw()[k]; if(!n.id){ location.hash='#write/'+k; return; }
+  const key='qa/'+k+'/'+qid;
+  if(!writeWork || writeWork.key!==key){
+    let rows=[]; try { rows=await api.qaList(n.id); } catch(e){}
+    let row;
+    if(qid==='new'){ const last=rows[rows.length-1]; row={id:null, npc:n.id, grp:last?last.grp:'', ord:(last?last.ord:0)+1, head:{tags:[]}, body:{steps:[{q:'',a:''}]}}; }
+    else { row=rows.find(r=>r.id===qid); if(!row){ toast('Q&A를 찾지 못했습니다.'); location.hash='#write/'+k; return; } row=clone(row); }
+    row.head=row.head||{}; row.head.tags=row.head.tags||[]; row.body=row.body||{}; row.body.steps=row.body.steps||[]; if(!row.body.steps.length) row.body.steps.push({q:'',a:''});
+    writeWork={key, k, row, groups:[...new Set(rows.map(r=>r.grp).filter(Boolean))]};
+  }
+  const W=writeWork, row=W.row, h=row.head, st=row.body.steps, tags=scrTags();
+  const g = v => LGet(v, EDL), ph = v => LOther(v, EDL);
+  const back='#write/'+k;
+  const tagNames=[...new Set([...tags.qa, ...npcsRaw().map(x=>L(x.name,'en')).filter(Boolean)])];
+  const stepHTML = (x, si) => `<section class="wr-sc" id="wqa-${si}"><div class="wr-evh wr-qh"><b>질문 ${pad(si+1)}</b><span></span>
+      <span class="wr-tools"><button type="button" data-qsm="${si}" data-d="-1" title="위로">↑</button><button type="button" data-qsm="${si}" data-d="1" title="아래로">↓</button><button type="button" data-qsdel="${si}" title="삭제">✕</button></span></div>
+      <textarea class="wr-ta" data-qq="${si}" rows="2" placeholder="${esc(ph(x.q)||'질문')}" aria-label="질문">${esc(g(x.q))}</textarea>
+      <textarea class="wr-ta" data-qa="${si}" rows="4" placeholder="${esc(ph(x.a)||'답')}" aria-label="답">${esc(g(x.a))}</textarea></section>`;
+  const f = mount('script','wr-page', `${header('script')}<main class="mainw">
+    <div class="crumb"><span><a href="${back}" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_QA)}${esc(String(L(n.name)||'').replace(/\s+/g,'-'))}\\${row.id?'WRITE':'NEW'}\\</span>${wrLang()}</div>
+    <div class="wr">
+      <details class="wr-drop" ${W.pasteOpen?'open':''} data-paste><summary>글 붙여넣기</summary>
+        <p class="wr-help">아래 형식으로 쓴 글을 붙여넣고 [칸 채우기]를 누르면 칸이 채워집니다. 지금 쓰는 언어(${EDL==='ko'?'한국어':'English'}) 칸에 들어갑니다.<br>Q: 질문, A: 답. Q:가 다시 나오면 이어지는 질문입니다.</p>
+        <textarea class="wr-ta" data-pastebox rows="6" placeholder="${esc(QA_SAMPLE)}"></textarea>
+        <span class="wr-links"><button type="button" class="lk" data-pfill>칸 채우기</button><button type="button" class="lk" data-psample>형식 예시 넣기</button><button type="button" class="lk" data-pexport>지금 내용을 글로 보기</button></span></details>
+      <div class="wr-row" style="margin-top:14px"><label class="wr-f"><span>묶음</span><input type="text" data-grp value="${esc(row.grp||'')}" list="wrQGroups"></label><span></span></div>
+      <h3 class="wr-h">태그</h3><div class="wr-tags">${h.tags.map((x,i)=>`<span class="wr-chip cast">${esc(x)}<button type="button" data-qtrm="${i}" aria-label="빼기">×</button></span>`).join('')}<input type="text" class="wr-tin" data-qtin list="dl-qa" placeholder="태그 (예: NPC 이름)"></div>
+      <h3 class="wr-h">질문 (${st.length})</h3>
+      <p class="wr-help">질문이 여러 개면 위에서부터 차례로 이어집니다.</p>
+      ${st.map(stepHTML).join('')}
+      <button type="button" class="lk wr-add" data-qsadd>+ 이어지는 질문</button>
+      <datalist id="wrQGroups">${W.groups.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="dl-qa">${tagNames.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+    </div>
+    <div class="wr-bar"><span class="wr-msg" role="status"></span>${row.id?'<button type="button" class="lk" data-wdel>이 Q&A 삭제</button>':''}<button type="button" class="btn ghost" data-wcancel>취소</button><button type="button" class="btn" data-wsave>저장</button></div>
+    </main>`);
+  const msg = t => writeMsg(f,t);
+  const redraw = focus => { const y=window.scrollY; writeQa(k, qid).then(()=>{ window.scrollTo(0,y); if(focus) document.querySelector(focus)?.focus(); }); };
+  $$('.wr-ta',f).forEach(growTA);
+  f.addEventListener('input', e => { const t=e.target, d=t.dataset;
+    if(d.grp!==undefined) row.grp=t.value.trim().toUpperCase();
+    else if(d.qq!==undefined) st[+d.qq].q=LSet(st[+d.qq].q,EDL,t.value);
+    else if(d.qa!==undefined) st[+d.qa].a=LSet(st[+d.qa].a,EDL,t.value);
+    if(t.tagName==='TEXTAREA') growTA(t); });
+  const addTag = v => { String(v||'').split(/[,，]/).map(x=>x.trim()).filter(Boolean).forEach(x=>{ if(!h.tags.some(y=>y.toLowerCase()===x.toLowerCase())) h.tags.push(x); }); redraw('[data-qtin]'); };
+  const tin=$('[data-qtin]',f); tin.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addTag(tin.value); } }); tin.addEventListener('change',()=>{ if(tin.value.trim()) addTag(tin.value); });
+  $$('[data-qtrm]',f).forEach(b=>b.onclick=()=>{ h.tags.splice(+b.dataset.qtrm,1); redraw(); });
+  $$('[data-wl]',f).forEach(b=>b.onclick=()=>{ EDL=b.dataset.wl; redraw(); });
+  $('[data-qsadd]',f).onclick=()=>{ st.push({q:'',a:''}); redraw(`#wqa-${st.length-1} textarea`); };
+  $$('[data-qsm]',f).forEach(b=>b.onclick=()=>{ const j=+b.dataset.qsm, t=j+(+b.dataset.d); if(t<0||t>=st.length) return; [st[j],st[t]]=[st[t],st[j]]; redraw(); });
+  $$('[data-qsdel]',f).forEach(b=>b.onclick=()=>{ if(st.length<2) return; if(!twoClick(b,'한 번 더')) return; st.splice(+b.dataset.qsdel,1); redraw(); });
+  $('[data-paste]',f).addEventListener('toggle',e=>{ W.pasteOpen=e.currentTarget.open; });
+  $('[data-psample]',f).onclick=()=>{ const t=$('[data-pastebox]',f); t.value=QA_SAMPLE; growTA(t); };
+  $('[data-pexport]',f).onclick=()=>{ const t=$('[data-pastebox]',f); t.value=qaToText(row,EDL); growTA(t); };
+  $('[data-pfill]',f).onclick=e=>{ const txt=$('[data-pastebox]',f).value; if(!txt.trim()){ msg('붙여넣을 글이 없습니다.'); return; }
+    const filled=st.some(x=>g(x.q).trim()||g(x.a).trim()); if(filled && !twoClick(e.currentTarget,'지금 질문을 바꿉니다. 한 번 더 누르세요')) return;
+    const p=parseQa(txt); if(!p.steps.length){ msg('질문을 찾지 못했습니다. Q: 로 시작하세요.'); return; }
+    if(p.head.grp) row.grp=p.head.grp.toUpperCase(); if(p.head.tags) h.tags=p.head.tags;
+    row.body.steps=p.steps.map(x=>({q:LSet('',EDL,x.q), a:LSet('',EDL,x.a)}));
+    W.pasteOpen=false; redraw(); setTimeout(()=>{ const m=$('.wr-msg'); if(m) m.textContent='칸을 채웠습니다. 확인 후 저장하세요.'; },30); };
+  const leave = to => { writeWork=null; location.hash=to; };
+  $('[data-wcancel]',f).onclick=()=>leave(back);
+  $('[data-wback]',f).onclick=e=>{ e.preventDefault(); leave(back); };
+  $('[data-wdel]',f)?.addEventListener('click',async e=>{ if(!twoClick(e.currentTarget,'한 번 더 누르면 삭제')) return; try { await api.deleteQa(auth.pw,row.id); qaDrop(n.id); leave(back); } catch(x){ msg(x.message); } });
+  $('[data-wsave]',f).onclick=async e=>{ const btn=e.currentTarget;
+    const has = v => !!(LGet(v,'en').trim() || LGet(v,'ko').trim());
+    if(!has(st[0].q)){ msg('첫 질문을 입력하세요.'); return; }
+    row.body.steps=st.filter((x,i)=>i===0||has(x.q)||has(x.a));
+    btn.disabled=true; msg('저장 중…');
+    try {
+      row.find=qaFindText(row, n.name);
+      const t=scrTags(); let dirty=false; h.tags.forEach(v=>{ if(!t.qa.some(x=>x.toLowerCase()===v.toLowerCase())){ t.qa.push(v); dirty=true; } });
+      const newId=await api.saveQa(auth.pw, row); const wasNew=!row.id; row.id=newId;
+      if(dirty){ const old=S.scriptTags; S.scriptTags=t; try { await saveSettings(); } catch(x){ S.scriptTags=old; console.warn(x); } }
+      qaDrop(n.id); scriptSel=k;
+      if(wasNew){ qid=newId; writeWork.key='qa/'+k+'/'+newId; history.replaceState(null,'','#write/'+k+'/qa-'+newId); }
+      redraw(); setTimeout(()=>{ const m=$('.wr-msg'); if(m) m.textContent='저장했습니다.'; },60);
+    } catch(x){ msg(x.message); } finally { btn.disabled=false; } };
+}
+
 /* 스크립트 형식 설정만 (사이드바) */
 function editScriptSettings(){
-  let fmtDef=S.scriptFormat||'viewer', swOn=S.scriptSwitch!==false;
-  panel({title:'스크립트 설정', sub:'관리자', draw:()=>`<h5>형식</h5><p class="help">같은 내용을 네 가지 형식으로 볼 수 있습니다. 기본 형식을 정하고, 전환 칸을 숨길 수 있습니다(관리자에게는 계속 보입니다). NPC 추가와 스크립트 쓰기는 스크립트 페이지의 [+ new NPC] · [write]에서 합니다.</p>
-    <div class="r2"><div><label>기본 형식</label><select data-set="fmt">${SCRIPT_FORMATS.map(([k])=>`<option value="${k}" ${k===fmtDef?'selected':''}>${esc(fmtLabel(k))}</option>`).join('')}</select></div><div><label>형식 고르기 칸</label><select data-set="sw"><option value="1" ${swOn?'selected':''}>모두에게 보이기</option><option value="0" ${swOn?'':'selected'}>숨기기 (관리자만)</option></select></div></div>`,
-    bind:(b)=>{ b.onchange=e=>{ const t=e.target; if(t.dataset.set==='fmt') fmtDef=t.value; else if(t.dataset.set==='sw') swOn=t.value==='1'; }; },
-    onSave:async()=>{ const old=[S.scriptFormat,S.scriptSwitch]; S.scriptFormat=fmtDef; S.scriptSwitch=swOn; try { await saveSettings(); } catch(e){ [S.scriptFormat,S.scriptSwitch]=old; throw e; } pages.script(scriptSel); }});
+  let fmtDef=SCRIPT_FORMATS.some(x=>x[0]===S.scriptFormat)?S.scriptFormat:'explorer', swOn=S.scriptSwitch!==false; const tg=scrTags();
+  const TL=[['cond','조건'],['res','결과'],['cast','등장인물'],['qa','Q&A 태그']];
+  const tagList = ([k,n]) => `<h5>${n} (${tg[k].length})</h5>${tg[k].length?tg[k].map((x,i)=>`<div class="var"><input type="text" data-tg="${k}:${i}" value="${esc(x)}" aria-label="${n} 이름"><span></span><button class="lk" data-tgdel="${k}:${i}">지우기</button></div>`).join(''):`<p class="help">아직 없습니다. ${k==='qa'?'Q&A':'스크립트'}를 쓰면서 입력하면 추가됩니다.</p>`}
+    <div class="var"><input type="text" data-tgnew="${k}" placeholder="새 ${n}" aria-label="새 ${n}"><span></span><button class="lk" data-tgadd="${k}">추가</button></div>`;
+  panel({title:'스크립트 설정', sub:'관리자', draw:()=>`<h5>형식</h5><p class="help">기본 형식과 형식 선택 칸 표시 여부를 정합니다(관리자에게는 항상 표시).</p>
+    <div class="r2"><div><label>기본 형식</label><select data-set="fmt">${SCRIPT_FORMATS.map(([k])=>`<option value="${k}" ${k===fmtDef?'selected':''}>${esc(fmtLabel(k))}</option>`).join('')}</select></div><div><label>형식 선택 칸</label><select data-set="sw"><option value="1" ${swOn?'selected':''}>모두에게 표시</option><option value="0" ${swOn?'':'selected'}>숨김 (관리자만 표시)</option></select></div></div>
+    <p class="help" style="margin-top:18px">스크립트와 Q&A를 쓸 때 고르는 목록입니다. 여기서 고친 이름은 앞으로 고를 때 쓰이고, 이미 저장한 글에는 반영되지 않습니다.</p>
+    ${TL.map(tagList).join('')}`,
+    bind:(b,P)=>{ b.onchange=e=>{ const t=e.target; if(t.dataset.set==='fmt') fmtDef=t.value; else if(t.dataset.set==='sw') swOn=t.value==='1'; else if(t.dataset.tg){ const [k,i]=t.dataset.tg.split(':'); const v=t.value.trim(); if(v) tg[k][+i]=v; else { tg[k].splice(+i,1); P.redraw(); } } };
+      $$('[data-tgdel]',b).forEach(x=>x.onclick=()=>{ const [k,i]=x.dataset.tgdel.split(':'); tg[k].splice(+i,1); P.redraw(); });
+      const add = k => { const inp=$(`[data-tgnew="${k}"]`,b); const v=inp.value.trim(); if(v && !tg[k].some(x=>x.toLowerCase()===v.toLowerCase())) tg[k].push(v); P.redraw(); $(`[data-tgnew="${k}"]`,b)?.focus(); };
+      $$('[data-tgadd]',b).forEach(x=>x.onclick=()=>add(x.dataset.tgadd));
+      $$('[data-tgnew]',b).forEach(x=>x.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); add(x.dataset.tgnew); } }); },
+    onSave:async()=>{ const old=[S.scriptFormat,S.scriptSwitch,S.scriptTags]; S.scriptFormat=fmtDef; S.scriptSwitch=swOn; S.scriptTags={cond:[...new Set(tg.cond)], res:[...new Set(tg.res)], cast:[...new Set(tg.cast)], qa:[...new Set(tg.qa)]};
+      try { await saveSettings(); } catch(e){ [S.scriptFormat,S.scriptSwitch,S.scriptTags]=old; throw e; } pages[viewNow](scriptSel); }});
 }
 
 /* ================= 개인 파일 페이지 구성 =================
