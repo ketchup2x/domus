@@ -572,3 +572,5 @@ a.wr-lt:hover{text-decoration:underline}
 .wr{width:100%}.wr-sc .wr-qh{grid-template-columns:auto minmax(0,1fr) auto}
 
 .ed select.pvis{width:auto;padding:2px 4px;font-size:11px}
+
+.ed .rk{min-width:38px;padding:1px 3px;border-bottom:1px solid #B0B0AE;cursor:text;text-align:right;font-variant-numeric:tabular-nums}.ed .rk:focus{outline:1px solid #161616;outline-offset:1px;background:#fff}

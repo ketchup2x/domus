@@ -820,8 +820,8 @@ function bindArrange(f, p){
    고아마다 꾸미기 → 서식에서 고름(style.form = {pages:{키:'L1'…}, tabs:'T1', print:'P1'}). 고르지 않으면 관리자 기본값(S.design.form), 그것도 없으면 L1 · T1 · P1 */
 const LAYOUTS = [['L1','줄만','항목과 값을 한 줄씩 (기본)'],['L2','사진 + 줄','증명사진 옆에 주요 항목, 아래에 나머지'],['L3','큰 사진 한 장','폭 가득 사진 한 장과 설명'],['L4','작은 사진 6장','번호 붙은 작은 사진 여섯 장'],
   ['L5','줄 친 글','줄 위에 이어 쓰는 기록, 아래에 서명'],['L6','날짜별 기록','날짜 · 내용 · 이니셜 칸'],['L7','체크 목록','두 묶음의 체크 항목'],['L8','글 + 옆 사진','글과 옆에 사진 한 장'],['L9','양식 칸','한 줄에 여러 칸인 공문서 양식']];
-const TABSTYLES = [['T1','종이 구분 탭','지금 모양'],['T2','계단식 구분 탭','고르게 내려가는 탭, 모서리 깎임'],['T3','붙이는 플래그','반투명 플래그, 묶음별 세 가지 색'],['T4','세로 라벨','좁은 탭, 이름을 세로로'],
-  ['T5','번호만','작은 네모 탭, 펼친 페이지만 이름'],['T6','플라스틱 탭','투명 탭에 타자 친 종이 라벨'],['T7','엄지 색인','종이 가장자리의 반달 홈 (사전처럼)'],['T8','묶음별 색','세 묶음 색 + 묶음 이름']];
+const TABSTYLES = [['T1','기본 얇은 팁','지금 모양'],['T2','다각형 팁','고르게 내려가는 탭, 모서리 깎임'],['T3','필름 팁','반투명 필름, 묶음별 세 가지 색'],['T4','세로 라벨링','좁은 탭, 이름을 세로로'],
+  ['T5','번호만','작은 네모 탭, 펼친 페이지만 이름'],['T6','스티커 색인','투명 탭에 타자 친 종이 라벨'],['T7','반달 색인','종이 밖으로 나온 반달 모양 탭'],['T8','색상 묶음','세 묶음 색 + 묶음 이름']];
 const PRINTS = {P1:['인화 사진 (세로)',176/196],P2:['즉석 사진 (정사각)',1],P3:['인화 사진 (가로)',4/3],P4:['파노라마',3],P5:['증명사진 띠 (4장)',1],P6:['물결 테두리 사진',4/5],
   P7:['필름 띠 (3장)',88/60],P8:['모서리 고정 사진',228/168],P9:['테이프 붙인 사진',3/4],P10:['슬라이드 마운트',86/64],P11:['엑스레이 필름',190/206],P12:['증명사진 (스테이플)',35/45]};
 const formOf = es => es?.form || {};
@@ -902,40 +902,51 @@ function sheet(p, z, mob, me){
     <div style="margin-top:${mob?z(18):'auto'};border-top:${z(2.5)} solid #1C1C1C;padding-top:${z(6)};display:flex;justify-content:space-between;gap:${z(12)};font-size:${z(8.5)}"><span>${TT('No. {id} / Maintained in accordance with the official guidelines for residential care records.',{id:esc(d.caseNo||'')})}</span><span style="white-space:nowrap">${TT('Section {n} / {total}',{n:pad(recSec+1),total:pad(SL.length)})}</span></div>`;
 }
 /* 인덱스 탭 T1~T8 (책상 좌표). 앞에 오는 탭(T3 · T7)은 서류 위에 그림 */
-const TAB_FRONT = new Set(['T3','T7']);
+/* 종이에 붙이는 탭(필름 팁, 스티커 색인, 반달 색인): 펼친 페이지의 탭 하나만 기록지 앞에, 나머지는 뒤 종이에 붙어 있음 */
+const TAB_LAYER = new Set(['T3','T6','T7']);
 /* 탭을 넓히거나 오른쪽으로 옮기면 탭 오른쪽 끝까지가 본문 칸에 들어오도록 전체 배율을 줄임 (기본 1292) */
-const tabSpan = (es, SL) => { if(TAB_FRONT.has(tabStyle(es))) return 1292; const sz=idxSize(es), mx=Math.max(0,...SL.map((_,k)=>tabAdj(es,k).x)); return Math.max(1292, 1140+mx+14+sz.w+(tabStyle(es)==='T8'?26:0)); };
-function tabsHTML(es, SL, z, ic){
-  const T=tabStyle(es), n=SL.length, sz=idxSize(es);
+const tabSpan = (es, SL) => { if(tabStyle(es)==='T3'||tabStyle(es)==='T7'){ const sw=idxSize(es).w/128, mx=Math.max(0,...SL.map((_,k)=>tabAdj(es,k).x-TAB_DEF_X[k%9])); return Math.max(1292, Math.ceil((tabStyle(es)==='T7'?1162+30*sw:1132+94*sw)+mx+14)); } const sz=idxSize(es), mx=Math.max(0,...SL.map((_,k)=>tabAdj(es,k).x)); return Math.max(1292, 1140+mx+14+sz.w+(tabStyle(es)==='T8'?26:0)); };
+function tabsHTML(es, SL, z, ic, part){
+  const T=tabStyle(es), n=SL.length, sz=idxSize(es), lk=es?.look||{};
   const step = (h, want) => n<=1 ? 0 : Math.min(want, (770-h)/(n-1));
-  const GT=[ic,'#D2DCD3','#DED3DC'], GN=['IDENTITY','CARE','HEALTH'], FL=['rgba(125,143,160,.5)','rgba(125,152,120,.45)','rgba(150,125,142,.45)'];
-  const btn = (k, on, style, inner, tint=true) => `<button type="button" role="tab" class="rec-tab rt-${T}" data-sec="${k}"${tint?' data-img="rec-index" data-tint':''} aria-selected="${on}" style="${style}">${inner}</button>`;
-  return SL.map((x,k)=>{ const on=k===recSec, ta=tabAdj(es,k), g=tabGroup(k,n), bg=on?'var(--paper)':ic, sh=`box-shadow:${z(1)} ${z(2)} ${z(2)} rgba(0,0,0,0.16)`;
+  /* 크기 설정은 기본값(폭 128, 높이 48, 글자 13)에 대한 비율로 모든 모양에 적용 */
+  const sw=sz.w/128, sh=sz.h/48, sf=sz.fs/13;
+  const rgba = (h,a) => { let m=String(h||'').replace('#',''); if(m.length===3) m=m.split('').map(c=>c+c).join(''); const v=parseInt(m,16)||0; return `rgba(${v>>16&255},${v>>8&255},${v&255},${a})`; };
+  const dark = h => { let m=String(h||'').replace('#',''); if(m.length===3) m=m.split('').map(c=>c+c).join(''); const v=parseInt(m,16)||0; return ((v>>16&255)*299+(v>>8&255)*587+(v&255)*114)/1000 < 140; };
+  /* 색: 인덱스 탭 색(첫 묶음), 두 번째 · 세 번째 묶음 색. 바꾸지 않았으면 시안 색 */
+  const icSet=String(ic).toUpperCase()!=='#D5DADF', c2=safeColor(lk.index2), c3=safeColor(lk.index3);
+  const GT=[ic, c2||'#D2DCD3', c3||'#DED3DC'], GN=['IDENTITY','CARE','HEALTH'];
+  const FL=[icSet?rgba(ic,.5):'rgba(125,143,160,.5)', c2?rgba(c2,.5):'rgba(125,152,120,.45)', c3?rgba(c3,.5):'rgba(150,125,142,.45)'];
+  const btn = (k, on, style, inner, tint=true, lab='') => `<button type="button" role="tab" class="rec-tab rt-${T}" data-sec="${k}" data-img="rec-index"${tint?' data-tint':''}${lab?` title="${lab}"`:''} aria-selected="${on}" style="${style}">${inner}</button>`;
+  return SL.map((x,k)=>{ const on=k===recSec; if((part==='back'&&on)||(part==='front'&&!on)) return ''; const ta=tabAdj(es,k), g=tabGroup(k,n), bg=on?'var(--paper)':ic, sh2=`box-shadow:${z(1)} ${z(2)} ${z(2)} rgba(0,0,0,0.16)`;
+    /* 가지런한 모양(필름 팁, 반달 색인)은 기본 위치·기울기에서 바꾼 만큼만 움직임 */
+    const dx=ta.x-TAB_DEF_X[k%9], dr=ta.r-TAB_DEF_R[k%9];
     const name=`<span data-fit style="font-family:var(--f-narrow);font-weight:700;font-size:${z(sz.fs)};letter-spacing:.04em;white-space:nowrap;max-width:100%;min-width:0">${x[1]}</span>`;
     if(T==='T2'){ const h=sz.h+10, top=Math.round(k*step(h,66)), ml=ta.x+(on?12:0);
       return btn(k,on,`left:${z(ml)};top:${z(top)};width:${z(sz.w-24)};height:${z(h)};transform:rotate(${ta.r}deg);padding:0 ${z(14)} 0 ${z(22)};flex-direction:row;align-items:center;justify-content:flex-start;gap:${z(8)};background-color:${bg};clip-path:polygon(0 0,86% 0,100% 24%,100% 76%,86% 100%,0 100%);filter:drop-shadow(${z(1)} ${z(1)} ${z(1)} rgba(0,0,0,.2))`,
         `<span style="font-family:var(--f-type);font-size:${z(sz.fs*.8)}">${String.fromCharCode(65+k)}</span>${name}`); }
-    if(T==='T3'){ const top=Math.round(k*step(26,52)+g*14);
-      return btn(k,on,`left:${z(on?-6:0)};top:${z(top)};width:${z(94)};height:${z(26)};padding:0 ${z(8)} 0 ${z(30)};justify-content:center;background:${FL[g]};${on?`outline:${z(1.2)} solid #1C1C1C;`:''}transform:rotate(${ta.r/3}deg)`,
-        `<span data-fit style="font-family:var(--f-type);font-size:${z(9)};letter-spacing:.06em;white-space:nowrap;max-width:100%;min-width:0;color:#1C1C1C">${x[1]}</span>`, false); }
-    if(T==='T4'){ const h=n<=9?84:64, top=Math.round(k*step(h,h+4)), ml=ta.x+(on?8:0), len=String(x[1]).replace(/<[^>]*>|&[a-z#0-9]+;/g,'x').length, fs=Math.min(10.5,(h-12)/(Math.max(1,len)*.8));
-      return btn(k,on,`left:${z(ml)};top:${z(top)};width:${z(on?66:58)};height:${z(h)};padding:${z(6)} ${z(5)} ${z(6)} ${z(26)};transform:rotate(${ta.r}deg);background-color:${bg};border-radius:0 ${z(4)} ${z(4)} 0;${sh};flex-direction:row;align-items:flex-start;gap:${z(2)}`,
-        `<span style="writing-mode:vertical-rl;font-family:var(--f-narrow);font-weight:700;font-size:${z(fs)};letter-spacing:.04em;white-space:nowrap;overflow:hidden;max-height:100%">${x[1]}</span><span style="font-family:var(--f-type);font-size:${z(8)}">${pad(k+1)}</span>`); }
-    if(T==='T5'){ const top=Math.round(k*step(34,58)), ml=ta.x+(on?6:0);
-      return btn(k,on,`left:${z(ml)};top:${z(top)};width:${z(on?sz.w:62)};height:${z(34)};padding:0 ${z(8)} 0 ${z(24)};transform:rotate(${ta.r}deg);background-color:${bg};border-radius:0 ${z(4)} ${z(4)} 0;${sh};flex-direction:row;align-items:center;justify-content:flex-start;gap:${z(8)}`,
-        `<span style="font-family:var(--f-narrow);font-weight:700;font-size:${z(15)}">${k+1}</span>${on?`<span data-fit style="font-family:var(--f-narrow);font-weight:700;font-size:${z(10.5)};white-space:nowrap;min-width:0">${x[1]}</span>`:''}`); }
-    if(T==='T6'){ const top=Math.round(k*step(40,64)), ml=ta.x+(on?8:0);
-      return btn(k,on,`left:${z(ml)};top:${z(top)};width:${z(sz.w-30)};height:${z(40)};padding:${z(5)} ${z(6)} ${z(5)} ${z(24)};transform:rotate(${ta.r}deg);background:rgba(255,255,255,${on?.6:.32});border:${z(1)} solid rgba(0,0,0,.2);border-left:none;border-radius:0 ${z(6)} ${z(6)} 0;box-shadow:${z(1)} ${z(2)} ${z(3)} rgba(0,0,0,.18), inset 0 0 0 ${z(1)} rgba(255,255,255,.5)`,
-        `<span style="display:flex;align-items:center;width:100%;height:100%;background:#FAFAF8;padding:0 ${z(6)};box-shadow:0 0 0 ${z(1)} rgba(0,0,0,.08)"><span data-fit style="font-family:var(--f-type);font-size:${z(10)};white-space:nowrap;min-width:0;max-width:100%">${x[1]}</span></span>`, false); }
-    if(T==='T7'){ const top=Math.round(18+k*step(40,54));
-      return btn(k,on,`left:${z(0)};top:${z(top)};width:${z(150)};height:${z(40)};padding:0;background:none;flex-direction:row;align-items:center;justify-content:flex-end`,
-        `<span style="font-family:var(--f-form);font-size:${z(7.5)};letter-spacing:.08em;color:${on?'#1C1C1C':'#7A7A7A'};margin-right:${z(8)};white-space:nowrap">${x[1]}</span><span style="flex:0 0 auto;width:${z(30)};height:${z(40)};border-radius:0 ${z(20)} ${z(20)} 0;background:${on?'#161616':'#6E7680'};color:#F4F4F1;display:flex;align-items:center;justify-content:center;font-family:var(--f-narrow);font-weight:700;font-size:${z(12)}">${k+1}</span>`, false); }
+    if(T==='T3'){ const w=94*sw, h=26*sh, top=Math.round(k*step(h,52*sh)+g*14);
+      return btn(k,on,`left:${z(dx-8+(on?-6:0))};top:${z(top)};width:${z(w)};height:${z(h)};padding:0 ${z(8*sw)} 0 ${z(30*sw)};justify-content:center;background:${FL[g]};${on?`outline:${z(1.2)} solid #1C1C1C;`:''}transform:rotate(${ta.r/3}deg)`,
+        `<span data-fit style="font-family:var(--f-type);font-size:${z(9*sf)};letter-spacing:.06em;white-space:nowrap;max-width:100%;min-width:0;color:#1C1C1C">${x[1]}</span>`, false); }
+    if(T==='T4'){ const h=(n<=9?84:64)*sh, wv=58*sw, top=Math.round(k*step(h,h+4)), ml=ta.x+(on?8:0), len=String(x[1]).replace(/<[^>]*>|&[a-z#0-9]+;/g,'x').length, fs=Math.min(10.5*sf,(h-12)/(Math.max(1,len)*.8));
+      return btn(k,on,`left:${z(ml)};top:${z(top)};width:${z(on?wv+8:wv)};height:${z(h)};padding:${z(6)} ${z(5)} ${z(6)} ${z(26*sw)};transform:rotate(${ta.r}deg);background-color:${bg};border-radius:0 ${z(4)} ${z(4)} 0;${sh2};flex-direction:row;align-items:flex-start;gap:${z(2)}`,
+        `<span style="writing-mode:vertical-rl;font-family:var(--f-narrow);font-weight:700;font-size:${z(fs)};letter-spacing:.04em;white-space:nowrap;overflow:hidden;max-height:100%">${x[1]}</span><span style="font-family:var(--f-type);font-size:${z(8*sf)}">${pad(k+1)}</span>`); }
+    if(T==='T5'){ const h=34*sh, top=Math.round(k*step(h,58*sh)), ml=ta.x+(on?6:0);
+      return btn(k,on,`left:${z(ml)};top:${z(top)};width:${z(on?sz.w:62*sw)};height:${z(h)};padding:0 ${z(8)} 0 ${z(24*sw)};transform:rotate(${ta.r}deg);background-color:${bg};border-radius:0 ${z(4)} ${z(4)} 0;${sh2};flex-direction:row;align-items:center;justify-content:flex-start;gap:${z(8)}`,
+        `<span style="font-family:var(--f-narrow);font-weight:700;font-size:${z(15*sf)}">${k+1}</span>${on?`<span data-fit style="font-family:var(--f-narrow);font-weight:700;font-size:${z(10.5*sf)};white-space:nowrap;min-width:0">${x[1]}</span>`:''}`); }
+    if(T==='T6'){ const h=40*sh, top=Math.round(k*step(h,64*sh)), ml=ta.x+(on?8:0), film=icSet?rgba(ic,on?.6:.32):`rgba(255,255,255,${on?.6:.32})`;
+      return btn(k,on,`left:${z(ml)};top:${z(top)};width:${z(sz.w-30)};height:${z(h)};padding:${z(5)} ${z(6)} ${z(5)} ${z(24*sw)};transform:rotate(${ta.r}deg);background:${film};border:${z(1)} solid rgba(0,0,0,.2);border-left:none;border-radius:0 ${z(6)} ${z(6)} 0;box-shadow:${z(1)} ${z(2)} ${z(3)} rgba(0,0,0,.18), inset 0 0 0 ${z(1)} rgba(255,255,255,.5)`,
+        `<span style="display:flex;align-items:center;width:100%;height:100%;background:#FAFAF8;padding:0 ${z(6)};box-shadow:0 0 0 ${z(1)} rgba(0,0,0,.08)"><span data-fit style="font-family:var(--f-type);font-size:${z(10*sf)};white-space:nowrap;min-width:0;max-width:100%">${x[1]}</span></span>`, false); }
+    /* 반달 색인: 종이 오른쪽 끝에서 밖으로 나온 반달 모양 탭 (필름 팁처럼 바깥에) */
+    if(T==='T7'){ const h=40*sh, w=30*sw, top=Math.round(18+k*step(h,54*sh)), col=on?'#161616':(icSet?ic:'#6E7680'), fg=dark(col)?'#F4F4F1':'#161616', lab=String(x[1]).replace(/<[^>]*>/g,'');
+      return btn(k,on,`left:${z(22+dx)};top:${z(top)};width:${z(w)};height:${z(h)};padding:0 ${z(4)} 0 0;border-radius:0 ${z(h/2)} ${z(h/2)} 0;background-color:${col};color:${fg};transform:rotate(${dr}deg);${sh2};flex-direction:row;align-items:center;justify-content:center`,
+        `<span style="font-family:var(--f-narrow);font-weight:700;font-size:${z(12*sf)}">${k+1}</span>`, !on && icSet, lab); }
     if(T==='T8'){ const h=Math.max(30,sz.h-12), top=Math.round(k*step(h,52)+g*18), ml=ta.x+(on?14:0), first=k===0||tabGroup(k-1,n)!==g;
-      return btn(k,on,`left:${z(ml)};top:${z(top)};width:${z(sz.w-6)};height:${z(h)};padding:0 ${z(8)} 0 ${z(30)};transform:rotate(${ta.r}deg);background-color:${on?'var(--paper)':GT[g]};border-radius:0 ${z(4)} ${z(4)} 0;${sh};flex-direction:row;align-items:center;justify-content:flex-start;gap:${z(8)}`,
-        `<span style="font-family:var(--f-type);font-size:${z(9)}">${pad(k+1)}</span>${name}`, g===0)
-        + (first?`<span aria-hidden="true" style="position:absolute;left:${z(sz.w+18)};top:${z(top+4)};writing-mode:vertical-rl;font-size:${z(8)};letter-spacing:.14em;color:var(--muted)">${GN[g]}</span>`:''); }
+      return btn(k,on,`left:${z(ml)};top:${z(top)};width:${z(sz.w-6)};height:${z(h)};padding:0 ${z(8)} 0 ${z(30*sw)};transform:rotate(${ta.r}deg);background-color:${on?'var(--paper)':GT[g]};border-radius:0 ${z(4)} ${z(4)} 0;${sh2};flex-direction:row;align-items:center;justify-content:flex-start;gap:${z(8)}`,
+        `<span style="font-family:var(--f-type);font-size:${z(9*sf)}">${pad(k+1)}</span>${name}`)
+        + (first?`<span aria-hidden="true" style="position:absolute;left:${z(ta.x+sz.w+18)};top:${z(top+4)};writing-mode:vertical-rl;font-size:${z(8*sf)};letter-spacing:.14em;color:var(--muted)">${GN[g]}</span>`:''); }
     /* T1 */ const ml=ta.x+(on?14:0), top=tabTop(k,n,sz.h);
-    return btn(k,on,`left:${z(ml)};top:${z(top)};width:${z(sz.w)};height:${z(sz.h)};transform:rotate(${ta.r}deg);padding:0 ${z(8)} 0 ${z(36*sz.w/128)};border-radius:0 ${z(5)} ${z(5)} 0;background-color:${bg};${sh};gap:${z(2)}`,
+    return btn(k,on,`left:${z(ml)};top:${z(top)};width:${z(sz.w)};height:${z(sz.h)};transform:rotate(${ta.r}deg);padding:0 ${z(8)} 0 ${z(36*sz.w/128)};border-radius:0 ${z(5)} ${z(5)} 0;background-color:${bg};${sh2};gap:${z(2)}`,
       `<span style="font-family:var(--f-type);font-size:${z(sz.fs*11/13)}">${pad(k+1)}</span>${name}`); }).join('');
 }
 /* 낱장 사진 P1~P12 (두 번째 사진 자리). 책상 좌표 */
@@ -1000,7 +1011,7 @@ function recDesk(p, me, es){
   const arr = arrange && arrange.id===p.id;
   const mv = k => ` data-mv="${k}"`, ms = k => mvStyle(es,k,z);
   const stk = stickers(es).map((s,i)=>({s,i})), back = stk.filter(x=>x.s.back).map(x=>stickerHTML(x.s,x.i,z)).join(''), front = stk.filter(x=>!x.s.back).map(x=>stickerHTML(x.s,x.i,z)).join('');
-  const SL=secList(d), tabs = tabsHTML(es, SL, z, ic), tabFront = TAB_FRONT.has(tabStyle(es));
+  const SL=secList(d), tabLayer = TAB_LAYER.has(tabStyle(es)), tabs = tabsHTML(es, SL, z, ic, tabLayer?'back':undefined), tabsFront = tabLayer ? tabsHTML(es, SL, z, ic, 'front') : '';
   const tapesN=(d.tapes||[]).length;
   /* 책상(폭 1194)과 오른쪽 인덱스 탭(1292까지)을 합친 폭이 본문 칸에 꼭 맞도록 --u 를 정함 → 폴더 왼쪽 = 본문 왼쪽 */
   return `<div class="lay-desk${arr?' arr':''}" style="padding:calc(clamp(48px,7vw,96px) - 44px) 0 40px;${lookVars(look)}"><div class="ustage" style="${tabSpan(es,SL)>1292?`--u:calc(min(1px, 100cqw / ${tabSpan(es,SL)}) * var(--scale))`:''}"><div class="stage" style="position:relative;width:${z(1194)};height:${z(990)}">
@@ -1011,9 +1022,9 @@ function recDesk(p, me, es){
   ${back}
   <div data-img="rec-under2" style="position:absolute;left:${z(640)};top:${z(106)};width:${z(540)};height:${z(764)};background:var(--und2,#DCE2E8);transform:rotate(1.7deg);box-shadow:${SH(z)}"></div>
   <div data-img="rec-under1" style="position:absolute;left:${z(630)};top:${z(98)};width:${z(540)};height:${z(764)};background:var(--und1,#E4E4E1);transform:rotate(-1.1deg);box-shadow:${SH(z)}"></div>
-  ${tabFront?'':`<div role="tablist" aria-label="Record items" style="position:absolute;left:${z(1140)};top:${z(100)};width:${z(152)};height:${z(770)}">${tabs}</div>`}
+  <div role="tablist" aria-label="Record items" style="position:absolute;left:${z(1140)};top:${z(100)};width:${z(152)};height:${z(770)}">${tabs}</div>
   <article data-img="rec-sheet" style="position:absolute;left:${z(622)};top:${z(92)};width:${z(540)};height:${z(764)};background:var(--paper);transform:rotate(0.5deg);box-shadow:${SH(z)};padding:${z(46)} ${z(34)} ${z(26)};color:#1C1C1C;font-family:var(--f-form);display:flex;flex-direction:column">${sheet(p,z,false,me)}</article>
-  ${tabFront?`<div role="tablist" aria-label="Record items" style="position:absolute;left:${z(tabStyle(es)==='T7'?1012:1132)};top:${z(100)};width:${z(160)};height:${z(770)};z-index:2">${tabs}</div>`:''}
+  ${tabLayer?`<div role="tablist" aria-label="Record items" style="position:absolute;left:${z(1140)};top:${z(100)};width:${z(200)};height:${z(770)};z-index:2">${tabsFront}</div>`:''}
   <div data-img="rec-clip"${mv('clip')} class="deco-all" aria-hidden="true" style="position:absolute;${ms('clip')};width:${z(78)};height:${z(56)}"><svg viewBox="0 0 78 56" style="display:block;width:100%;height:100%"><path d="M24 22 L18 2 M54 22 L60 2" stroke="#B5B5B1" stroke-width="3" fill="none" stroke-linecap="round"></path><path d="M18 2 h42" stroke="#B5B5B1" stroke-width="3" stroke-linecap="round"></path><path d="M8 22 h62 l-6 30 h-50 z" fill="#1A1A1A"></path><path d="M12 25 h54" stroke="#3B3B3B" stroke-width="2"></path></svg></div>
   <div data-img="rec-attach"${mv('attach')} style="position:absolute;${ms('attach')};width:${z(366)};height:${z(520)};background:var(--att,#F2F2EF);box-shadow:${SH(z)};padding:${z(20)} ${z(22)};color:#1C1C1C;font-family:var(--f-form)">
     <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:${z(2)} solid #1C1C1C;padding-bottom:${z(5)};font-size:${z(9)};letter-spacing:.08em"><b style="font-size:${z(10.5)}">ATTACHMENT A — IMAGE</b><span>${cn}</span></div>

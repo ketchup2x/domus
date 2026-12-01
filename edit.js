@@ -19,7 +19,7 @@ function panel({title, sub='', body, draw, bind, onSave, onCancel, onClose, onRe
   document.body.appendChild(w); panelEl=w; w._onClose=onClose;
   const b=$('.ed-b',w);
   const P = { el:$('.ed',w), body:b, orig:{}, ckOpen:null, msg:t=>{ const m=$('.msg',w); if(m) m.textContent=t||''; },
-    redraw:h=>{ const y=b.scrollTop; b.innerHTML=h ?? (draw?draw():''); bind&&bind(b, P); colorKit(b, P); imgHints(b); b.scrollTop=y; } };
+    redraw:h=>{ const y=b.scrollTop; b.innerHTML=h ?? (draw?draw():''); bind&&bind(b, P); colorKit(b, P); rangeKit(b); imgHints(b); b.scrollTop=y; } };
   w.addEventListener('change', e=>{ if(e.target.type==='color') pushRecent(e.target.value); }, true);
   /* 한 단계씩 되돌리기: 바꾸기 직전 상태를 쌓아 두고 하나씩 꺼냄 */
   const hist=[]; let lastT=0, lastEl=null; const unB=$('[data-un]',w);
@@ -41,6 +41,18 @@ function panel({title, sub='', body, draw, bind, onSave, onCancel, onClose, onRe
     try { await onSave(b, P); if(stay && panelEl===w){ btn.disabled=false; const t=new Date(); P.msg(`저장했습니다 · ${pad(t.getHours())}:${pad(t.getMinutes())}`); toast('저장했습니다.'); } else { closePanel(true); toast('저장했습니다.'); } } catch(err){ console.error(err); P.msg(err.message||String(err)); btn.disabled=false; } });
   P.redraw(body ?? (draw?draw():''));
   return P;
+}
+/* 슬라이더 옆 값: 눌러서 숫자를 바로 입력 (Enter 또는 칸을 벗어나면 적용, ↑↓ 한 칸, Shift+↑↓ 열 칸) */
+function rangeKit(root){
+  $$('input[type=range]', root).forEach(r=>{ const s=r.nextElementSibling; if(!s || s.tagName!=='SPAN' || s.dataset.rk) return;
+    s.dataset.rk='1'; s.classList.add('rk'); s.contentEditable='true'; s.spellcheck=false; s.inputMode='decimal'; s.setAttribute('role','spinbutton'); s.setAttribute('aria-label','값 입력'); s.title='눌러서 숫자 입력';
+    const fire = ch => { r.dispatchEvent(new Event('input',{bubbles:true})); if(ch) r.dispatchEvent(new Event('change',{bubbles:true})); };
+    const apply = () => { const v=parseFloat(String(s.textContent).replace(',','.').replace(/[^0-9.+-]/g,'')); if(isNaN(v)){ fire(false); return; } const st=r.step; r.step='any'; r.value=Math.min(+r.max,Math.max(+r.min,v)); fire(true); r.step=st; };
+    s.addEventListener('keydown', ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); s.blur(); }
+      else if(ev.key==='ArrowUp'||ev.key==='ArrowDown'){ ev.preventDefault(); const st=(+r.step||1)*(ev.shiftKey?10:1); r.value=Math.min(+r.max,Math.max(+r.min,+r.value+(ev.key==='ArrowUp'?st:-st))); fire(false); } });
+    s.addEventListener('blur', apply);
+    s.addEventListener('focus', ()=>{ const sel=getSelection(), rg=document.createRange(); rg.selectNodeContents(s); sel.removeAllRanges(); sel.addRange(rg); });
+  });
 }
 /* 색 고르기 도우미: 색 칸 옆 ▾ 를 누르면 원래 색 · 최근에 고른 색 · 팔레트가 나옴 */
 const RECENT_KEY = 'domus-recent-colours';
@@ -471,15 +483,15 @@ const stkInput = (holder, t) => { if(!holder.stk) return; holder.stk[t.dataset.s
 
 /* ================= 8-3) 꾸미기 (자기 고아) =================
    고치는 동안 p._preview 에 작업본을 두고 화면에 바로 보여 줌. 저장하면 고아 기록(또는 연동된 부분은 등록자 데이터)에 씀 */
-const LOOK_COLOURS = [['folder','폴더'],['index','인덱스 탭'],['label','폴더 탭 라벨'],['paper','기록지, 녹취록 종이'],['attach','첨부 종이'],['card','색인 카드'],['under1','뒤 종이 1'],['under2','뒤 종이 2'],['tag','꼬리표'],['accent','도장 (빨간색)'],['stamp2','도장 (파란색, 고아원)'],['ink','손글씨 색']];
-const LOOK_DEF = {folder:'#B5B8B6',index:'#D5DADF',label:'#F6F6F4',paper:'#F4F4F1',attach:'#F2F2EF',card:'#FAFAF8',under1:'#E4E4E1',under2:'#DCE2E8',tag:'#E8E8E5',accent:'#8E2A20',stamp2:'#2B3E8C',ink:'#1C1C1C'};
+const LOOK_COLOURS = [['folder','폴더'],['index','인덱스 탭'],['index2','인덱스 탭 두 번째 묶음'],['index3','인덱스 탭 세 번째 묶음'],['label','폴더 탭 라벨'],['paper','기록지, 녹취록 종이'],['attach','첨부 종이'],['card','색인 카드'],['under1','뒤 종이 1'],['under2','뒤 종이 2'],['tag','꼬리표'],['accent','도장 (빨간색)'],['stamp2','도장 (파란색, 고아원)'],['ink','손글씨 색']];
+const LOOK_DEF = {folder:'#B5B8B6',index:'#D5DADF',index2:'#D2DCD3',index3:'#DED3DC',label:'#F6F6F4',paper:'#F4F4F1',attach:'#F2F2EF',card:'#FAFAF8',under1:'#E4E4E1',under2:'#DCE2E8',tag:'#E8E8E5',accent:'#8E2A20',stamp2:'#2B3E8C',ink:'#1C1C1C'};
 const LOOK_FONTS = [['fType','f-type','기재 내용'],['fHand','f-hand','손글씨'],['fNarrow','f-narrow','제목, 라벨'],['fForm','f-form','양식']];
 let custTab = 'file', custEl = 'print2';
 /* 파일 페이지 요소: mv=옮길 수 있는 물건 키, img=교체 이미지, col=색, fe=글꼴 적용 대상(data-img) */
 const EL_LIST = [['print2','두 번째 사진'],['index','인덱스 탭'],['tag','꼬리표'],['card','색인 카드'],['cassette','카세트'],['attach','첨부 종이'],['sheet','기록지'],['under','뒤 종이'],['clip','바인더 클립']];
 const ELS = {
   print2:{mv:'print2', img:['rec-print2'], fe:'rec-print2'},
-  index:{img:['rec-index'], col:['index'], fe:'rec-index'},
+  index:{img:['rec-index'], col:['index','index2','index3'], fe:'rec-index'},
   tag:{mv:'tag', img:['rec-tag'], col:['tag'], fe:'rec-tag'},
   card:{mv:'card', img:['rec-card'], col:['card'], fe:'rec-card'},
   cassette:{mv:'cassette'},
@@ -509,7 +521,7 @@ function customise(p){
   const colRow = ([k,l]) => { const v=safeColor(look()[k]); return `<div class="var${v?' set':''}"><span>${l}</span><input type="color" data-lc="${k}" value="${v||LOOK_DEF[k]}">${v?`<button class="lk" data-lr="${k}">되돌리기</button>`:'<span class="lk" style="text-decoration:none;color:#B0B0B0">—</span>'}</div>`; };
   const imgSlot = (k,label) => { const src=safeSrc(work.images[k]); return `<div class="slot"><span class="thumb" style="${src?`background-image:url('${esc(src)}')`:''}"></span><span>${esc(K(label))}<br><span style="color:#8A8A8A;font-size:10.5px">${src?'이미지 사용 중':IMG(k)?'관리자 지정 이미지':'기본 모양'}</span><br><span style="color:#8A8A8A;font-size:10px" data-hint="${esc(k)}"></span></span><span style="display:flex;flex-wrap:wrap;gap:4px 10px"><button class="lk" data-up="${k}">${src?'바꾸기':'올리기'}</button>${src?`<button class="lk" data-rc="${k}">다시 자르기</button><button class="lk" data-rm="${k}">지우기</button>`:''}</span></div>`; };
   const linked = g => links[g] ? '<p class="help" style="color:#161616">↔ 연동 중: 연동된 다른 캐릭터에도 함께 적용됩니다.</p>' : '';
-  const IDX_BLOCK = () => { const L=lay(); return `<h5>인덱스 탭 크기, 위치</h5><p class="help">가로 위치 값이 클수록 탭이 오른쪽으로 나옵니다. 바꾸지 않은 값은 관리자 기본값을 따릅니다.</p>
+  const IDX_BLOCK = () => { const L=lay(); return `<h5>인덱스 탭 크기, 위치</h5><p class="help">가로 위치 값이 클수록 탭이 오른쪽으로 나옵니다. 바꾸지 않은 값은 관리자 기본값을 따릅니다. 오른쪽 숫자를 누르면 값을 직접 입력할 수 있습니다.</p>
       ${IDX_SZ.map(([k,l,,lo,hi,st])=>{ const v=idxSize(work)[k], set=(L.tabSize||{})[k]!==undefined; return `<div class="var${set?' set':''}"><span>${l}</span><input type="range" data-tsz="${k}" min="${lo}" max="${hi}" step="${st}" value="${v}"><span>${v}</span></div>`; }).join('')}
       <div style="display:flex;gap:14px;margin:6px 0 6px"><button class="lk" data-tbmix>↻ 무작위 배치</button>${Object.keys(L.tabs||{}).length||Object.keys(L.tabSize||{}).length?'<button class="lk" data-tbreset>모두 초기화</button>':''}</div>
       ${secList(p.data).map((x,k)=>{ const a=tabAdj(work,k), set=!!(L.tabs||{})[k]; return `<div class="item"><div class="item-h"><span>${pad(k+1)} ${esc(x[1])}</span>${set?`<button class="lk" data-tbr="${k}">되돌리기</button>`:''}</div>
