@@ -575,3 +575,61 @@ a.wr-lt:hover{text-decoration:underline}
 
 .ed .rk{min-width:38px;padding:1px 3px;border-bottom:1px solid #B0B0AE;cursor:text;text-align:right;font-variant-numeric:tabular-nums}.ed .rk:focus{outline:1px solid #161616;outline-offset:1px;background:#fff}
 .ed .tools button:disabled{opacity:.25;cursor:default}
+
+/* 스크립트 본문: 조건별 문장, 성별 낱말, 결과, 글자 꾸밈, NEEDS 목록 */
+.vr{margin:14px 0;max-width:72ch;border-left:2px solid var(--line);padding-left:14px;display:flex;flex-direction:column;gap:12px}
+.vr-c{font-family:var(--f-mono);font-size:11px;color:var(--muted);margin-bottom:3px}
+.vr-t{white-space:pre-wrap}
+.vr-who{font-weight:600}
+.alt{text-decoration:underline dotted;text-decoration-color:var(--faint);text-underline-offset:3px}
+.rs{display:inline-block;margin-left:8px;font-family:var(--f-mono);font-size:.86em;white-space:nowrap;color:var(--accent)}
+.rs::before{content:'| ';color:var(--faint)}
+.rs[data-s="-"]{color:#2E6B3A}
+.dx-red{color:#B3261E}.dx-green{color:#2E7D32}.dx-blue{color:#1F5FAF}.dx-purple{color:#7B3FA0}.dx-pink{color:#C2185B}.dx-teal{color:#00796B}.dx-gold{color:#A87A00}.dx-grey{color:var(--muted)}
+.dx-bold{font-weight:700}.dx-italic{font-style:italic}
+.dx-sway,.dx-jitter{display:inline-block}
+.dx-sway{animation:dxSway 3.2s ease-in-out infinite;transform-origin:50% 80%}
+.dx-jitter{animation:dxJitter .32s steps(2,end) infinite}
+.dx-spiral{animation:dxGlow 2.6s ease-in-out infinite}
+@keyframes dxSway{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(1px) rotate(.8deg)}75%{transform:translateX(-1px) rotate(-.8deg)}}
+@keyframes dxJitter{0%{transform:translate(0,0)}25%{transform:translate(.5px,-.4px)}50%{transform:translate(-.4px,.5px)}75%{transform:translate(.4px,.3px)}}
+@keyframes dxGlow{0%,100%{text-shadow:0 0 0 transparent}50%{text-shadow:0 0 6px currentColor}}
+@media (prefers-reduced-motion:reduce){.dx-sway,.dx-jitter,.dx-spiral{animation:none}}
+.nd-w{grid-column:1/-1;display:flex;gap:8px;align-items:baseline}
+.nd,.nd ul{margin:0;padding:0;list-style:none}
+.nd>li{padding:1px 0}
+.nd>li::before{content:'– ';color:var(--faint)}
+.nd ul{padding-left:2ch}
+.nd ul li::before{content:'· ';color:var(--faint)}
+.pl-n{flex:0 0 auto;color:var(--muted)}
+.pl-b{flex:1 1 24ch;min-width:0}
+.pl-cs{display:block;font-size:11px;color:var(--muted);margin-bottom:2px}
+.pl-cs .pl-cond{font-weight:400}
+.pl-opt .pl-t{color:#2F5DA8}
+.pl-opt.seen .pl-t{color:var(--muted)}
+/* 글 안 갈래 (조건별, 무작위, 공통 문구): 첫 번째 말만 보이고, 누르면 모두 펼침 */
+.ch{position:relative;display:inline;border-bottom:1px dashed var(--faint);cursor:pointer;outline:none}
+.ch-n{display:inline-block;margin-left:2px;font-family:var(--f-mono);font-size:9px;line-height:1;vertical-align:super;color:var(--muted)}
+.ch-r .ch-n::before{content:'~'}
+.ch-p .ch-v::before{content:'¶ ';color:var(--faint)}
+.ch-l{display:none;position:absolute;left:0;top:calc(100% + 4px);z-index:30;min-width:min(26ch,70vw);max-width:min(52ch,80vw);padding:8px 10px;background:var(--paper);border:1px solid var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:normal;font-size:.95em;line-height:1.5;cursor:auto}
+.ch:focus>.ch-l,.ch:focus-within>.ch-l{display:flex;flex-direction:column;gap:6px}
+.ch-h{font-family:var(--f-mono);font-size:10px;letter-spacing:.08em;color:var(--muted)}
+.ch-i{display:flex;flex-direction:column}
+.ch-c{font-family:var(--f-mono);font-size:10px;color:var(--muted)}
+.ch-l .ch{border-bottom-style:dotted}
+.rl{margin:6px 0;max-width:72ch}
+.rl .vr-c{display:block}
+.rl .rs:first-of-type{margin-left:0}
+.ins{margin:12px 0;padding:8px 12px;border:1px dashed var(--faint);max-width:72ch;font-size:.95em}
+
+/* 게임 글자 색 이름 그대로 */
+.dx-lewd{color:#E04880}.dx-lblue{color:#3A86C8}.dx-orange,.dx-tangerine{color:#D97400}.dx-yellow{color:#B8960B}.dx-brown{color:#4C2217}.dx-forest-green{color:#058D05}.dx-black{color:#7A7A7A}
+.dx-meek{color:#C44B8B}.dx-brat{color:#B75D41}.dx-sub{color:#AA4BC8}.dx-def{color:#D20000}.dx-narration{font-style:italic;color:#7A7A7A}
+/* 스크립트 목록 작은 표시: (주요 NPC) · mentioned */
+.ev-tg{font-size:.78em;color:var(--muted);font-weight:400;letter-spacing:.02em;white-space:nowrap}
+.ev-m{font-style:italic}
+.ev-e{color:#B4532A;font-weight:600}
+/* 조건·맥락 안의 장면 이름: 누르면 그 스크립트로 */
+.lk.scn{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
+.lk.scn:hover{text-decoration-style:solid}

@@ -983,17 +983,17 @@ Bailey's door opens.
 → @Bailey's office`;
 function parseScenes(txt){
   const head={}, scenes=[]; let cur=null, buf=[];
-  const HK={title:'title','제목':'title',group:'grp','묶음':'grp',summary:'summary','개요':'summary',cast:'chars','등장인물':'chars',where:'where','장소':'where',when:'when','시간':'when',needs:'needs','조건':'needs',passage:'passage'};
+  const HK={title:'title','제목':'title',group:'grp','묶음':'grp',summary:'summary','개요':'summary',cast:'chars','등장인물':'chars',where:'where','장소':'where',when:'when','시간':'when',needs:'needs','조건':'needs',passage:'passage',place:'place',lead:'lead',mentioned:'ment',order:'gord',event:'ev'};
   const ENDK={'다음 장면으로':'next','next':'next','하나 고르기':'pick','pick':'pick','모두 보기':'all','all':'all','조건별 결과':'cond','조건':'cond','cond':'cond','끝':'end','end':'end'};
-  const target = t => { t=String(t||'').trim(); if(!t || /^(끝|end)$/i.test(t)) return {to:''}; if(t[0]==='@') return {to:'@', toName:t.slice(1).trim()}; return {to:t.replace(/^#\s*/,'')}; };
+  const target = t => { t=String(t||'').trim(); if(!t || /^(끝|end)$/i.test(t)) return {to:''}; if(t[0]==='@') return {to:'@', toName:t.slice(1).trim()}; if(t[0]==='!') return {to:'!', toName:t.slice(1).trim()}; return {to:t.replace(/^#\s*/,'')}; };
   const flush = () => { if(cur) cur.text=buf.join('\n').replace(/^\n+|\n+$/g,''); buf=[]; };
   const parts = l => { let rest=l, cond=[], res=[], m; const arrow=rest.match(/\s*(?:→|->)\s*([^→]*)$/); let tg={to:''}; if(arrow){ tg=target(arrow[1]); rest=rest.slice(0,arrow.index); }
-    while((m=rest.match(/^\s*\[([^\]]+)\]/))){ const c=parseCond(m[1]); if(c) cond.push(c); rest=rest.slice(m[0].length); }
+    while((m=rest.match(/^\s*(?:\[([^\]]+)\]|⟦([^⟧]*)⟧)/))){ const c=m[2]!=null?{code:m[2].trim()}:parseCond(m[1]); if(c) cond.push(c); rest=rest.slice(m[0].length); }
     while((m=rest.match(/\s*\(([^()]*[+-][^()]*)\)\s*$/))){ res=parseRes(m[1]).concat(res); rest=rest.slice(0,m.index); }
     return {text:rest.trim(), cond, res, ...tg}; };
   for(const raw of String(txt).replace(/\r\n?/g,'\n').split('\n')){ const l=raw.replace(/\s+$/,''); let m;
     if((m=l.match(/^#\s*([^\s(]+)\s*(.*?)\s*(?:\(([^)]+)\))?\s*$/))){ flush(); cur={id:m[1], title:m[2]||'', text:'', end:'', choices:[], outs:[], next:''}; if(m[3]&&ENDK[m[3].trim()]) cur.end=ENDK[m[3].trim()]; scenes.push(cur); continue; }
-    if(!cur && !scenes.length && (m=l.match(/^([A-Za-z가-힣]+)\s*:\s*(.*)$/)) && HK[m[1].toLowerCase()]){ const k=HK[m[1].toLowerCase()]; head[k]= k==='chars' ? m[2].split(/[,，]/).map(x=>x.trim()).filter(Boolean) : m[2].trim(); continue; }
+    if(!cur && !scenes.length && (m=l.match(/^([A-Za-z가-힣]+)\s*:\s*(.*)$/)) && HK[m[1].toLowerCase()]){ const k=HK[m[1].toLowerCase()]; head[k]= (k==='chars'||k==='ment') ? m[2].split(/[,，]/).map(x=>x.trim()).filter(Boolean) : m[2].trim(); continue; }
     if(!cur && l.trim()){ cur={id:'1', title:'', text:'', end:'', choices:[], outs:[], next:''}; scenes.push(cur); }
     if(!cur) continue;
     if((m=l.match(/^>\s*(.*)$/))){ const p=parts(m[1]); cur.choices.push({text:p.text, cond:p.cond, res:p.res, to:p.to, toName:p.toName||''}); continue; }
@@ -1006,10 +1006,10 @@ function parseScenes(txt){
 }
 function scenesToText(row, lang){ const g=v=>isLV(v)?String(v[lang]??''):String(v??''), h=row.head||{}, out=[];
   [['Title',g(h.title)],['Group',row.grp||''],['Summary',g(h.summary)],['Cast',(h.chars||[]).join(', ')],['Where',g(h.where)],['When',g(h.when)],['Needs',g(h.needs)],['Passage',g(h.passage)]].forEach(([k,v])=>{ if(String(v).trim()) out.push(`${k}: ${v}`); });
-  const tg=(to,name)=> !to ? '끝' : to[0]==='@' ? '@'+(name||'') : to;
+  const tg=(to,name)=> !to ? '끝' : to[0]==='@' ? '@'+(name||'') : to[0]==='!' ? '!'+(name||'') : to;
   (row.body?.scenes||[]).forEach(sc=>{ const end=sceneEnd(sc); out.push('', `# ${sc.id}${sc.title?' '+g(sc.title):''}${end==='all'||end==='cond'?` (${end==='all'?'모두 보기':'조건별 결과'})`:''}`); if(g(sc.text)) out.push(g(sc.text));
-    if(end==='pick'||end==='all') (sc.choices||[]).forEach(c=>out.push(`> ${(c.cond||[]).map(x=>'['+condTxt(x)+'] ').join('')}${g(c.text)}${(c.res||[]).length?' ('+c.res.map(resTxt).join(' ')+')':''} → ${tg(c.to,c.toName)}`));
-    if(end==='cond') (sc.outs||[]).forEach(c=>out.push(`? ${(c.cond||[]).map(x=>'['+condTxt(x)+'] ').join('')}${(c.res||[]).length?'('+c.res.map(resTxt).join(' ')+') ':''}→ ${tg(c.to,c.toName)}`));
+    if(end==='pick'||end==='all') (sc.choices||[]).forEach(c=>out.push(`> ${(c.cond||[]).map(x=>condSrc(x)+' ').join('')}${g(c.text)}${(c.res||[]).length?' ('+c.res.map(resTxt).join(' ')+')':''} → ${tg(c.to,c.toName)}`));
+    if(end==='cond') (sc.outs||[]).forEach(c=>out.push(`? ${(c.cond||[]).map(x=>condSrc(x)+' ').join('')}${(c.res||[]).length?'('+c.res.map(resTxt).join(' ')+') ':''}→ ${tg(c.to,c.toName)}`));
     if((end==='next'||end==='all') && sc.next) out.push(`→ ${tg(sc.next,sc.nextName)}`); });
   return out.join('\n').trim(); }
 
@@ -1029,12 +1029,88 @@ const linksOf = row => { const s=new Set(); (row.body?.scenes||[]).forEach(sc=>{
 
 pages.write = async (id, sub) => {
   if(!isAdmin()){ toLogin(); return; }
+  if(id==='bulk') return writeBulk();
   const list=npcsRaw(), k=(id==='new'||id===undefined||id===''||isNaN(+id)||!list[+id]) ? -1 : +id;
   if(k>=0 && sub && sub.startsWith('qa-')) return writeQa(k, sub.slice(3));
   if(k>=0 && sub) return writeScript(k, sub);
   return writeNpc(k);
 };
 
+/* 여러 편 한 번에: ===== 로 나눈 블록마다 스크립트(# 장면) 또는 Q&A(Q:). NPC: 줄은 다음 블록에도 이어짐 */
+function bulkParse(txt){
+  const blocks=String(txt).replace(/\r\n?/g,'\n').split(/^={5,}\s*$/m); let npc=''; const out=[];
+  blocks.forEach((b,bi)=>{ if(!b.trim()) return; const m=b.match(/^\s*NPC\s*:\s*(.+)$/mi); if(m) npc=m[1].trim();
+    const body=b.replace(/^\s*NPC\s*:.*$/mi,'');
+    const isQa=/^\s*(Q|질문)\s*\d*\s*:/mi.test(body) && !/^#\s*\S/m.test(body);
+    if(isQa){ const p=parseQa(body); out.push({n:bi+1, npc, kind:'qa', p, title:String(p.steps[0]?.q||'').split('\n')[0], ok:p.steps.length>0}); }
+    else { const p=parseScenes(body), place=String(p.head.place||'').trim(); out.push({n:bi+1, npc:place?'':npc, place, kind:'script', p, title:p.head.title||'', ok:!!(p.head.title&&p.scenes.length)}); } });
+  return out; }
+const sameName = (x, nm) => [L(x.name,'en'),L(x.name,'ko')].some(v=>String(v||'').trim().toLowerCase()===String(nm||'').trim().toLowerCase());
+function writeBulk(){
+  const W = (writeWork && writeWork.key==='bulk') ? writeWork : (writeWork={key:'bulk', txt:'', items:null, over:true, busy:false});
+  const npcs=npcsRaw();
+  const items=W.items||[], bad=items.filter(x=>!x.ok||(!x.npc&&!x.place)), newN=[...new Set(items.filter(x=>x.npc&&!x.place&&!npcs.some(n=>sameName(n,x.npc))).map(x=>x.npc))];
+  const big=W.txt.length>1500000;
+  const f = mount('script','wr-page', `${header('script')}<main class="mainw">
+    <div class="crumb"><span><a href="#${viewNow}" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}BULK\\</span>${wrLang()}</div>
+    <div class="wr">
+      <p class="wr-help">스크립트와 Q&amp;A를 여러 편 한 번에 넣습니다. 편마다 <b>=====</b> 줄로 나누고, 첫 편에 <b>NPC:</b> 줄을 씁니다. NPC: 줄은 다음 NPC: 줄이 나올 때까지 이어집니다. 지금 쓰는 언어(${EDL==='ko'?'한국어':'English'}) 칸에 들어갑니다.</p>
+      <label class="wr-help"><input type="file" data-bfile accept=".md,.txt,text/plain" multiple> 파일에서 불러오기 (여러 개 가능)</label>
+      ${big?`<p class="wr-help">불러온 글: ${(W.txt.length/1e6).toFixed(1)}MB (너무 길어 화면에는 안 띄움) <button type="button" class="btn ghost" data-bclr>비우기</button></p>`:`<textarea class="wr-ta" data-btxt rows="14" style="overflow:auto;max-height:50vh" placeholder="NPC: Bailey&#10;Title: …&#10;# 1&#10;…&#10;=====&#10;Title: …">${esc(W.txt)}</textarea>`}
+      <label class="wr-help"><input type="checkbox" data-bover ${W.over?'checked':''}> 같은 NPC에 제목이 같은 스크립트가 있으면 덮어쓰기 (끄면 새로 추가)</label>
+      ${W.items?`<h3 class="wr-h">읽은 결과: 스크립트 ${items.filter(x=>x.kind==='script').length}편, Q&amp;A ${items.filter(x=>x.kind==='qa').length}편</h3>
+        ${newN.length?`<p class="wr-help">없는 NPC라 새로 만듭니다: ${newN.map(esc).join(', ')}</p>`:''}
+        ${bad.length?`<p class="wr-help" style="color:var(--accent)">저장하지 않는 블록 ${bad.length}개: ${bad.slice(0,30).map(x=>`${x.n}번(${!x.npc&&!x.place?'NPC·장소 없음':x.kind==='qa'?'질문 없음':'제목이나 # 장면 없음'})`).join(', ')}${bad.length>30?' …':''}</p>`:''}
+        <div class="wr-help" style="max-height:40vh;overflow:auto;border-top:1px solid var(--line)">${items.map(x=>`<div style="display:grid;grid-template-columns:5ch 14ch 5ch minmax(0,1fr) auto;gap:8px;padding:3px 0;border-bottom:1px dotted var(--line)${x.ok&&(x.npc||x.place)?'':';opacity:.5'}"><span>${x.n}</span><span>${esc(x.place?'@'+x.place:(x.npc||'—'))}</span><span>${x.kind==='qa'?'Q&amp;A':''}</span><span>${esc(x.title||'(제목 없음)')}</span><span>${x.kind==='script'?x.p.scenes.length+'장면':x.p.steps.length+'문답'}</span></div>`).join('')}</div>`:''}
+    </div>
+    <div class="wr-bar"><span class="wr-msg" role="status"></span><button type="button" class="btn ghost" data-bread>읽어 보기</button><button type="button" class="btn" data-bsave ${W.items&&items.length>bad.length&&!W.busy?'':'disabled'}>모두 저장</button></div></main>`);
+  const msg = t => writeMsg(f,t);
+  $('[data-wback]',f).onclick=e=>{ e.preventDefault(); writeWork=null; location.hash='#'+viewNow; };
+  $('[data-btxt]',f)?.addEventListener('input',e=>{ W.txt=e.target.value; W.items=null; });
+  $('[data-bclr]',f)?.addEventListener('click',()=>{ W.txt=''; W.items=null; writeBulk(); });
+  $('[data-bover]',f).onchange=e=>{ W.over=e.target.checked; };
+  $$('[data-wl]',f).forEach(b=>b.onclick=()=>{ EDL=b.dataset.wl; writeBulk(); });
+  $('[data-bfile]',f).onchange=async e=>{ const fs=[...e.target.files]; const ts=await Promise.all(fs.map(x=>x.text())); W.txt=(W.txt.trim()?W.txt.replace(/\s+$/,'')+'\n=====\n':'')+ts.map(t=>t.trim()).join('\n=====\n'); W.items=bulkParse(W.txt); writeBulk(); };
+  $('[data-bread]',f).onclick=()=>{ if($('[data-btxt]',f)) W.txt=$('[data-btxt]',f).value; if(!W.txt.trim()){ msg('붙여넣을 글이 없습니다.'); return; } W.items=bulkParse(W.txt); writeBulk(); };
+  $('[data-bsave]',f).onclick=async e=>{ const btn=e.currentTarget, todo=items.filter(x=>x.ok&&(x.npc||x.place)); if(!todo.length) return;
+    W.busy=true; btn.disabled=true; let done=0; const fail=[];
+    try {
+      { const strip=({events, ...y})=>y, used=[...new Set(todo.map(x=>x.npc))];
+        if(newN.length || npcsRaw().some(x=>!x.id && used.some(nm=>sameName(x,nm)))){ const l=npcsRaw().map(x=>(!x.id && used.some(nm=>sameName(x,nm)))?{...x, id:newNpcId()}:x).map(strip); newN.forEach(nm=>l.push(strip({...blankNpc(), id:newNpcId(), name:LSet('',EDL,nm)}))); const old=S.npcs; S.npcs=l; try { await saveSettings(); } catch(x){ S.npcs=old; throw x; } } }
+      const list=npcsRaw(), npcOf=nm=>list.find(x=>sameName(x,nm));
+      const cache={}, rowsOf=async (id,kind)=>{ const key=kind+':'+id; if(!cache[key]) cache[key]=kind==='qa'?await api.qaList(id).catch(()=>[]):await api.scriptList(id).catch(()=>[]); return cache[key]; };
+      const t=scrTags(); let dirty=false; const addT=(arr,v)=>{ v=String(v||'').trim(); if(v && !arr.some(x=>x.toLowerCase()===v.toLowerCase())){ arr.push(v); dirty=true; } };
+      const low = v => String(v||'').trim().toLowerCase(), shapeFail=[];
+      for(const it of todo){ const n=it.place?{id:'place:'+it.place, name:it.place}:npcOf(it.npc); if(!n?.id){ fail.push(it.n); continue; }
+        try {
+          const rows=await rowsOf(n.id, it.kind), last=rows[rows.length-1];
+          if(it.kind==='script'){ const p=it.p, h={title:'',summary:'',where:'',when:'',needs:'',passage:'',chars:[]};
+            for(const kk of ['title','summary','where','when','needs','passage']) if(p.head[kk]!==undefined) h[kk]=LSet('',EDL,p.head[kk]);
+            if(p.head.chars) h.chars=p.head.chars;
+            if(it.place){ h.place=it.place; if(p.head.lead) h.lead=p.head.lead; if(p.head.ment) h.ment=p.head.ment; if(p.head.ev) h.ev=String(p.head.ev); if(p.head.gord!==undefined && p.head.gord!=='') h.gord=/=/.test(String(p.head.gord))?String(p.head.gord):+p.head.gord; }
+            const same=W.over?(rows.find(r=>p.head.passage && low(L(r.head?.passage,'en'))===low(p.head.passage)) || rows.find(r=>low(L(r.head?.title,'en'))===low(p.head.title) || low(L(r.head?.title,'ko'))===low(p.head.title))):null;
+            let merged=false, body={scenes:p.scenes.map(x=>({...x, title:x.title?LSet('',EDL,x.title):'', text:LSet('',EDL,x.text), choices:x.choices.map(c=>({...c, text:LSet('',EDL,c.text)}))}))};
+            if(same){ /* 같은 스크립트를 다른 언어로 올리면 그 언어 칸만 채우고 나머지 언어는 그대로 둠 */
+              const old=(await api.scriptGet(same.id).catch(()=>null))||{}, os=old.body?.scenes||[], ns=p.scenes;
+              const shape=os.length===ns.length && os.every((o,i)=>(o.choices||[]).length===(ns[i].choices||[]).length);
+              if(shape){ body={scenes:os.map((o,i)=>{ const x=ns[i]; return {...o, title:x.title?LSet(o.title||'',EDL,x.title):(o.title||''), text:LSet(o.text||'',EDL,x.text), choices:(o.choices||[]).map((c,j)=>({...c, text:LSet(c.text||'',EDL,x.choices[j].text)}))}; })};
+                const oh=old.head||same.head||{}; for(const kk of ['title','summary','where','when','needs']) if(p.head[kk]!==undefined) h[kk]=LSet(oh[kk]||'',EDL,p.head[kk]); if(oh.passage) h.passage=oh.passage; for(const kk of ['chars','lead','ment','gord','ev','place']) if(oh[kk]!==undefined) h[kk]=oh[kk]; merged=true; }
+              else if(EDL!=='en'){ shapeFail.push(p.head.title); continue; } }
+            const row={id:same?same.id:null, npc:n.id, grp:merged?same.grp:(it.place?(p.head.grp||''):(p.head.grp||same?.grp||last?.grp||'EVENTS')).toUpperCase(), ord:same?same.ord:(last?last.ord:0)+1, head:h,
+              body, links:[]};
+            row.links=linksOf(row); row.find=findText(row, L(n.name));
+            row.body.scenes.forEach(x=>[...(x.choices||[]),...(x.outs||[])].forEach(c=>{ (c.cond||[]).forEach(z=>addT(t.cond,z.n)); (c.res||[]).forEach(z=>addT(t.res,z.n)); })); (h.chars||[]).forEach(z=>addT(t.cast,z));
+            const id=await api.saveScript(auth.pw, row); if(!same) rows.push({...row, id}); scrDrop(n.id); }
+          else { const p=it.p, row={id:null, npc:n.id, grp:(p.head.grp||last?.grp||'').toUpperCase(), ord:(last?last.ord:0)+1, head:{tags:p.head.tags||[]}, body:{steps:p.steps.map(x=>({q:LSet('',EDL,x.q), a:LSet('',EDL,x.a)}))}};
+            row.find=qaFindText(row, n.name); (row.head.tags||[]).forEach(v=>addT(t.qa,v));
+            const id=await api.saveQa(auth.pw, row); rows.push({...row, id}); qaDrop(n.id); }
+          done++;
+        } catch(x){ console.warn(x); fail.push(it.n); }
+        if(done%5===0) msg(`저장 중… ${done} / ${todo.length}`); }
+      if(dirty){ const old=S.scriptTags; S.scriptTags=t; try { await saveSettings(); } catch(x){ S.scriptTags=old; console.warn(x); } }
+      msg(`${done}편 저장했습니다.${fail.length?` 실패 ${fail.length}편: ${fail.slice(0,20).join(', ')}번`:''}${shapeFail.length?` 장면이나 선택지 수가 영문과 달라 저장하지 않은 것 ${shapeFail.length}편: ${shapeFail.slice(0,10).join(', ')}`:''}`);
+    } catch(x){ msg(x.message); } finally { W.busy=false; btn.disabled=false; } };
+}
 async function writeNpc(k){
   const list=npcsRaw(), isNew=k<0, key=isNew?'new':String(k);
   if(!writeWork || writeWork.key!==key){ const c=isNew?blankNpc():clone(list[k]); writeWork={key, k, c, rows:null}; }
@@ -1127,9 +1203,9 @@ async function writeScript(k, sid){
   const inp = (f, label) => `<label class="wr-f"><span>${label}</span><input type="text" data-h="${f}" value="${esc(g(h[f]))}" placeholder="${esc(ph(h[f]))}"></label>`;
   const back='#write/'+k;
   const sceneName = (j) => `장면 ${pad(j+1)}${g(sc[j].title)?' · '+g(sc[j].title):''}`;
-  const targetSel = (path, to, name) => { const known=!to || to[0]==='@' || sc.some(x=>x.id===to);
+  const targetSel = (path, to, name) => { const known=!to || to[0]==='@' || to[0]==='!' || sc.some(x=>x.id===to);
     return `<select class="wr-to" data-to="${path}" aria-label="이어질 곳"><option value="" ${!to?'selected':''}>끝</option>${sc.map((x,j)=>`<option value="${esc(x.id)}" ${to===x.id?'selected':''}>${esc(sceneName(j))}</option>`).join('')}
-      ${to&&to[0]==='@'?`<option value="${esc(to)}" selected>${to.length>1?'다른 스크립트':(name?'아직 없음':'고르지 않음')}: ${esc(name||'')}</option>`:''}${known?'':`<option value="${esc(to)}" selected>(지운 장면)</option>`}<option value="@pick">다른 스크립트 고르기…</option></select>`; };
+      ${to&&to[0]==='!'?`<option value="!" selected>상황에 따라: ${esc(name||'')}</option>`:''}${to&&to[0]==='@'?`<option value="${esc(to)}" selected>${to.length>1?'다른 스크립트':(name?'아직 없음':'고르지 않음')}: ${esc(name||'')}</option>`:''}${known?'':`<option value="${esc(to)}" selected>(지운 장면)</option>`}<option value="@pick">다른 스크립트 고르기…</option></select>`; };
   const picker = path => W.pick && W.pick.path===path ? `<div class="wr-pick"><input type="search" data-pq placeholder="스크립트 제목, NPC, 내용으로 찾기" value="${esc(W.pick.q||'')}"><div class="wr-pick-r">${(W.pick.res||[]).map(r=>`<button type="button" data-pr="${esc(r.id)}" data-pn="${esc(fromName(r))}">${esc(fromName(r))}</button>`).join('')||`<span class="wr-help">${W.pick.q?(W.pick.busy?'찾는 중…':'결과 없음'):'두 글자 이상 입력하세요.'}</span>`}</div><button type="button" class="lk" data-pcancel>닫기</button></div>` : '';
   const chips = (path, arr, kind) => `<div class="wr-tags">${arr.map((x,i)=>`<span class="wr-chip ${kind}">${esc(kind==='res'?resTxt(x):condTxt(x))}<button type="button" data-trm="${path}|${i}" aria-label="빼기">×</button></span>`).join('')}
       <input type="text" class="wr-tin" data-tin="${path}" list="dl-${kind}" placeholder="${kind==='res'?'결과 (예: Rage)':kind==='cast'?'등장인물':'조건 (예: Defiant, Athletics: Challenging)'}">${kind==='res'?`<select class="wr-sig" data-tsig="${path}" aria-label="세기">${RES_SIGNS.map(x=>`<option ${x==='+'?'selected':''}>${x}</option>`).join('')}</select>`:''}</div>`;

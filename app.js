@@ -196,6 +196,7 @@ const api = live ? {
   async scriptCounts(){ const {data,error}=await sb.rpc('script_counts'); if(error) throw error; return data||{}; },
   async scriptList(npc){ const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,head,links').eq('npc',npc).order('ord'); if(error) throw error; return data||[]; },
   async scriptFull(npc){ const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,head,body,links').eq('npc',npc).order('ord'); if(error) throw error; return data||[]; },
+  async scriptIndex(){ const out=[]; for(let a=0;;a+=1000){ const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,title:head->title,chars:head->chars,ment:head->ment,lead:head->lead,gord:head->gord,where:head->where,ev:head->ev').order('ord').order('id').range(a,a+999); if(error) throw error; out.push(...(data||[])); if(!data||data.length<1000) break; } return out; },
   async scriptGet(id){ const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,head,body,links').eq('id',id).maybeSingle(); if(error) throw error; return data; },
   async scriptFind(q){ const k=String(q).toLowerCase().replace(/[\\%_]/g,m=>'\\'+m); const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,head').ilike('find','%'+k+'%').order('npc').order('ord').limit(200); if(error) throw error; return data||[]; },
   async scriptFrom(id){ const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,head').contains('links',[id]).limit(50); if(error) throw error; return data||[]; },
@@ -231,6 +232,7 @@ const api = live ? {
   async scriptCounts(){ const o={}; demo.scr().forEach(r=>o[r.npc]=(o[r.npc]||0)+1); return o; },
   async scriptList(npc){ return clone(demo.scr().filter(r=>r.npc===npc).sort((a,b)=>a.ord-b.ord).map(({body,find,...r})=>r)); },
   async scriptFull(npc){ return clone(demo.scr().filter(r=>r.npc===npc).sort((a,b)=>a.ord-b.ord).map(({find,...r})=>r)); },
+  async scriptIndex(){ return clone(demo.scr().slice().sort((a,b)=>a.ord-b.ord).map(r=>({id:r.id,npc:r.npc,grp:r.grp,ord:r.ord,title:r.head?.title,chars:r.head?.chars,ment:r.head?.ment,lead:r.head?.lead,gord:r.head?.gord,where:r.head?.where,ev:r.head?.ev}))); },
   async scriptGet(id){ const r=demo.scr().find(r=>r.id===id); if(!r) return null; const {find,...x}=r; return clone(x); },
   async scriptFind(q){ q=String(q).toLowerCase(); return clone(demo.scr().filter(r=>r.find.includes(q)).sort((a,b)=>a.npc<b.npc?-1:a.npc>b.npc?1:a.ord-b.ord).slice(0,200).map(({body,find,...r})=>r)); },
   async scriptFrom(id){ return clone(demo.scr().filter(r=>(r.links||[]).includes(id)).slice(0,50).map(({body,find,...r})=>r)); },
@@ -274,6 +276,50 @@ const fileName = n => { const w=String(n||'').trim().split(/\s+/); return w.leng
 const secData = (d,key) => (d.sections && d.sections[key]) || {rows:[]};
 /* 고정 문구도 {en,ko} 가능: 디자인 창에서 쓰는 언어를 ko로 바꿔 입력 */
 const txt = k => esc(L(S.design?.texts?.[k] ?? (TEXTS.find(t=>t[0]===k)||[])[3] ?? ''));
+/* 스크립트 본문 꾸밈: {He/She} 성별 낱말, {red: 글} {sway: 글} 글자 꾸밈, 줄 끝 | ++ Respect / (+Rage -Love) 결과 */
+const TXT_DECO = ['red','green','blue','purple','pink','teal','gold','grey','gray','bold','italic','sway','jitter','spiral','lewd','lblue','orange','tangerine','yellow','brown','forest-green','black','meek','brat','sub','def','narration'];
+const RES_TAIL = /((?:\s*\|\s*[+-](?:\s*[+-]){0,2}\s*[A-Za-z][^|<\n]*?)+)\s*$/;
+const resLine = s => (String(s).match(/[+-]{1,3}\s*[A-Za-z][\w'’ .]*?(?=\s+[+-]|\s*$)/g)||[]).map(x=>resBadges(x)).join('');
+const resBadges = s => s.split('|').map(x=>x.trim()).filter(Boolean).map(x=>{ const m=x.match(/^([+-](?:\s*[+-]){0,2})\s*(.+)$/); return m?`<span class="rs" data-s="${m[1].replace(/\s+/g,'')[0]}">${m[1].replace(/\s+/g,'')} ${m[2]}</span>`:''; }).join('');
+/* 글 안 갈래: {? 말 ⟨조건⟩ | 말 ⟨조건⟩ | 나머지} 조건별, {~ a | b} 무작위, {= 이름} 공통 문구. 중첩 가능 */
+const inlineSplit = s => { const out=[]; let d=0, cur=''; for(const ch of s){ if(ch==='{') d++; else if(ch==='}') d--; if(ch==='|' && d===0){ out.push(cur); cur=''; continue; } cur+=ch; } out.push(cur); return out; };
+const inlineOpt = s => { const m=s.match(/^([\s\S]*?)\s*⟨([^⟩]*)⟩\s*$/); return m?{t:m[1].trim(), c:m[2].trim()}:{t:s.trim(), c:''}; };
+function inlineAlts(h, mode){ let out='', i=0;
+  while(i<h.length){ const j=h.indexOf('{',i); if(j<0){ out+=h.slice(i); break; }
+    const k=h[j+1]; if(k!=='?' && k!=='~' && k!=='='){ out+=h.slice(i,j+1); i=j+1; continue; }
+    let d=0, e=j; for(; e<h.length; e++){ if(h[e]==='{') d++; else if(h[e]==='}'){ d--; if(!d) break; } } if(e>=h.length){ out+=h.slice(i); break; }
+    out+=h.slice(i,j); const inner=h.slice(j+2,e).trim(); i=e+1;
+    if(k==='='){ out+= mode==='plain' ? `[${inner}]` : `<span class="ch ch-p" tabindex="0" data-phr="${inner}"><span class="ch-v">${esc(T('shared text'))}</span><span class="ch-l"><span class="ch-i mute">…</span></span></span>`; continue; }
+    const opts=inlineSplit(inner).map(inlineOpt).map(o=>({t:inlineAlts(o.t,mode), c:o.c}));
+    if(mode==='plain'){ out+='['+opts.map(o=>o.t+(o.c?' ('+o.c+')':'')).join(' / ')+']'; continue; }
+    const tag = k==='~' ? T('one at random') : '';
+    out+=`<span class="ch${k==='~'?' ch-r':''}" tabindex="0"><span class="ch-v">${opts[0]?.t||''}</span><span class="ch-n">${opts.length}</span><span class="ch-l">${tag?`<span class="ch-h">${esc(tag)}</span>`:''}${opts.map(o=>`<span class="ch-i">${o.c?`<span class="ch-c">${o.c}</span>`:(k==='?'?`<span class="ch-c">${esc(T('otherwise'))}</span>`:'')}<span>${o.t||'—'}</span></span>`).join('')}</span></span>`; }
+  return out; }
+/* 성별 낱말 {He/She}: 위 보기에서 he · she · they · he/she 중 고름 (they는 대명사만 바꾸고 나머지는 둘 다 보여 줌) */
+/* 주인공(PC) 쪽 {*boy/girl}과 NPC 쪽 {He/She}를 따로 고름. 로그인한 사람만 이 브라우저에 기억, 게스트는 새로 열면 처음으로 */
+const PRON = {pc:null, npc:null};
+const pronNow = (w='npc') => { if(PRON[w]==null && auth){ try { PRON[w]=localStorage.getItem('domus-script-pron-'+w); } catch(e){} } return ['he','she','they'].includes(PRON[w])?PRON[w]:'both'; };
+const pronSet = (w,v) => { PRON[w]=v; if(auth){ try { localStorage.setItem('domus-script-pron-'+w,v); } catch(e){} } };
+const THEY = {he:'they',his:'their',him:'them',himself:'themselves',"he's":"they're",hers:'theirs'};
+const pronPick = (a,b,w) => { const p=pronNow(w); if(p==='he') return a; if(p==='she') return b;
+  if(p==='they'){ const t=THEY[a.toLowerCase().replace(/&#0?39;|&#x27;|&apos;|’/g,"'")]; if(t) return a[0]===a[0].toUpperCase()?t[0].toUpperCase()+t.slice(1):t; }
+  return a+'/'+b; };
+const SL = h => window.sceneLinks ? sceneLinks(h) : h;
+const rich = v => { let h=SL(inlineAlts(condFill(fmt(v),1)));
+  h=h.replace(/\{(\*?)([^{}:\n<>\/*]{1,40})\/([^{}:\n<>]{1,40})\}/g,(m0,s,a,b)=>`<span class="alt${s?' alt-pc':''}" title="${s?'PC · ':''}${a}/${b}">${pronPick(a,b,s?'pc':'npc')}</span>`);
+  for(let k=0;k<2;k++) h=h.replace(/\{([a-z][a-z -]{1,30}):\s*([^{}]*?)\}/g,(m0,ks,t)=>{ const cl=ks.toLowerCase().split(/\s+/).filter(Boolean); return cl.every(x=>/^[a-z][a-z-]*$/.test(x)) ? `<span class="${cl.map(x=>TXT_DECO.includes(x)?'dx-'+(x==='gray'?'grey':x):'dx-unk').join(' ')}">${t}</span>` : m0; });
+  h=h.split('\n').map(l=>{ let m=l.match(RES_TAIL); if(m && m.index>0) return l.slice(0,m.index)+resBadges(m[1]);
+    m=l.match(/\s*\(((?:\s*[+-]{1,3}\s*[A-Za-z][\w'’ .]*?)+)\)\s*$/); if(m && m.index>0) return l.slice(0,m.index)+m[1].trim().split(/\s+(?=[+-])/).map(x=>resBadges(x.replace(/^([+-]+)/,'$1 '))).join('');
+    return l; }).join('\n');
+  return h; };
+/* 꾸밈 기호를 뺀 글 (터미널 등 글자만 쓰는 곳) */
+const plainRich = v => inlineAlts(String(v??''),'plain').replace(/\{([a-z][a-z -]{1,30}):\s*([^{}]*?)\}/g,(m0,ks,t)=>ks.split(/\s+/).every(x=>/^[a-z][a-z-]*$/.test(x))?t:m0).replace(/\{([^{}:\n]{1,40}\/[^{}:\n]{1,40})\}/g,'$1');
+/* NEEDS: 조건마다 한 줄. 쉼표·세미콜론·줄바꿈으로 나누고(괄호·따옴표 안은 그대로), 끝의 (… , …)는 아래 줄로 */
+const splitTop = s => { const out=[]; let cur='', dep=0, q=false; for(const ch of String(s)){ if('(（[「『“'.includes(ch)) dep++; else if(')）]」』”'.includes(ch)) dep=Math.max(0,dep-1); else if(ch==='"') q=!q;
+    if(!dep && !q && /[,;\n，]/.test(ch)){ if(cur.trim()) out.push(cur.trim()); cur=''; continue; } cur+=ch; } if(cur.trim()) out.push(cur.trim()); return out; };
+const needsList = v => splitTop(condFill(v)).map(t=>{ const m=t.match(/^(.*?)\s*[(（]([^()（）]*)[)）]\s*$/); if(m && /[,，;]/.test(m[2])) return {t:m[1]||'', sub:splitTop(m[2])}; return {t, sub:[]}; });
+const needsHTML = v => `<ul class="nd">${needsList(v).map(x=>`<li>${x.t?SL(esc(x.t)):''}${x.sub.length?`<ul>${x.sub.map(y=>`<li>${SL(esc(y))}</li>`).join('')}</ul>`:''}</li>`).join('')}</ul>`;
+const needsLines = v => { const out=[]; needsList(v).forEach(x=>{ if(x.t) out.push('- '+x.t); x.sub.forEach(y=>out.push((x.t?'    · ':'- ')+y)); }); return out; };
 const fmtMod = s => { const d=new Date(s); if(isNaN(d)) return '—'; const M=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
   return `${pad(d.getUTCDate())} ${M[d.getUTCMonth()]} ${d.getUTCFullYear()} · ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} GMT`; };
 const fmtDay = s => { const d=new Date(s); if(isNaN(d)) return '—'; return `${pad(d.getDate())} ${['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][d.getMonth()]} ${d.getFullYear()}`; };
@@ -343,7 +389,7 @@ const UI_TEXT = [
   ['script','F3=EXIT'],['script','F5=FIND'],['script','F5=RFIND'],['script','F7=UP'],['script','F8=DOWN'],['script','F10=PREV MEMBER'],
   ['script','F11=NEXT MEMBER'],['script','F12=CANCEL'],
   ['script','← previous choice'],['script','continue'],['script','see every choice to continue'],['script','END'],['script','CAST'],['script','FROM'],
-  ['script','loading…'],['script','scene {n}'],['script','another script'],['script','not written yet'],['script','find in all scripts'],['script','no results'],['script','{n} results'],
+  ['script','loading…'],['script','scene {n}'],['script','another script'],['script','not written yet'],['script','one at random'],['script','otherwise'],['script','plays here, then comes back'],['script','find in all scripts'],['script','no results'],['script','{n} results'],
   ['script','view:'],['script','scripts'],['script','Q&A'],['script','\\\\DOMUS\\RECORDS\\QA\\'],['script','find in all Q&A'],['script','TAGS'],
   ['script','no Q&A yet'],['script','{n} linked'],['script','Q&A · {n} entries'],['script','npc Q&A · {n} data sets'],['script','RCS Q&A EXPLORER'],['script','RCS Q&A EXPLORER — SEARCH'],
   ['script','Q&A LIBRARY · VOL DOM002'],['script','One data set per NPC. Each member is one question with its follow-ups.'],['script','END OF QUESTION {id}']
@@ -1196,26 +1242,55 @@ const DEFAULT_NPCS = [
 ];
 const npcsRaw = () => Array.isArray(S.npcs) ? S.npcs : DEFAULT_NPCS;
 /* 따로 저장한 스크립트를 불러와 기억해 둠: counts(NPC별 수), list[npc](제목 등), full[id](본문까지), from[id](이 스크립트로 이어지는 것), find[q] */
-const SCR = {counts:null, list:{}, full:{}, from:{}, find:{}, busy:{}};
+const SCR = {counts:null, idx:null, list:{}, full:{}, from:{}, find:{}, busy:{}};
+/* 스크립트는 한 번만 저장: npc 칸 = 'place:장소', head.chars = 나오는 NPC(태그), head.lead = 주인공 NPC. 보기는 NPC로 / 장소로 */
+let scriptBy = null;
+const byNow = () => { if(!scriptBy){ try { scriptBy=localStorage.getItem('domus-script-by'); } catch(e){} } return scriptBy==='place'?'place':'npc'; };
+const OTHER_G = 'OTHER SCENES';
+const placeKey = v => String(v||'').startsWith('place:');
+const placeName = k => String(k||'').replace(/^place:/,'').replace(/_/g,' ').toUpperCase();
+/* 묶음 순서: 변환기 순서(gord) → 큰 묶음 → 이름. OTHER SCENES는 맨 끝 */
+const foldGroups = evs => { const cc={}, go={}; evs.forEach(e=>{ cc[e.group]=(cc[e.group]||0)+1; const g=+e._gord; if(!isNaN(g)&&e._gord!==''&&e._gord!=null) go[e.group]=Math.min(go[e.group]??1e9,g); });
+  return evs.sort((a,b)=>(a.group===OTHER_G)-(b.group===OTHER_G) || (go[a.group]??1e9)-(go[b.group]??1e9) || cc[b.group]-cc[a.group] || (a.group<b.group?-1:a.group>b.group?1:0) || (a._ord||0)-(b._ord||0)); };
+let scriptWho = 'all';   /* NPC로 보기 필터: all · app(나오는 것만) · ment(mentioned만) */
+const low = v => String(v||'').trim().toLowerCase();
+const nameKeys = n => [L(n.name,'en'),L(n.name,'ko')].map(v=>String(v||'').trim().toLowerCase()).filter(Boolean);
+/* 묶음·순서가 NPC마다 다를 때: "Bailey=ORPHANAGE | Eden=CABIN LIFE" 에서 이 NPC 것만 */
+const perNpc = (v, ks) => { v=String(v??''); if(!v.includes('=')) return v; for(const p of v.split('|')){ const i=p.indexOf('='); if(i>0 && ks.includes(low(p.slice(0,i)))) return p.slice(i+1).trim(); } return ''; };
+const grpShow = v => { v=String(v??''); return v.includes('=') ? v.split('|')[0].replace(/^[^=]*=/,'').trim() : v; };
+const idxForNpc = n => { const ks=nameKeys(n), out=[];
+  (SCR.idx||[]).forEach(r0=>{ const r={...r0, grp:perNpc(r0.grp,ks), gord:perNpc(r0.gord,ks)}; const app=(n.id&&r.npc===n.id) || (r.chars||[]).some(c=>ks.includes(low(c))), men=!app && (r.ment||[]).some(c=>ks.includes(low(c)));
+    if(!app && !men) return; if(scriptWho==='app' && !app) return; if(scriptWho==='ment' && !men) return;
+    const ev=rowEv(r); if(men) ev._ment=1; if(r.ev) ev._ev=1; if(!r.grp && r.lead && !ks.includes(low(r.lead))) ev._lead=String(r.lead).toUpperCase(); out.push(ev); });
+  return out; };
+/* 목록에 붙는 작은 표시: (주요 NPC) · mentioned */
+const evTags = e => `${e._lead?` <span class="ev-tg">(${esc(e._lead)})</span>`:''}${e._ment?` <span class="ev-tg ev-m">mentioned</span>`:''}${e._ev?` <span class="ev-tg ev-e">event</span>`:''}`;
+const placeList = () => { const m=new Map(); (SCR.idx||[]).forEach(r=>{ if(!placeKey(r.npc)) return; if(!m.has(r.npc)) m.set(r.npc,[]); m.get(r.npc).push(r); });
+  return [...m.entries()].sort((a,b)=>a[0]<b[0]?-1:1).map(([k,rows])=>{ const evs=foldGroups(rows.map(r=>({...rowEv(r), group:String(r.lead||(r.chars||[])[0]||'NO NPC').toUpperCase(), _gord:''})));
+    return {name:placeName(k), id:k, role:'', place:'', profile:'', edit:'', events:evs, _loaded:true, _count:evs.length, _place:1}; }); };
 const scrRerender = () => { const r=location.hash.replace(/^#\/?/,'').split('/'); if(page==='script' && (r[0]==='script'||r[0]==='qa')){ const y=window.scrollY; pages[r[0]](r[1]); window.scrollTo(0,y); } };
 function scrNeed(key, fn){ if(SCR.busy[key]) return; SCR.busy[key]=1; Promise.resolve().then(fn).catch(e=>console.error('scripts', e)).finally(()=>{ delete SCR.busy[key]; scrRerender(); }); }
-const scrDrop = npc => { delete SCR.list[npc]; SCR.counts=null; SCR.find={}; SCR.from={}; Object.keys(SCR.full).forEach(id=>{ if(SCR.full[id].npc===npc) delete SCR.full[id]; }); };
-const rowEv = r => ({...loc(r.head||{}), group:r.grp||'EVENTS', _id:r.id});
-const npcs = () => { const raw=npcsRaw(); return loc(raw).map((n,i)=>{ const id=raw[i].id||'', legacy=(n.events||[]).map(e=>({...e,_legacy:1})), rows=id?SCR.list[id]:null;
-  return {...n, id, events:[...legacy, ...(rows||[]).map(rowEv)], _loaded:!id||!!rows, _count:legacy.length+(rows?rows.length:(SCR.counts?.[id]||0))}; }); };
+const scrDrop = npc => { delete SCR.list[npc]; SCR.counts=null; SCR.idx=null; SCR.find={}; SCR.from={}; Object.keys(SCR.full).forEach(id=>{ if(SCR.full[id].npc===npc) delete SCR.full[id]; }); };
+const rowEv = r => ({...loc(r.head||{title:r.title, chars:r.chars||[], lead:r.lead, where:r.where}), ...(SCR.full[r.id]?loc(SCR.full[r.id].head||{}):{}), group:String(r.grp||(placeKey(r.npc)?OTHER_G:'EVENTS')).toUpperCase(), _id:r.id, _ord:r.ord, _gord:r.gord});
+const npcs = () => { const raw=npcsRaw(); return loc(raw).map((n,i)=>{ const id=raw[i].id||'', legacy=(n.events||[]).map(e=>({...e,_legacy:1})), rows=SCR.idx?foldGroups(idxForNpc(raw[i])):[];
+  return {...n, id, events:[...legacy, ...rows], _loaded:!!SCR.idx, _count:legacy.length+rows.length}; }); };
 const evId = k => 'E'+pad(k+1);
 const isWritten = n => !!(String(n.profile||'').trim() || (n.events||[]).length || n._count);
 const groupsOf = n => { const g=[]; (n.events||[]).forEach((e,k)=>{ const name=(e.group||'EVENTS').toUpperCase(); let x=g.find(y=>y.name===name); if(!x){ x={name,events:[]}; g.push(x); } x.events.push({...e, id:evId(k), k}); }); return g; };
 const meta = e => [e.where, e.when, e.needs&&TT('requires {x}',{x:e.needs},1), e.passage&&TT('passage {x}',{x:e.passage},1)].filter(x=>String(x||'').trim()).map(esc).join(' · ');
 let scriptSel = 0, scriptEv = 0, scriptQ = '';
 let scriptFmt = null;
-const fmtNow = () => { if(!scriptFmt){ try { scriptFmt=localStorage.getItem('domus-script-format'); } catch(e){} } const f=scriptFmt||S.scriptFormat||'explorer'; return SCRIPT_FORMATS.some(x=>x[0]===f)?f:SCRIPT_FORMATS.some(x=>x[0]===S.scriptFormat)?S.scriptFormat:'explorer'; };
+const fmtNow = () => 'explorer';   /* 이제 C(explorer)만 씀. D(terminal)는 A·B처럼 보관만(scriptC 함수) */
+const fmtNowOld = () => { if(!scriptFmt){ try { scriptFmt=localStorage.getItem('domus-script-format'); } catch(e){} } const f=scriptFmt||S.scriptFormat||'explorer'; return SCRIPT_FORMATS.some(x=>x[0]===f)?f:SCRIPT_FORMATS.some(x=>x[0]===S.scriptFormat)?S.scriptFormat:'explorer'; };
 
 /* 본문 표기: 빈 줄 = 문단, "BAILEY: 대사", "IF 조건" 다음 줄들 = 조건 상자, "> 선택지 -> E05", [ 로 시작 = 빈칸 */
 function parseText(t){
-  const L=String(t||'').split('\n'), out=[]; let i=0; const say=/^([A-Z][A-Z0-9 .'’-]{0,15}):\s+(.*)$/, start=/^(IF\s|>|[A-Z][A-Z0-9 .'’-]{0,15}:\s)/;
+  const L=String(t||'').split('\n'), out=[]; let i=0; const say=/^([A-Z][A-Z0-9 .'’-]{0,15}):\s+(.*)$/, start=/^(IF\s|>|=\s*[\[+-]|@@|\||[A-Z][A-Z0-9 .'’-]{0,15}:\s)/;
   while(i<L.length){ const l=L[i]; let m;
     if(!l.trim()){ i++; continue; }
+    if((m=l.match(/^=\s*(?:\[([^\]]+)\]\s*)?([+-].*)$/))){ out.push({k:'res',cond:m[1]||'',text:m[2]}); i++; continue; }
+    if((m=l.match(/^@@\s*(.+)$/))){ out.push({k:'ins',to:m[1].trim().replace(/^@\s*/,'')}); i++; continue; }
+    if(/^\|/.test(l)){ const vs=[], vre=/^(\|+)\s*(?:\[([^\]]+)\]|⟦([^⟧]*)⟧)?\s*(.*)$/; while(i<L.length && (m=L[i].match(vre))){ const v={d:m[1].length, cond:m[2]||(m[3]!=null?condK(m[3]):''), text:m[4]}; i++; while(i<L.length&&L[i].trim()&&!/^\|/.test(L[i])&&!start.test(L[i])){ v.text+='\n'+L[i]; i++; } vs.push(v); } out.push({k:'var',vs}); continue; }
     if(/^IF\s/i.test(l)){ const body=[]; i++; while(i<L.length&&L[i].trim()&&!/^>/.test(L[i])){ body.push(L[i]); i++; } out.push({k:'if',cond:l.replace(/^IF\s+/i,''),text:body.join('\n')}); continue; }
     if((m=l.match(/^>\s*(.*?)\s*(?:->|→)\s*(E\d+)\s*$/i))){ out.push({k:'ch',text:m[1],to:m[2].toUpperCase()}); i++; continue; }
     if((m=l.match(/^>\s*(.*)$/))){ out.push({k:'ch',text:m[1],to:''}); i++; continue; }
@@ -1229,8 +1304,11 @@ function blocksHTML(t, pre, onChoice){
   const bl=parseText(t); let h='', inCh=false;
   for(const b of bl){
     if(b.k!=='ch' && inCh){ h+='</div>'; inCh=false; }
-    if(b.k==='p') h+=`<p>${fmt(b.text)}</p>`;
-    else if(b.k==='say') h+=`<div class="${pre}-say"><span class="${pre==='a'?'a-who':''}">${esc(b.who)}</span><span>${fmt(b.text)}</span></div>`;
+    if(b.k==='p') h+=`<p>${rich(b.text)}</p>`;
+    else if(b.k==='say') h+=`<div class="${pre}-say"><span class="${pre==='a'?'a-who':''}">${esc(b.who)}</span><span>${rich(b.text)}</span></div>`;
+    else if(b.k==='res') h+=`<div class="rl">${b.cond?`<span class="vr-c">${esc(b.cond)}</span>`:''}${resLine(b.text)}</div>`;
+    else if(b.k==='ins') h+=`<div class="ins"><button type="button" class="lk" data-gott="${esc(b.to)}">${esc(b.to)}</button><span class="mute"> ${esc(T('plays here, then comes back'))}</span></div>`;
+    else if(b.k==='var') h+=`<div class="vr">${b.vs.map(v=>{ const sm=v.text.match(/^([A-Z][A-Z0-9 .'’-]{0,15}):\s+([\s\S]*)$/); return `<div class="vr-i${v.d>1?' vr-d':''}" style="${v.d>1?`margin-left:${(v.d-1)*18}px`:''}">${v.cond?`<div class="vr-c">${SL(esc(v.cond==='Otherwise'?T('otherwise'):v.cond))}</div>`:''}<div class="vr-t">${sm?`<b class="vr-who">${esc(sm[1])}</b> ${rich(sm[2])}`:rich(v.text)}</div></div>`; }).join('')}</div>`;
     else if(b.k==='if') h+=`<div style="margin:14px 0;padding:12px 14px;border:1px dashed var(--faint);max-width:72ch"><div class="${pre==='a'?'a-meta':''}" style="color:var(--ink)">${esc(T('IF'))} ${fmt(b.cond)}</div><div style="margin-top:4px">${fmt(b.text)}</div></div>`;
     else { if(!inCh){ h+=`<div style="margin-top:18px;border-top:1px solid var(--ink);max-width:72ch">`; inCh=true; }
       h+= pre==='a' ? `<button class="a-choice" ${b.to?`data-goto="${esc(b.to)}"`:''}><span>▸</span><span style="flex:1 1 auto">${fmt(b.text)}</span><span>${b.to?'→ '+esc(b.to):''}</span></button>`
@@ -1244,8 +1322,11 @@ function textLines(t){
   const out=[]; let ch=0;
   for(const b of parseText(t)){
     if(b.k!=='ch') ch=0;
-    if(b.k==='p'){ b.text.split('\n').forEach(l=>out.push({t:l})); out.push({t:''}); }
-    else if(b.k==='say') out.push({t:b.who.padEnd(9,' ')+b.text});
+    if(b.k==='p'){ b.text.split('\n').forEach(l=>out.push({t:l, r:1})); out.push({t:''}); }
+    else if(b.k==='say') out.push({t:b.who.padEnd(9,' ')+b.text, r:1});
+    else if(b.k==='res') out.push({t:(b.cond?'['+b.cond+'] ':'')+b.text, g:1});
+    else if(b.k==='ins') out.push({t:'>> '+b.to+'  '+T('plays here, then comes back'), g:1});
+    else if(b.k==='var'){ if(out.length && out[out.length-1].t) out.push({t:''}); b.vs.forEach(v=>{ if(v.cond) out.push({t:'['+v.cond+']', g:1}); v.text.split('\n').forEach(l=>out.push({t:'  '+l, r:1})); }); out.push({t:''}); }
     else if(b.k==='if'){ if(out.length && out[out.length-1].t) out.push({t:''}); out.push({t:T('IF')+' '+b.cond, b:1}); b.text.split('\n').forEach(l=>out.push({t:'         '+l})); out.push({t:''}); }
     else { if(!ch){ if(out.length && out[out.length-1].t) out.push({t:''}); out.push({t:'CHOICES', b:1}); } ch++; out.push({t:`  ${ch}  ${b.text}${b.to?'  -> '+b.to:''}`}); }
   }
@@ -1256,16 +1337,19 @@ function textLines(t){
    body = {scenes:[{id, title, text, end:'next'|'pick'|'all'|'cond'|'end', next, choices:[{text, cond:[{n,v}], res:[{n,s}], to, toName}], outs:[{cond, res, to, toName}]}]}
    to = 장면 아이디, '@스크립트아이디'(다른 스크립트), 비어 있으면 끝. 보는 사람마다 지나온 길(path)과 본 선택지(seen)를 기억 → 이전 선택지로 돌아가 다른 길도 봄 */
 const PLAY = {};
-const condTxt = c => c.v ? `${c.n}: ${c.v}` : String(c.n||'');
+const condTxt = c => c.code ? condK(c.code) : c.v ? `${c.n}: ${c.v}` : String(c.n||'');
+const condSrc = c => c.code ? `⟦${c.code}⟧` : `[${condTxt(c)}]`;
 const resTxt = r => `${r.s||'+'}${r.n}`;
 const sceneEnd = sc => sc.end || ((sc.choices||[]).length ? 'pick' : (sc.outs||[]).length ? 'cond' : sc.next ? 'next' : 'end');
+/* @@ 3 : 같은 스크립트 3번 장면 글을 그 자리에 다시 넣음 (한 번만) */
+const repeatScenes = (t, sc, self) => String(t).replace(/^@@\s*#?\s*(\S+)\s*$/gm, (m0,id)=>{ const s=sc.find(x=>x.id===id); return s && s.id!==self ? String(s.text||'').replace(/^@@\s*#?\s*(\S+)\s*$/gm,(m1,id2)=>sc.some(x=>x.id===id2)?'':m1) : m0; });
 function playItems(e){
   const row=SCR.full[e._id]; if(!row) return {loading:1};
   const b=loc(row.body||{}), sc=b.scenes||[]; if(!sc.length) return {empty:1};
   const st=PLAY[e._id]||(PLAY[e._id]={path:[sc[0].id], seen:{}});
   if(st.path[st.path.length-1]==='#end') return {sc, cur:{id:'#end'}, text:'', back:true, first:false, opts:[], next:null, end:true};
   let cur=sc.find(x=>x.id===st.path[st.path.length-1]); if(!cur){ st.path=[sc[0].id]; cur=sc[0]; }
-  const end=sceneEnd(cur), it={sc, cur, text:cur.text||'', back:st.path.length>1, first:st.path.length===1, opts:[], next:null, end:false};
+  const end=sceneEnd(cur), it={sc, cur, text:repeatScenes(cur.text||'', sc, cur.id), back:st.path.length>1, first:st.path.length===1, opts:[], next:null, end:false};
   const opt = (k,i,o) => ({k, i, text:o.text||'', cond:o.cond||[], res:o.res||[], to:o.to||'', toName:o.toName||'', seen:!!st.seen[cur.id+':'+k+i]});
   if(end==='pick'||end==='all'){ (cur.choices||[]).forEach((o,i)=>it.opts.push(opt('c',i,o))); if(end==='all' && cur.next) it.next={to:cur.next, ready:it.opts.every(o=>o.seen)}; }
   else if(end==='cond') (cur.outs||[]).forEach((o,i)=>it.opts.push(opt('o',i,o)));
@@ -1273,24 +1357,35 @@ function playItems(e){
   else it.end=true;
   return it;
 }
-const toLabel = (it, to, name) => !to ? '' : to[0]==='@' ? '→ '+(name||T('another script')) : (()=>{ const j=it.sc.findIndex(x=>x.id===to); return j<0 ? '' : '→ '+(it.sc[j].title||TT('scene {n}',{n:pad(j+1)},1)); })();
+const toLabel = (it, to, name) => !to ? '' : to[0]==='!' ? '→ '+(name||'') : to[0]==='@' ? '→ '+(name||T('another script')) : (()=>{ const j=it.sc.findIndex(x=>x.id===to); return j<0 ? '' : '→ '+(it.sc[j].title||TT('scene {n}',{n:pad(j+1)},1)); })();
 function playAct(K, act, i){
   const row=SCR.full[K]; if(!row) return; const it=playItems({_id:K}); if(it.loading||it.empty) return; const st=PLAY[K];
-  const go = (to, name) => { if(!to) return; if(to==='@'){ findTitle(name).then(id=>id?goScript(id):toast(T('not written yet'))); return; } if(to[0]==='@'){ goScript(to.slice(1)); return; } if(it.sc.some(x=>x.id===to)) st.path.push(to); };
+  const go = (to, name) => { if(!to) return; if(to[0]==='!'){ st.path.push('#end'); return; } if(to==='@'){ findTitle(name).then(id=>id?goScript(id):toast(T('not written yet'))); return; } if(to[0]==='@'){ goScript(to.slice(1)); return; } if(it.sc.some(x=>x.id===to)) st.path.push(to); };
   if(act==='b'){ if(st.path.length>1) st.path.pop(); }
   else if(act==='c'||act==='o'){ const o=it.opts.find(x=>x.k===act && x.i===+i); if(!o) return; st.seen[it.cur.id+':'+act+o.i]=1; if(!o.to && sceneEnd(it.cur)!=='all') st.path.push('#end'); else go(o.to, o.toName); if(o.to&&o.to[0]==='@') return; }
   else if(act==='n'){ if(it.next&&it.next.ready) go(it.next.to, it.next.toName); if(it.next?.to?.[0]==='@') return; }
   scrRerender(); requestAnimationFrame(()=>{ const el=document.querySelector(`[data-plk="${CSS.escape(K)}"]`); if(el && el.getBoundingClientRect().top<0) el.scrollIntoView({block:'start'}); });
 }
 /* 붙여넣기에서 아직 없던 @제목: 누를 때 제목이 같은 스크립트를 찾아 이동 */
+/* 끼워 넣는 장면 링크, 공통 문구 펼치기 (화면을 다시 그려도 한 번만 걸면 됨) */
+const PHR = {};
+document.addEventListener('click', e=>{ const b=e.target.closest?.('[data-gott]'); if(!b) return; e.preventDefault(); findTitle(b.dataset.gott).then(id=>id?goScript(id):toast(T('not written yet'))); });
+document.addEventListener('focusin', e=>{ const c=e.target.closest?.('.ch-p'); if(!c || c.dataset.ld) return; c.dataset.ld='1'; const name=c.dataset.phr;
+  const fill = html => { document.querySelectorAll(`.ch-p[data-phr="${CSS.escape(name)}"] .ch-l`).forEach(x=>x.innerHTML=html); };
+  if(PHR[name]){ fill(PHR[name]); return; }
+  findTitle(name).then(async id=>{ if(!id){ fill(`<span class="ch-i mute">${esc(T('not written yet'))}</span>`); c.dataset.ld=''; return; }
+    const row=await api.scriptGet(id).catch(()=>null); const t=row?(loc(row.body||{}).scenes||[])[0]?.text||'':''; PHR[name]=`<span class="ch-i">${rich(t)}</span>`; fill(PHR[name]); }); });
 async function findTitle(name){ name=String(name||'').trim().toLowerCase(); if(!name) return null;
   const hits=(await api.scriptFind(name).catch(()=>[])).filter(r=>['en','ko'].some(l=>String(L(r.head?.title,l)||'').trim().toLowerCase()===name)); return hits.length?hits[0].id:null; }
 async function goScript(sid){
   let r=SCR.full[sid]; if(!r){ try { r=await api.scriptGet(sid); if(r) SCR.full[sid]=r; } catch(e){ console.error(e); } }
   if(!r){ toast(T('no results')); return; }
-  const k=npcsRaw().findIndex(n=>n.id===r.npc); if(k<0) return;
-  if(!SCR.list[r.npc]){ try { SCR.list[r.npc]=await api.scriptList(r.npc); } catch(e){ SCR.list[r.npc]=[]; } }
-  const j=npcs()[k].events.findIndex(e=>e._id===sid); delete PLAY[sid];
+  if(!SCR.idx){ try { SCR.idx=await api.scriptIndex(); } catch(e){ SCR.idx=[]; } }
+  const has = l => l.findIndex(n=>(n.events||[]).some(e=>e._id===sid));
+  let lst=byNow()==='place'?placeList():npcs(), k=has(lst);
+  if(k<0){ scriptBy=byNow()==='place'?'npc':'place'; lst=scriptBy==='place'?placeList():npcs(); k=has(lst); }
+  if(k<0) return;
+  const j=lst[k].events.findIndex(e=>e._id===sid); delete PLAY[sid];
   scriptSel=k; scriptEv=j+1; scriptQ=''; if(location.hash!=='#script/'+k) location.hash='#script/'+k; else pages.script(k);
   requestAnimationFrame(()=>document.getElementById('ev-'+j)?.scrollIntoView({block:'start'}));
 }
@@ -1306,7 +1401,7 @@ function playDoc(e, pre){
   let h=head+(fr.length?`<div class="pl-from">${esc(T('FROM'))} ${fr.map(r=>`<button class="lk" data-gos="${esc(r.id)}">${esc(fromName(r))}</button>`).join(', ')}</div>`:'');
   if(it.back) h+=`<button class="pl-back" data-pl="${K}|b">${esc(T('← previous choice'))}</button>`;
   h+=blocksHTML(it.text, pre);
-  if(it.opts.length) h+=`<div class="pl-opts">${it.opts.map(o=>`<button class="pl-opt${o.seen?' seen':''}" data-pl="${K}|${o.k}|${o.i}">${o.cond.map(c=>`<span class="pl-cond">[${esc(condTxt(c))}]</span>`).join('')}<span class="pl-t">${o.k==='o'?esc(T('IF')):fmt(o.text)}</span>${o.res.map(r=>`<span class="pl-res">${esc(resTxt(r))}</span>`).join('')}<span class="pl-to">${esc(toLabel(it,o.to,o.toName))}</span></button>`).join('')}</div>`;
+  if(it.opts.length) h+=`<div class="pl-opts">${it.opts.map((o,j)=>`<button class="pl-opt${o.seen?' seen':''}" data-pl="${K}|${o.k}|${o.i}"><span class="pl-n">(${j+1})</span><span class="pl-b">${o.cond.length?`<span class="pl-cs">${o.cond.map(c=>`<span class="pl-cond">[${esc(condTxt(c))}]</span>`).join(' ')}</span>`:''}<span class="pl-t">${o.k==='o'?esc(T('IF')):rich(o.text)}</span>${o.res.map(r=>`<span class="rs" data-s="${esc(String(r.s||'+')[0])}">${esc(resTxt(r))}</span>`).join('')}</span><span class="pl-to">${esc(toLabel(it,o.to,o.toName))}</span></button>`).join('')}</div>`;
   if(it.next) h+=`<button class="pl-next" data-pl="${K}|n"${it.next.ready?'':' disabled'}>${esc(T(it.next.ready?'continue':'see every choice to continue'))} ${esc(toLabel(it,it.next.to,it.next.toName)||'→')}</button>`;
   if(it.end) h+=`<div class="pl-end">${esc(T('END'))}</div>`;
   return `<div class="pl" data-plk="${K}">${h}</div>`;
@@ -1319,7 +1414,7 @@ function playLines(e){
   if(it.first) fromOf(e).forEach(r=>L.push({gos:r.id, t:T('FROM')+' '+fromName(r)}));
   if(it.back) L.push({pl:K+'|b', t:T('← previous choice')});
   textLines(it.text).forEach(x=>L.push(x));
-  if(it.opts.length){ L.push({t:''}); L.push({t:'CHOICES', b:1}); it.opts.forEach((o,j)=>L.push({pl:`${K}|${o.k}|${o.i}`, seen:o.seen, t:`  ${j+1}  ${o.cond.map(c=>'['+condTxt(c)+'] ').join('')}${o.k==='o'?T('IF'):o.text}${o.res.length?'  '+o.res.map(resTxt).join(' '):''}  ${toLabel(it,o.to,o.toName)}`})); }
+  if(it.opts.length){ L.push({t:''}); L.push({t:'CHOICES', b:1}); it.opts.forEach((o,j)=>L.push({pl:`${K}|${o.k}|${o.i}`, seen:o.seen, t:`  (${j+1})  ${o.cond.map(c=>'['+condTxt(c)+'] ').join('')}${o.k==='o'?T('IF'):plainRich(o.text)}${o.res.length?'  | '+o.res.map(resTxt).join(' | '):''}  ${toLabel(it,o.to,o.toName)}`})); }
   if(it.next){ L.push({t:''}); L.push(it.next.ready?{pl:K+'|n', t:T('continue')+' '+(toLabel(it,it.next.to,it.next.toName)||'→')}:{t:T('see every choice to continue'), g:1}); }
   if(it.end){ L.push({t:''}); L.push({t:T('END'), b:1}); }
   return L;
@@ -1332,7 +1427,7 @@ function findHits(q){
   const list=npcs(), hits=[];
   list.forEach((n,k)=>(n.events||[]).forEach((e,j)=>{ if(e._legacy && [e.title,e.where,e.when,e.needs,e.passage,e.text].join('\n').toLowerCase().includes(q)) hits.push({k,j,name:n.name,title:e.title,group:e.group}); }));
   if(!SCR.find[q]){ scrNeed('q:'+q, async()=>{ SCR.find[q]=await api.scriptFind(q).catch(()=>[]); }); return {hits, loading:true}; }
-  SCR.find[q].forEach(r=>{ const k=npcsRaw().findIndex(n=>n.id===r.npc); if(k<0) return; hits.push({k, sid:r.id, name:L(npcsRaw()[k].name), title:L(r.head?.title)||'', group:r.grp, summary:L(r.head?.summary)||''}); });
+  SCR.find[q].forEach(r=>{ const k=npcsRaw().findIndex(n=>n.id===r.npc); if(k<0 && !placeKey(r.npc)) return; hits.push({k:Math.max(0,k), sid:r.id, name:k<0?placeName(r.npc):L(npcsRaw()[k].name), title:L(r.head?.title)||'', group:grpShow(r.grp), summary:L(r.head?.summary)||''}); });
   return {hits, loading:false};
 }
 const findForm = (cls, qa) => { const q=qa?qaQ:scriptQ, ph=T(qa?'find in all Q&A':'find in all scripts'); return `<form class="s-find ${cls||''}" data-sqf><input type="search" data-sq value="${esc(q)}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">${q?`<button type="button" class="lk" data-sqx>×</button>`:''}</form>${q?hitsHTML(q,cls,qa):''}`; };
@@ -1376,33 +1471,40 @@ function qaLines(e){ const L=[];
 function relLines(){ return []; }
 function relHTML(){ return ''; }
 const lineHTML = l => { const s=String(l.t); if(l.pl) return `<button type="button" class="pl-ln${l.seen?' seen':''}" data-pl="${esc(l.pl)}">${esc(s)}</button>`; if(l.gos) return `<button type="button" class="pl-ln" data-gos="${esc(l.gos)}">${esc(s)}</button>`; if(l.href) return `<a href="${esc(l.href)}" style="text-decoration:underline">${esc(s)}</a>`; if(l.link) return `<span style="text-decoration:underline">${esc(s)}</span>`;
-  if(!s.trim()) return '&nbsp;'; const g=s.trim().startsWith('['); return `<span style="white-space:pre-wrap;${l.b?'font-weight:600;letter-spacing:.1em;color:var(--ink);':g?'color:var(--muted);':''}">${g?esc(s):fmt(s)}</span>`; };
+  if(!s.trim()) return '&nbsp;'; const g=s.trim().startsWith('[')||l.g; return `<span style="white-space:pre-wrap;${l.b?'font-weight:600;letter-spacing:.1em;color:var(--ink);':g?'color:var(--muted);':''}">${g?esc(s):l.r?rich(s):fmt(s)}</span>`; };
 
 pages.script = id => scriptPage('script', id);
 pages.qa = id => scriptPage('qa', id);
 /* 스크립트와 Q&A는 별개 페이지. 같은 형식(C·D)을 쓰고, view 선택으로 같은 NPC의 다른 쪽으로 넘어감 */
 function scriptPage(mode, id){
   const qa=mode==='qa'; viewNow=mode;
-  let list=qa?qaNpcs():npcs(); const f0=fmtNow();
+  const by=byNow(); let list=qa?qaNpcs():by==='place'?placeList():npcs(); const f0=fmtNow();
   if(qa){ if(!QA.counts) qaNeed('counts', async()=>{ QA.counts=await api.qaCounts().catch(()=>({})); }); }
-  else if(!SCR.counts) scrNeed('counts', async()=>{ SCR.counts=await api.scriptCounts().catch(()=>({})); });
+  else if(!SCR.idx) scrNeed('idx', async()=>{ SCR.idx=await api.scriptIndex().catch(()=>[]); });
   if(id!==undefined && id!=='' && !isNaN(+id)) { const k=Math.max(0,Math.min(list.length-1,+id)); if(k!==scriptSel){ scriptSel=k; scriptEv=0; qaEv=0; } }
   else if(f0==='terminal') scriptSel=-1;
   if(scriptSel>=list.length) scriptSel=list.length-1;
+  if(!list.length){ list=[{name:'—', id:'', role:'', place:'', profile:'', events:[], _loaded:!!SCR.idx, _count:0}]; scriptSel=Math.max(0,scriptSel); }
   { const nid=npcsRaw()[scriptSel]?.id;
     if(qa){ if(nid && !QA.list[nid]) qaNeed('l:'+nid, async()=>{ QA.list[nid]=await api.qaList(nid).catch(()=>[]); }); }
-    else if(nid && !SCR.list[nid]) scrNeed('l:'+nid, async()=>{ SCR.list[nid]=(await api.scriptList(nid).catch(()=>[])).map(({body,...r})=>r); }); }
+  }
   const showSw = S.scriptSwitch!==false || isAdmin();
   const sw = showSw ? `<label class="fmt-sw"><span>format:</span><span class="fmt-sel"><select data-fmtsel aria-label="Format">${SCRIPT_FORMATS.map(([k])=>`<option value="${k}" ${k===f0?'selected':''}>${esc(fmtLabel(k))}</option>`).join('')}</select></span></label>` : '';
+  const bySw = qa ? '' : `<label class="fmt-sw"><span>by:</span><span class="fmt-sel"><select data-bysel aria-label="By"><option value="npc" ${by==='npc'?'selected':''}>NPC</option><option value="place" ${by==='place'?'selected':''}>PLACE</option></select></span></label>`;
+  const whoSw = qa || by!=='npc' ? '' : `<label class="fmt-sw"><span>show:</span><span class="fmt-sel"><select data-whosel aria-label="Show"><option value="all" ${scriptWho==='all'?'selected':''}>all</option><option value="app" ${scriptWho==='app'?'selected':''}>appears</option><option value="ment" ${scriptWho==='ment'?'selected':''}>mentioned</option></select></span></label>`;
   const vw = `<label class="fmt-sw"><span>view:</span><span class="fmt-sel"><select data-viewsel aria-label="View"><option value="script" ${qa?'':'selected'}>${esc(T('scripts'))}</option><option value="qa" ${qa?'selected':''}>${esc(T('Q&A'))}</option></select></span></label>`;
   const nidSel = scriptSel>=0 && npcsRaw()[scriptSel]?.id;
-  const ed = isAdmin() ? `<span style="display:inline-flex;gap:12px"><a class="mk" href="#write/new">[+ new NPC]</a>${scriptSel>=0?`<a class="mk" href="#write/${scriptSel}">[write]</a>`:''}${qa&&nidSel?`<a class="mk" href="#write/${scriptSel}/qa-new">[+ Q&amp;A]</a>`:''}<button class="mk" data-act="edit-script">[settings]</button></span>` : '';
+  const ed = isAdmin() ? `<span style="display:inline-flex;gap:12px"><a class="mk" href="#write/new">[+ new NPC]</a><a class="mk" href="#write/bulk">[bulk paste]</a>${scriptSel>=0&&(qa||by==='npc')?`<a class="mk" href="#write/${scriptSel}">[write]</a>`:''}${qa&&nidSel?`<a class="mk" href="#write/${scriptSel}/qa-new">[+ Q&amp;A]</a>`:''}<button class="mk" data-act="edit-script">[settings]</button></span>` : '';
   const body = qa ? (f0==='terminal' ? scriptC(list,true) : qaB(list)) : f0==='terminal' ? scriptC(list) : scriptB(list);
   const re = () => pages[mode](location.hash.split('/')[1]);
   const f = mount('script','', `${header('script')}<main class="mainw">
-    <div class="crumb"><span><a href="${scriptSel>=0&&f0==='terminal'?'#'+mode:'#'}">← back</a>&nbsp;&nbsp;&nbsp;${body.path.replace(P_SCRIPTS,()=>TT(P_SCRIPTS)).replace(P_QA,()=>TT(P_QA))}</span><span style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px">${ed}${vw}${sw}<span>${body.note}</span></span></div>
+    <div class="crumb"><span><a href="${scriptSel>=0&&f0==='terminal'?'#'+mode:'#'}">← back</a>&nbsp;&nbsp;&nbsp;${body.path.replace(P_SCRIPTS,()=>TT(P_SCRIPTS)).replace(P_QA,()=>TT(P_QA))}</span><span style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px">${ed}${vw}<span>${body.note}</span></span></div>
     ${body.html}</main>${footer(txt('script-ft'), txt('office'))}`);
   $('[data-fmtsel]',f)?.addEventListener('change',e=>{ scriptFmt=e.target.value; try { localStorage.setItem('domus-script-format',scriptFmt); } catch(e){} if(scriptSel<0) scriptSel=0; re(); });
+  $('[data-bysel]',f)?.addEventListener('change',e=>{ scriptBy=e.target.value; try { localStorage.setItem('domus-script-by',scriptBy); } catch(x){} scriptSel=0; scriptEv=0; if(location.hash==='#script/0'||location.hash==='#script') re(); else location.hash='#script/0'; });
+  $('[data-whosel]',f)?.addEventListener('change',e=>{ scriptWho=e.target.value; scriptEv=0; re(); });
+  $('[data-pronpc]',f)?.addEventListener('change',e=>{ pronSet('pc',e.target.value); re(); });
+  $('[data-pronnpc]',f)?.addEventListener('change',e=>{ pronSet('npc',e.target.value); re(); });
   $('[data-viewsel]',f)?.addEventListener('change',e=>{ location.hash='#'+e.target.value+(scriptSel>=0?'/'+scriptSel:''); });
   $('[data-act=edit-script]',f)?.addEventListener('click', ()=>editScriptSettings());
   $$('[data-npc]',f).forEach(b=>b.onclick=()=>{ const k=+b.dataset.npc; scriptSel=k; scriptEv=0; qaEv=0; if(location.hash==='#'+mode+'/'+k) pages[mode](k); else location.hash='#'+mode+'/'+k; });
@@ -1420,6 +1522,10 @@ function scriptPage(mode, id){
   body.bind && body.bind(f);
 }
 
+/* explorer 둘째 줄: by · show · pronoun */
+const scrOpts = () => { const by=byNow(), sel=(k,lab,opts,v)=>`<label class="fmt-sw"><span>${lab}:</span><span class="fmt-sel"><select data-${k} aria-label="${lab}">${opts.map(([x,t])=>`<option value="${x}" ${x===v?'selected':''}>${esc(t)}</option>`).join('')}</select></span></label>`;
+  return sel('bysel','by',[['npc','NPC'],['place','PLACE']],by) + (by==='npc'?sel('whosel','show',[['all','all'],['app','appears'],['ment','mentioned']],scriptWho):'') + sel('pronpc','you',PRON_OPTS,pronNow('pc')) + sel('pronnpc','npc',PRON_OPTS,pronNow('npc')); };
+const PRON_OPTS = [['both','he/she'],['he','he'],['she','she'],['they','they']];
 /* 07 · viewer: 왼쪽 목록 + 줄 번호가 붙은 본문 한 장 */
 function scriptV(list){
   if(scriptSel<0) scriptSel=0;
@@ -1485,12 +1591,12 @@ function scriptB(list){
     if(!on) return head;
     return head + `<button type="button" class="b-item" data-ev="0" aria-pressed="${scriptEv===0}" style="grid-template-columns:2ch minmax(0,1fr) auto;padding-left:28px"><span>${scriptEv===0?'▾':'▸'}</span><span>PROFILE</span><span>0</span></button>`
       + gs.map(g=>{ const o=curG===g; return `<button type="button" class="b-item" data-ev="${g.events[0].k+1}" aria-pressed="${o}" style="grid-template-columns:2ch minmax(0,1fr) auto;padding-left:28px"><span>${o?'▾':'▸'}</span><span>${esc(g.name)}</span><span>${g.events.length}</span></button>`; }).join(''); }).join('');
-  const evList = curG ? curG.events.map(e=>`<button type="button" class="b-item" data-ev="${e.k+1}" aria-pressed="${e.k===scriptEv-1}" style="grid-template-columns:4ch minmax(0,1fr) auto;column-gap:12px;min-height:40px"><span>${e.id}</span><span>${fmt(e.title)}</span><span style="opacity:.75">${fmt(e.where)}</span></button>`).join('') : `<div style="padding:12px;color:var(--muted)">entry text only — read it in the text pane.</div>`;
+  const evList = curG ? curG.events.map(e=>`<button type="button" class="b-item" data-ev="${e.k+1}" aria-pressed="${e.k===scriptEv-1}" style="grid-template-columns:4ch minmax(0,1fr) auto;column-gap:12px;min-height:40px"><span>${e.id}</span><span>${fmt(e.title)}${evTags(e)}</span><span style="opacity:.75">${fmt(e.where)}</span></button>`).join('') : `<div style="padding:12px;color:var(--muted)">entry text only — read it in the text pane.</div>`;
   let text, nlines;
   if(cur){ const leads=cur._id?[]:parseText(cur.text).filter(b=>b.k==='ch'&&b.to).map(b=>b.to); const from=cur._id?[]:evs.map((e,k)=>({k,to:e._id?[]:parseText(e.text).filter(b=>b.k==='ch').map(b=>b.to)})).filter(x=>x.to.includes(cur.id)).map(x=>evId(x.k));
     nlines=cur._id?(SCR.full[cur._id]?(loc(SCR.full[cur._id].body?.scenes||[])).reduce((a,x)=>a+String(x.text||'').split('\n').length,0):0):String(cur.text||'').split('\n').length;
     text=`<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding-bottom:10px;border-bottom:1px solid var(--ink)"><span style="font-weight:600">${cur.id}</span><span style="font-family:var(--f-narrow);font-weight:700;font-size:20px;letter-spacing:.01em">${fmt(cur.title)}</span></div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 16px;padding:10px 0 16px;color:var(--muted)">${[['WHERE',cur.where],['WHEN',cur.when],['NEEDS',cur.needs],['PASSAGE',cur.passage]].filter(x=>String(x[1]||'').trim()).map(([k,v])=>`<span>${esc(T(k))} ${esc(v)}</span>`).join('')}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 16px;padding:10px 0 16px;color:var(--muted)">${[['WHERE',cur.where],['WHEN',cur.when],['PASSAGE',cur.passage],['NEEDS',cur.needs]].filter(x=>String(x[1]||'').trim()).map(([k,v])=>k==='NEEDS'?`<div class="nd-w"><span>${esc(T(k))}</span>${needsHTML(v)}</div>`:`<span>${esc(T(k))} ${esc(v)}</span>`).join('')}</div>
       ${evDoc(cur,'b')}${from.length||leads.length?`<div style="margin-top:18px;color:var(--muted)">${from.length?'LINKED FROM '+from.join(', '):''}${from.length&&leads.length?' · ':''}${leads.length?'LEADS TO '+leads.join(', '):''}</div>`:''}`; }
   else { nlines=String(c.profile||'').split('\n').length; text=`<div style="padding-bottom:10px;border-bottom:1px solid var(--ink);font-family:var(--f-narrow);font-weight:700;font-size:20px">PROFILE</div><div style="padding:10px 0 16px;color:var(--muted)">${esc(T('ROLE'))} ${esc(c.role)} · ${esc(T('LOCATION'))} ${esc(c.place)}</div>${String(c.profile||'').trim()?blocksHTML(c.profile,'b'):'<p class="ph-t">[not written]</p>'}${relHTML(c)?`<div style="margin-top:18px"><span class="mute">RELATIONS</span><br>${relHTML(c)}</div>`:''}`; }
   const where = cur ? `${esc(curG.name)} › ${cur.id}` : 'PROFILE';
@@ -1500,6 +1606,7 @@ function scriptB(list){
   return { path:`\\\\DOMUS\\RECORDS\\SCRIPTS\\${esc(String(c.name).replace(/\s+/g,'-'))}\\${cur?esc(curG.name.replace(/\s+/g,'-')):'PROFILE'}\\`, note:TT('explorer · {n} entries',{n:pad(list.length)}), html:`<div style="padding-top:clamp(48px,7vw,96px)"><section class="b-win" data-img="s-panel" aria-label="Script explorer">
     <div class="b-bar"><span>${esc(T(scriptQ?'RCS SCRIPT EXPLORER — SEARCH':'RCS SCRIPT EXPLORER'))}</span><span>${esc(c.name)} › ${where}</span><span>READ ONLY</span></div>
     <form class="b-tool" id="bFind"><label style="display:flex;align-items:center;gap:8px;flex:1 1 260px"><span>find:</span><input type="search" class="b-in" id="bQ" value="${esc(scriptQ)}" aria-label="Search all entries"></label><span class="mute">in: all entries ↵</span></form>
+    <div class="b-tool b-opt">${scrOpts()}</div>
     ${scriptQ?results:`<div class="b-panes">
       <div class="b-pane"><div class="b-head"><span>ENTRIES</span><span>${pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div></div>
       <div class="b-pane"><div class="b-head"><span>${cur?esc(curG.name):'PROFILE'}</span><span>${cur?TT('{n} events',{n:pad(curG.events.length)}):''}</span></div><div class="b-scroll">${evList}</div></div>
@@ -1600,7 +1707,7 @@ function scriptC(list, qa){
   const cur=memId(scriptEv), L=[];
   if(scriptEv===0){ L.push({t:`${T('PROFILE')}  ${String(c.name).toUpperCase()}`,b:1}); L.push({t:`${T('ROLE')} ${c.role||''}   ${T('LOCATION')} ${c.place||''}`,g:1}); L.push({t:''}); (String(c.profile||'').trim()?textLines(c.profile):[{t:'[not written]'}]).forEach(x=>L.push(x));
     const rl=relLines(c); if(rl.length){ L.push({t:''}); L.push({t:'RELATIONS',b:1}); rl.forEach(x=>L.push(x)); } }
-  else { const e=evs[scriptEv-1]; L.push({t:`${cur}  ${String(e.title||'').toUpperCase()}`,b:1}); const m=[['WHERE',e.where],['WHEN',e.when],['NEEDS',e.needs],['PASSAGE',e.passage]].filter(x=>String(x[1]||'').trim()).map(([k,v])=>`${T(k)} ${v}`).join('   '); if(m) L.push({t:m,g:1}); L.push({t:''});
+  else { const e=evs[scriptEv-1]; L.push({t:`${cur}  ${String(e.title||'').toUpperCase()}`,b:1}); const m=[['WHERE',e.where],['WHEN',e.when],['PASSAGE',e.passage]].filter(x=>String(x[1]||'').trim()).map(([k,v])=>`${T(k)} ${v}`).join('   '); if(m) L.push({t:m,g:1}); if(String(e.needs||'').trim()){ L.push({t:T('NEEDS'),g:1}); needsLines(e.needs).forEach(x=>L.push({t:'  '+x,g:1})); } L.push({t:''});
     evLines(e).forEach(x=>L.push(x)); L.push({t:''}); L.push({t:TT('END OF EVENT {id}',{id:cur},1),b:1}); }
   const base=100+scriptEv*2400, N=mems.length;
   return { path:`\\\\DOMUS\\RECORDS\\SCRIPTS\\${esc(String(c.name).replace(/\s+/g,'-'))}\\${cur}\\`, note:TT('data set {name} · {n} members',{name:ds(c),n:pad(evs.length)}), html:`<div style="padding-top:clamp(48px,7vw,96px);flex:1 1 auto;display:flex;flex-direction:column"><section class="term" data-img="s-panel" aria-label="Records control system terminal">
