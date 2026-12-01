@@ -139,8 +139,8 @@ const KO = {
   'Folder peek (hover)':'빼꼼 (마우스 오버)','Registered image':'등록한 이미지','Decoration (sticker)':'장식','Record sheet':'서류','Extra upload':'추가 이미지 1',
   'Kind (left strip)':'분류 (왼쪽 띠)', 'Record form — pages, tabs, prints':'서식 (레이아웃, 인덱스 탭, 두 번째 사진)', 'Extra upload 2':'추가 이미지 2', 'Decoration 2':'장식 2', 'Decoration 3':'장식 3', 'Extra upload 3':'추가 이미지 3',
   /* 요소 이미지 */ 'Seal (header)':'상단 인장','Folder body':'폴더 몸체','Folder tab':'폴더 탭','Album sheet':'앨범 종이','Album photo frame':'앨범 사진 테두리','Open folder':'펼친 폴더','Record sheet (front)':'기록지 (첫 장)',
-  'Sheet behind 1':'뒤 종이 1','Sheet behind 2':'뒤 종이 2','Index tab':'인덱스 탭','Binder clip':'바인더 집게','Attachment sheet':'첨부 종이','Photo print frame':'사진 인화지','Second print':'두 번째 사진','Paper clip':'종이 클립',
-  'Hanging tag':'꼬리표','Index card':'색인 카드','Cassette (way to tapes)':'카세트 (테이프 페이지 링크)','Cassette — selected':'카세트 (선택됨)','VHS — selected':'VHS (선택됨)','Mini cassette — selected':'미니 카세트 (선택됨)','CD — selected':'CD (선택됨)',
+  'Sheet behind 1':'뒤 종이 1','Sheet behind 2':'뒤 종이 2','Index tab':'인덱스 탭','Binder clip':'바인더 집게','Attachment sheet':'첨부용 종이','Photo print frame':'사진 인화지','Second print':'두 번째 사진','Paper clip':'종이 클립',
+  'Hanging tag':'태그','Index card':'색인 카드','Cassette (way to tapes)':'카세트 (테이프 페이지 링크)','Cassette — selected':'카세트 (선택됨)','VHS — selected':'VHS (선택됨)','Mini cassette — selected':'미니 카세트 (선택됨)','CD — selected':'CD (선택됨)',
   'Cassette — in stack':'카세트 (목록)','VHS — in stack':'VHS (목록)','Mini cassette — in stack':'미니 카세트 (목록)','CD — in stack':'CD (목록)','Transcript sheet':'녹취록 종이','Notice strip':'공지 띠','Letter paper':'편지지','Script viewer panel':'스크립트 창',
   'Cassette design (image)':'카세트 이미지',
   /* 디자인 변수 */ 'Background':'배경','Ink':'글자','Muted text':'보조 글자','Rules / lines':'선','Accent (stamps)':'강조색 (도장)','Paper (main sheet)':'종이 (기본 서류)','Interface':'기본 글꼴','Headings / labels':'제목, 라벨','Typed values':'기재 내용','Handwriting':'손글씨',
@@ -151,7 +151,7 @@ const KO = {
   'none':'없음','lines':'줄','grid':'모눈','dots':'점','stripes':'사선','check':'체크','cross-hatch':'교차 사선','own tile':'이미지 타일','Cassette':'카세트',
   /* 매체 · 섹션 */ 'VHS':'VHS','Mini cassette':'미니 카세트','CD':'CD',
   'IMAGE':'이미지','INFORMATION':'기본 정보','APPEARANCE':'외모','TRAITS':'특성','RELATIONSHIPS':'관계','SCHOOL':'학교','ORPHANAGE':'고아원','MEDICAL':'의료 기록','FEATS':'업적',
-  'Stamp (e.g. MISSING) — also on the hanging tag':'도장 (예: MISSING, 꼬리표에도 표시)','Stamp — first line in bold':'도장 (첫 줄 굵게)'
+  'Stamp (e.g. MISSING) — also on the hanging tag':'도장 (예: MISSING, 태그에도 표시)','Stamp — first line in bold':'도장 (첫 줄 굵게)'
 };
 const K = t => KO[t] ?? t;
 /* 기록 항목 이름 옆 한국어 설명 */
@@ -311,7 +311,7 @@ function editRecord(p){
       return `<div class="mini-slot"><span class="thumb" style="${src?`background-image:url('${esc(src)}')`:''}"></span><span style="font-size:10.5px;color:#8A8A8A">${pad(i+1)}</span>${im?LI(im.cap,`data-im="${i}" data-f="cap" aria-label="설명"`):''}
         <span class="acts"><button class="lk" data-iup="${i}">${im?'바꾸기':'올리기'}</button>${im?`<button class="lk" data-irc="${i}">다시 자르기</button><button class="lk" data-idel="${i}">지우기</button>`:''}</span></div>`; }).join('')}</div>`; };
   const stampEd = key => { const s=sec(key), src=safeSrc(s.stampImg);
-    const note = key==='info' ? ' 글자 도장은 꼬리표에도 표시됩니다.' : key==='orph' ? ' 글자 도장은 파란색으로, 첫 줄은 굵게 표시됩니다.' : '';
+    const note = key==='info' ? ' 글자 도장은 태그에도 표시됩니다.' : key==='orph' ? ' 글자 도장은 파란색으로, 첫 줄은 굵게 표시됩니다.' : '';
     return `<h5 style="margin-top:16px">도장</h5><p class="help">글자 또는 이미지로 넣습니다. 둘 다 있으면 이미지가 표시됩니다.${note}</p>
       ${LT(s.stamp||'','data-stamp',2)}
       <div class="slot"><span class="thumb" style="${src?`background-image:url('${esc(src)}')`:''}"></span><span>도장 이미지<br><span class="spec">${src?'이미지 사용 중 · ':''}${esc(specOf(STAMP_SPEC))}</span></span>
@@ -483,12 +483,13 @@ const stkInput = (holder, t) => { if(!holder.stk) return; holder.stk[t.dataset.s
 
 /* ================= 8-3) 꾸미기 (자기 고아) =================
    고치는 동안 p._preview 에 작업본을 두고 화면에 바로 보여 줌. 저장하면 고아 기록(또는 연동된 부분은 등록자 데이터)에 씀 */
-const LOOK_COLOURS = [['folder','폴더'],['index','인덱스 탭'],['index2','인덱스 탭 두 번째 묶음'],['index3','인덱스 탭 세 번째 묶음'],['label','폴더 탭 라벨'],['paper','기록지, 녹취록 종이'],['attach','첨부 종이'],['card','색인 카드'],['under1','뒤 종이 1'],['under2','뒤 종이 2'],['tag','꼬리표'],['accent','도장 (빨간색)'],['stamp2','도장 (파란색, 고아원)'],['ink','손글씨 색']];
+const LOOK_COLOURS = [['folder','폴더'],['index','인덱스 탭'],['index2','인덱스 탭 두 번째 묶음'],['index3','인덱스 탭 세 번째 묶음'],['label','폴더 탭 라벨'],['paper','기록지, 녹취록 종이'],['attach','첨부용 종이'],['card','색인 카드'],['under1','뒤 종이 1'],['under2','뒤 종이 2'],['tag','태그'],['accent','도장 (빨간색)'],['stamp2','도장 (파란색, 고아원)'],['ink','손글씨 색']];
 const LOOK_DEF = {folder:'#B5B8B6',index:'#D5DADF',index2:'#D2DCD3',index3:'#DED3DC',label:'#F6F6F4',paper:'#F4F4F1',attach:'#F2F2EF',card:'#FAFAF8',under1:'#E4E4E1',under2:'#DCE2E8',tag:'#E8E8E5',accent:'#8E2A20',stamp2:'#2B3E8C',ink:'#1C1C1C'};
 const LOOK_FONTS = [['fType','f-type','기재 내용'],['fHand','f-hand','손글씨'],['fNarrow','f-narrow','제목, 라벨'],['fForm','f-form','양식']];
 let custTab = 'file', custEl = 'print2';
+const LAYER_NAMES = {attach:'첨부용 종이', print2:'두 번째 사진', tag:'태그', card:'색인 카드', cassette:'카세트'};
 /* 파일 페이지 요소: mv=옮길 수 있는 물건 키, img=교체 이미지, col=색, fe=글꼴 적용 대상(data-img) */
-const EL_LIST = [['print2','두 번째 사진'],['index','인덱스 탭'],['tag','꼬리표'],['card','색인 카드'],['cassette','카세트'],['attach','첨부 종이'],['sheet','기록지'],['under','뒤 종이'],['clip','바인더 클립']];
+const EL_LIST = [['print2','두 번째 사진'],['index','인덱스 탭'],['tag','태그'],['card','색인 카드'],['cassette','카세트'],['attach','첨부용 종이'],['sheet','기록지'],['under','뒤 종이'],['clip','바인더 클립']];
 const ELS = {
   print2:{mv:'print2', img:['rec-print2'], fe:'rec-print2'},
   index:{img:['rec-index'], col:['index','index2','index3'], fe:'rec-index'},
@@ -517,7 +518,7 @@ function customise(p){
   const look=()=>work.look, lay=()=>{ work.layout.pos=work.layout.pos||{}; work.layout.stickers=work.layout.stickers||[]; return work.layout; }, cas=()=>{ work.tape.cas=work.tape.cas||{}; return work.tape.cas; };
   const show = () => drawFile(p);
   const F = () => { work.form=work.form||{}; return work.form; };
-  const tabs = () => `<div class="tabs">${[['folder','폴더'],['file','파일 페이지'],['look','서류 색·글꼴'],['deco','장식'],['peek','빼꼼'],['tpl','템플릿, 연동']].map(([k,l])=>`<button class="${k===custTab?'on':''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
+  const tabs = () => `<div class="tabs">${[['folder','폴더'],['file','파일 페이지'],['look','서류 색·글꼴'],['deco','장식'],['layer','레이어'],['peek','빼꼼'],['tpl','템플릿, 연동']].map(([k,l])=>`<button class="${k===custTab?'on':''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
   const colRow = ([k,l]) => { const v=safeColor(look()[k]); return `<div class="var${v?' set':''}"><span>${l}</span><input type="color" data-lc="${k}" value="${v||LOOK_DEF[k]}">${v?`<button class="lk" data-lr="${k}">되돌리기</button>`:'<span class="lk" style="text-decoration:none;color:#B0B0B0">—</span>'}</div>`; };
   const imgSlot = (k,label) => { const src=safeSrc(work.images[k]); return `<div class="slot"><span class="thumb" style="${src?`background-image:url('${esc(src)}')`:''}"></span><span>${esc(K(label))}<br><span style="color:#8A8A8A;font-size:10.5px">${src?'이미지 사용 중':IMG(k)?'관리자 지정 이미지':'기본 모양'}</span><br><span style="color:#8A8A8A;font-size:10px" data-hint="${esc(k)}"></span></span><span style="display:flex;flex-wrap:wrap;gap:4px 10px"><button class="lk" data-up="${k}">${src?'바꾸기':'올리기'}</button>${src?`<button class="lk" data-rc="${k}">다시 자르기</button><button class="lk" data-rm="${k}">지우기</button>`:''}</span></div>`; };
   const linked = g => links[g] ? '<p class="help" style="color:#161616">↔ 연동 중: 연동된 다른 캐릭터에도 함께 적용됩니다.</p>' : '';
@@ -562,9 +563,11 @@ function customise(p){
         <div class="opt-list">${Object.entries(PRINTS).map(([k,[n]])=>`<button type="button" class="opt" data-fprt="${k}" aria-pressed="${k===PS}"><span>${n}</span></button>`).join('')}</div>`;
       if(custEl==='index') h+=`<h5>모양</h5><div class="opt-list">${TABSTYLES.map(([k,n])=>`<button type="button" class="opt" data-ftab="${k}" aria-pressed="${k===T}"><span>${n}</span></button>`).join('')}</div>`+IDX_BLOCK();
       if(E.mv) h+=mvBlock(E.mv);
-      if(custEl==='cassette') h+=`<h5>라벨</h5>
+      if(custEl==='cassette') h+=`<div class="var${c.scale?' set':''}"><span>크기</span><input type="range" data-cn="scale" min="40" max="250" step="1" value="${num(c.scale,100,40,250)}"><span>${num(c.scale,100,40,250)}%</span></div>
+      <h5>라벨</h5>
       <label>라벨 문구</label>${LI(c.text,'data-ct="text"')}<p class="help">비워 두면 이름이 표시됩니다.</p>
       <div class="var"><span>라벨 글자 크기</span><input type="range" data-cn="size" min="10" max="60" step="1" value="${num(c.size,21,8,72)}"><span>${num(c.size,21,8,72)}</span></div>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-cfit ${c.fit?'checked':''}> 글자 크기에 맞춰 구분선 이동</label><p class="help">끄면 글자가 커져도 구분선은 그대로이고, 글자가 라벨 밖으로 넘어갑니다.</p>
       <label>보조 문구</label>${LI(c.sub,'data-ct="sub"')}
       <div class="r2"><div><label>라벨 글꼴</label>${fontSelect('data-cf="font"', c.font)}</div><div><label>색</label><span style="display:flex;gap:8px;align-items:center">라벨 <input type="color" data-cc="lc" value="${safeColor(c.lc)||'#F2F2EF'}"> 몸체 <input type="color" data-cc="body" value="${safeColor(c.body)||'#1B1B1B'}"></span></div></div>
       <label>카세트 위 스티커</label>${stkEditor(c.stk,'data-ts="cas"')}
@@ -575,6 +578,14 @@ function customise(p){
       if(E.img) h+=imgBlock(E.img);
       return `${linkNote(['form','look','images','layout','tape'])}<div class="pchips" role="tablist" aria-label="요소">${EL_LIST.map(([k,n])=>`<button type="button" role="tab" class="pchip" data-el="${k}" aria-selected="${k===custEl}">${n}</button>`).join('')}</div>${h}
       ${Object.keys(lay().pos).length?'<p style="margin-top:18px"><button class="lk" data-lreset>모든 요소 위치 초기화</button></p>':''}`; },
+    layer: () => { const L=lay(), row=(x,back,n,len)=>{ const nm=x.s?`${stkName(x.s)}${DECO[x.s.kind]&&!safeSrc(x.s.src)?'':' '+pad(x.i+1)}`:LAYER_NAMES[x.k];
+        const th=x.s?(DECO[x.s.kind]&&!safeSrc(x.s.src)?`<span class="thumb" style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:9px">${DECO[x.s.kind][0].slice(0,2)}</span>`:`<span class="thumb" style="width:28px;height:28px;background-image:url('${esc(safeSrc(x.s.src))}')"></span>`):'';
+        return `<div class="item"><div class="item-h"><span style="display:flex;gap:8px;align-items:center;min-height:28px">${th}${esc(nm)}</span><span class="tools"><button data-ly="${x.k}" data-lyb="${back?1:0}" data-dir="1" aria-label="앞으로" title="앞으로" ${n===0?'disabled':''}>↑</button><button data-ly="${x.k}" data-lyb="${back?1:0}" data-dir="-1" aria-label="뒤로" title="뒤로" ${n===len-1?'disabled':''}>↓</button></span></div></div>`; };
+      const list = back => { const it=layerItems(work,back).reverse(); return it.map((x,n)=>row(x,back,n,it.length)).join(''); };
+      const anyBack = layerItems(work,true).length, set = L.z || L.stickers.some(s=>s.z!==undefined);
+      return `${linked('layout')}<h5>서류 앞</h5><p class="help">위에 있을수록 앞에 놓입니다. 장식은 하나씩 순서를 바꿀 수 있습니다.</p>${list(false)}
+      ${anyBack?`<h5>서류 뒤</h5><p class="help">장식 탭에서 서류 뒤로 보낸 장식입니다.</p>${list(true)}`:''}
+      ${set?'<p style="margin-top:14px"><button class="lk" data-lyreset>순서 초기화</button></p>':''}`; },
     look: () => { const l=look(); return `${linkNote(['look'])}${colBlock(['accent','stamp2','ink'])}
       <h5>기본 글꼴</h5><p class="help">모든 요소에 적용됩니다. 요소별 글꼴은 파일 페이지 탭에서 바꿉니다.</p>${LOOK_FONTS.map(([k,role,n])=>`<div class="var${l[k]?' set':''}"><span>${n}</span>${fontSelect(`data-lf="${k}"`, l[k])}<span></span></div>`).join('')}`; },
     deco: () => { const L=lay(), sel=arrange?.sel||'';
@@ -606,7 +617,7 @@ function customise(p){
       <h5>항목 (${sel.length}/${PEEK_MAX})</h5>
       ${PEEK_KINDS.map(([k,n])=>{ const on=sel.includes(k); return `<label style="display:flex;gap:8px;align-items:baseline;margin:6px 0;${!on&&full?'opacity:.45':''}"><input type="checkbox" data-pk="${k}" ${on?'checked':''} ${!on&&full?'disabled':''}> ${K(n)}${on?` <b style="font-weight:600">${sel.indexOf(k)+1}</b>`:''} <span style="color:#8A8A8A;font-size:10.5px">${HINT[k]}</span></label>`; }).join('')}
       ${['deco','deco2','deco3'].filter(k=>sel.includes(k)).map(k=>{ const n=PEEK_DECO[k], list=stickers(work), ds=(work.peek.decoSel||[])[n], cur=ds==='tag'?'tag':ds!==undefined&&ds!==null&&ds!==''?+ds:(list[n]?n:'tag');
-        return `<div class="var"><span>${K(PEEK_KINDS.find(x=>x[0]===k)[1])} 선택</span><select data-pkd="${n}"><option value="tag" ${cur==='tag'?'selected':''}>꼬리표</option>${list.map((st,i)=>`<option value="${i}" ${cur===i?'selected':''}>${stkName(st)} ${pad(i+1)}</option>`).join('')}</select><span></span></div>`; }).join('')}
+        return `<div class="var"><span>${K(PEEK_KINDS.find(x=>x[0]===k)[1])} 선택</span><select data-pkd="${n}"><option value="tag" ${cur==='tag'?'selected':''}>태그</option>${list.map((st,i)=>`<option value="${i}" ${cur===i?'selected':''}>${stkName(st)} ${pad(i+1)}</option>`).join('')}</select><span></span></div>`; }).join('')}
       ${['upload','upload2','upload3'].filter(k=>sel.includes(k)).map(k=>{ const f=PEEK_IMG[k], im=safeSrc(work.peek[f]); return `<div class="slot"><span class="thumb" style="${im?`background-image:url('${esc(im)}')`:''}"></span><span>${K(PEEK_KINDS.find(x=>x[0]===k)[1])}<br><span class="spec">${im?'이미지 사용 중 · ':''}${esc(specOf(STK_SPEC))}</span></span><span style="display:flex;flex-wrap:wrap;gap:4px 10px"><button class="lk" data-pkup="${f}">${im?'바꾸기':'올리기'}</button>${im?`<button class="lk" data-pkrc="${f}">다시 자르기</button><button class="lk" data-pkrm="${f}">지우기</button>`:''}</span></div>`; }).join('')}`; },
     tpl: () => { const od=ownerData(p.owner), list=od.templates||[];
       return `<h5>다른 캐릭터와 연동</h5><p class="help">켠 항목은 내 다른 캐릭터와 설정을 공유합니다. 공유 중인 설정이 없으면 지금 캐릭터의 설정을 기준으로 합니다.</p>
@@ -634,7 +645,8 @@ function customise(p){
         else if(d.rot){ const k=d.rot, q=mvPos(work,k); lay().pos[k]={x:q.x,y:q.y,r:+t.value}; t.closest('.var').lastElementChild.textContent=t.value+'°'; show(); }
         else if(d.mvx||d.mvy){ const k=d.mvx||d.mvy, q=mvPos(work,k); lay().pos[k]={x:d.mvx?+t.value:q.x, y:d.mvy?+t.value:q.y, r:q.r}; t.closest('.var').lastElementChild.textContent=t.value; show(); if(e.type==='change') P.redraw(); }
         else if(d.flay){ const f=F(); f.pages=f.pages||{}; if(d.flay==='image'&&t.value==='IMG') delete f.pages.image; else f.pages[d.flay]=t.value; const i=secList(p.data).findIndex(x=>x[0]===d.flay); if(i>=0) recSec=i; show(); }
-        else if(d.cn){ cas()[d.cn]=+t.value; t.closest('.var').lastElementChild.textContent=t.value; show(); }
+        else if(d.cn){ cas()[d.cn]=+t.value; t.closest('.var').lastElementChild.textContent=t.value+(d.cn==='scale'?'%':''); show(); }
+        else if(d.cfit!==undefined){ if(t.checked) cas().fit=true; else delete cas().fit; show(); }
         else if(d.ss!==undefined){ const s=lay().stickers[+d.ss]; s[d.k]=+t.value; t.closest('.var').lastElementChild.textContent=t.value+(d.k==='r'?'°':''); show(); }
         else if(d.sb!==undefined){ lay().stickers[+d.sb].back=t.checked; show(); }
         else if(d.sfl!==undefined){ lay().stickers[+d.sfl].flip=t.checked; show(); }
@@ -677,6 +689,9 @@ function customise(p){
       $$('[data-fsrc]',b).forEach(x=>x.onclick=()=>putFrame(x.dataset.fsrc));
       $('[data-fup]',b)?.addEventListener('click',async()=>{ try { const FP=frameKey(framePick.i<0?framePick.P:lay().stickers[framePick.i]?.P); const g=await getImage({title:'프레임 사진', max:1200, ...frameSpec(FP)}); if(g) putFrame(g.src); } catch(e){ P.msg(e.message); } });
       $('[data-sadd]',b)?.addEventListener('click',async()=>{ try { const g=await getImage({title:'장식 이미지', max:900, limit:Math.min(IMG_LIMIT,300*1024), ...STK_SPEC}); if(!g) return; const L=lay(); L.stickers.push({src:g.src, x:480+L.stickers.length*14, y:360+L.stickers.length*14, w:150, r:0}); arrange.sel='stk:'+(L.stickers.length-1); show(); P.redraw(); } catch(e){ P.msg(e.message); } });
+      $$('[data-ly]',b).forEach(x=>x.onclick=()=>{ const it=layerItems(work, x.dataset.lyb==='1'), a=it.findIndex(y=>y.k===x.dataset.ly), j=a+(+x.dataset.dir); if(a<0||j<0||j>=it.length) return;
+        [it[a],it[j]]=[it[j],it[a]]; const L=lay(); L.z=L.z||{}; it.forEach((y,n)=>{ if(y.s) y.s.z=n+1; else L.z[y.k]=n+1; }); show(); P.redraw(); });
+      $('[data-lyreset]',b)?.addEventListener('click',()=>{ const L=lay(); delete L.z; L.stickers.forEach(s=>delete s.z); show(); P.redraw(); });
       $$('[data-tbr]',b).forEach(x=>x.onclick=()=>{ delete lay().tabs?.[x.dataset.tbr]; show(); P.redraw(); });
       $('[data-tbreset]',b)?.addEventListener('click',()=>{ delete lay().tabs; delete lay().tabSize; show(); P.redraw(); });
       $('[data-tbmix]',b)?.addEventListener('click',()=>{ const L=lay(), R=(a,b)=>a+Math.random()*(b-a); L.tabs={}; secList(p.data).forEach((x,k)=>{ L.tabs[k]={x:Math.round(R(-4,14)), r:Math.round(R(-3,3)*2)/2}; }); show(); P.redraw(); });

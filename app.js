@@ -744,6 +744,13 @@ let arrange = null, onArrange = null;
 const MV = {attach:[44,118,-2.2], print2:[338,430,7], tag:[470,98,-7], card:[58,650,2.4], cassette:[430,730,-11], clip:[820,66,-3]};
 const MV_NAMES = {attach:'Attachment sheet', print2:'Second print', tag:'Hanging tag', card:'Index card', cassette:'Cassette', clip:'Binder clip'};
 const mvPos = (es,k) => { const q=es.layout?.pos?.[k]; const b=MV[k]; return q ? {x:num(q.x,b[0],-200,1300), y:num(q.y,b[1],-100,1050), r:num(q.r,b[2],-180,180)} : {x:b[0],y:b[1],r:b[2]}; };
+/* 서류 앞 물건 · 장식의 앞뒤 순서 (꾸미기 → 레이어): 값이 클수록 앞. 물건은 layout.z, 장식은 s.z. 정하지 않으면 원래 순서 (물건 다음 장식, 올린 순서) */
+const LAYER_OBJS = ['attach','print2','tag','card','cassette'];
+const layerItems = (es, back) => { const Z=es.layout?.z||{};
+  const ob = back ? [] : LAYER_OBJS.map((k,q)=>({k, z:num(Z[k],q+1,-9999,9999), o:q}));
+  const st = stickers(es).map((s,i)=>({k:'stk:'+i, s, i, z:num(s.z,100+i,-9999,9999), o:50+i})).filter(x=>!!x.s.back===!!back);
+  return [...ob, ...st].sort((a,b)=>a.z-b.z||a.o-b.o); };
+const casScale = es => num(es?.tape?.cas?.scale,100,40,250)/100;
 const mvStyle = (es,k,z) => { const q=mvPos(es,k); return `left:${z(q.x)};top:${z(q.y)};transform:rotate(${q.r}deg)`; };
 const MAX_STICKERS = 16;
 const stickers = es => (es.layout?.stickers||[]).slice(0,MAX_STICKERS).filter(s=>safeSrc(s.src)||DECO[s.kind]);
@@ -977,14 +984,15 @@ const clipSVG = `<svg viewBox="0 0 24 70" style="display:block;width:100%;height
 /* 테이프 위 스티커 하나: 위치 · 크기는 테이프 폭에 대한 % */
 const tapeSticker = s => s && safeSrc(s.src) ? `<img class="tstk" src="${esc(safeSrc(s.src))}" alt="" draggable="false" style="position:absolute;left:${num(s.x,60,-20,120)}%;top:${num(s.y,20,-20,120)}%;width:${num(s.w,30,4,120)}%;transform:translate(-50%,-50%) rotate(${num(s.r,0,-180,180)}deg);pointer-events:none;z-index:3">` : '';
 const tfont = (f,role='f-hand') => f && f in FONTS ? fontStack(f,role) : `var(--${role})`;
-function cassetteLink(p, z, style, es, mv=''){
+function cassetteLink(p, z, style, es, mv='', sc=1){
+  if(sc!==1){ const z0=z; z=n=>z0(n*sc); }
   const d=p.data, n=(d.tapes||[]).length, c=(es.tape||{}).cas||{}, lc=safeColor(c.lc)||'#F2F2EF', body=safeColor(c.body)||'#1B1B1B';
   const scr = pos => `<span class="deco" style="position:absolute;${pos};width:${z(6)};height:${z(6)};border-radius:50%;background:#7A7A7A"></span>`;
   const reel = k => `<span style="width:${z(28)};height:${z(28)};border-radius:50%;background:#4A4440;box-shadow:inset 0 0 0 ${z(k)} #3B3632;display:flex;align-items:center;justify-content:center"><span style="width:${z(11)};height:${z(11)};border-radius:50%;border:${z(2)} solid #D8D8D5;box-sizing:border-box"></span></span>`;
   return `<a class="obj" href="#tapes/${esc(p.id)}" data-img="rec-cassette"${mv} aria-label="Open the narratives of ${esc(nameOf(p))}" style="${style};width:${z(248)};height:${z(158)};display:block;background:${body};border-radius:${z(5)};transition:transform 160ms ease-out;box-shadow:${z(1)} ${z(3)} ${z(3)} rgba(0,0,0,0.25), ${z(4)} ${z(12)} ${z(20)} rgba(0,0,0,0.22)">
     ${scr(`left:${z(7)};top:${z(7)}`)}${scr(`right:${z(7)};top:${z(7)}`)}${scr(`left:${z(7)};bottom:${z(7)}`)}${scr(`right:${z(7)};bottom:${z(7)}`)}${scr(`left:${z(121)};bottom:${z(7)}`)}
     <span style="position:absolute;left:${z(18)};right:${z(18)};top:${z(13)};height:${z(64)};background:${lc};border-radius:${z(2)};padding:${z(6)} ${z(10)};display:flex;flex-direction:column;justify-content:space-between;color:#1C1C1C">
-      <span style="display:flex;justify-content:space-between;align-items:baseline;gap:${z(6)}"><span style="font-family:${tfont(c.font)};font-weight:700;font-size:${z(num(c.size,21,8,72))};line-height:1.25;white-space:nowrap;min-width:0;flex:0 1 auto;overflow:visible;position:relative;z-index:1;color:var(--hink,#1C1C1C)">${esc(L(c.text)||nameOf(p))}</span><span style="font-family:var(--f-type);font-size:${z(10)}">${esc(d.caseNo||'')}</span></span>
+      <span style="display:flex;justify-content:space-between;align-items:${c.fit?'baseline':`last baseline;height:${z(26.25)}`};gap:${z(6)}"><span style="font-family:${tfont(c.font)};font-weight:700;font-size:${z(num(c.size,21,8,72))};line-height:1.25;white-space:nowrap;min-width:0;flex:0 1 auto;overflow:visible;position:relative;z-index:1;color:var(--hink,#1C1C1C)">${esc(L(c.text)||nameOf(p))}</span><span style="font-family:var(--f-type);font-size:${z(10)}">${esc(d.caseNo||'')}</span></span>
       <span style="height:${z(1)};background:#1C1C1C"></span>
       <span style="display:flex;justify-content:space-between;font-family:var(--f-form);font-size:${z(8)};letter-spacing:.12em"><span>${esc(L(c.sub)||'VIDEO CASSETTE · SP')}</span><span style="font-family:var(--f-type);font-size:${z(10)};letter-spacing:0">${n?'1':'0'} / ${n}</span></span></span>
     <span class="deco" style="position:absolute;left:${z(66)};right:${z(66)};top:${z(87)};height:${z(40)};background:#333331;border:${z(3)} solid #101010;border-radius:${z(4)};display:flex;align-items:center;justify-content:space-between;padding:0 ${z(8)}">${reel(5)}${reel(9)}</span>
@@ -1010,9 +1018,28 @@ function recDesk(p, me, es){
   const d=p.data, fc=fcolor(p), ic=icolor(p), cn=esc(d.caseNo||''), z=U, ims=d.images||[], i1=ims[1], st=secData(d,'info').stamp, look=es.look||{};
   const arr = arrange && arrange.id===p.id;
   const mv = k => ` data-mv="${k}"`, ms = k => mvStyle(es,k,z);
-  const stk = stickers(es).map((s,i)=>({s,i})), back = stk.filter(x=>x.s.back).map(x=>stickerHTML(x.s,x.i,z)).join(''), front = stk.filter(x=>!x.s.back).map(x=>stickerHTML(x.s,x.i,z)).join('');
+  const back = layerItems(es,true).map(x=>stickerHTML(x.s,x.i,z)).join('');
   const SL=secList(d), tabLayer = TAB_LAYER.has(tabStyle(es)), tabs = tabsHTML(es, SL, z, ic, tabLayer?'back':undefined), tabsFront = tabLayer ? tabsHTML(es, SL, z, ic, 'front') : '';
   const tapesN=(d.tapes||[]).length;
+  const OBJ = {
+    attach:`<div data-img="rec-attach"${mv('attach')} style="position:absolute;${ms('attach')};width:${z(366)};height:${z(520)};background:var(--att,#F2F2EF);box-shadow:${SH(z)};padding:${z(20)} ${z(22)};color:#1C1C1C;font-family:var(--f-form)">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:${z(2)} solid #1C1C1C;padding-bottom:${z(5)};font-size:${z(9)};letter-spacing:.08em"><b style="font-size:${z(10.5)}">ATTACHMENT A — IMAGE</b><span>${cn}</span></div>
+    ${polaroid(p,z)}
+    <div style="margin-top:${z(14)};display:flex;justify-content:space-between;font-size:${z(8.5)};letter-spacing:.06em"><span>PHOTOGRAPH ${esc(ims[0]?.cap||'')}</span><span style="font-family:var(--f-type);font-size:${z(12)};letter-spacing:0">${esc(ims[0]?.date||'')}</span></div>
+    ${me&&!arr?`<button class="mk" data-act="replace-img" style="margin-top:${z(8)};font-size:${z(11)}">[replace image]</button>`:''}</div>`,
+    print2:printHTML(es, d, z, me&&!arr, mv('print2'), ms('print2')),
+    tag:`<div${mv('tag')} aria-hidden="true" style="position:absolute;${ms('tag')};display:flex;flex-direction:column;align-items:center">
+    <svg class="deco" viewBox="0 0 30 46" style="width:${z(30)};height:${z(46)}"><path d="M15 46 C 4 30, 26 18, 12 0" fill="none" stroke="#5C5C5C" stroke-width="1"></path></svg>
+    <div data-img="rec-tag" style="width:${z(60)};height:${z(156)};background:var(--tag,#E8E8E5);box-shadow:${SH(z)};clip-path:polygon(22% 0,78% 0,100% 9%,100% 100%,0 100%,0 9%);display:flex;flex-direction:column;align-items:center;padding-top:${z(12)};gap:${z(10)}">
+      <span style="width:${z(9)};height:${z(9)};border-radius:50%;background:${fc};box-shadow:inset 0 ${z(1)} ${z(1)} rgba(0,0,0,0.3)"></span>
+      <span style="writing-mode:vertical-rl;font-family:var(--f-narrow);font-weight:700;font-size:${z(13)};letter-spacing:.1em">${cn}</span>
+      ${st?`<span style="writing-mode:vertical-rl;font-size:${z(10)};letter-spacing:.14em;color:var(--accent)">${esc(st)}</span>`:''}</div></div>`,
+    card:`<div data-img="rec-card"${mv('card')} style="position:absolute;${ms('card')};width:${z(330)};height:${z(196)};background-color:var(--card,#FAFAF8);background-image:repeating-linear-gradient(to bottom,transparent 0,transparent ${z(25)},#C9D3DC ${z(25)},#C9D3DC ${z(26)});background-position:0 ${z(40)};box-shadow:${SH(z)};padding:${z(12)} ${z(18)};font-family:var(--f-type);font-size:${z(13)};line-height:${z(26)};color:#1C1C1C">
+    <div style="font-size:${z(11)};letter-spacing:.06em;line-height:1.4;border-bottom:${z(1.5)} solid var(--accent);padding-bottom:${z(8)};display:flex;justify-content:space-between"><span>${TT('ATTACHMENTS — {id}',{id:cn})}</span><span>1/1</span></div>
+    <div style="padding-top:${z(4)}">${TT('A . images ({n})',{n:ims.length})}</div><div>B . school reports</div><div>C . medical correspondence <span class="redact">sealed</span></div><div>${TT('D . media — recordings ({n})',{n:tapesN})}</div>
+    <span data-img="rec-paperclip" class="deco-all" aria-hidden="true" style="position:absolute;right:${z(26)};top:${z(-26)};width:${z(20)};height:${z(60)}">${clipSVG}</span></div>`,
+    cassette:cassetteLink(p, z, `position:absolute;${ms('cassette')}`, es, mv('cassette'), casScale(es)) };
+  const front = layerItems(es,false).map(x=>x.s?stickerHTML(x.s,x.i,z):OBJ[x.k]).join('');
   /* 책상(폭 1194)과 오른쪽 인덱스 탭(1292까지)을 합친 폭이 본문 칸에 꼭 맞도록 --u 를 정함 → 폴더 왼쪽 = 본문 왼쪽 */
   return `<div class="lay-desk${arr?' arr':''}" style="padding:calc(clamp(48px,7vw,96px) - 44px) 0 40px;${lookVars(look)}"><div class="ustage" style="${tabSpan(es,SL)>1292?`--u:calc(min(1px, 100cqw / ${tabSpan(es,SL)}) * var(--scale))`:''}"><div class="stage" style="position:relative;width:${z(1194)};height:${z(990)}">
   <div class="tabshape" data-img="rec-folder-tab" data-tint style="position:absolute;left:${z(872)};top:${z(44)};width:${z(246)};height:${z(34)};background-color:${fc};padding:${z(6)} ${z(30)} 0">
@@ -1026,23 +1053,6 @@ function recDesk(p, me, es){
   <article data-img="rec-sheet" style="position:absolute;left:${z(622)};top:${z(92)};width:${z(540)};height:${z(764)};background:var(--paper);transform:rotate(0.5deg);box-shadow:${SH(z)};padding:${z(46)} ${z(34)} ${z(26)};color:#1C1C1C;font-family:var(--f-form);display:flex;flex-direction:column">${sheet(p,z,false,me)}</article>
   ${tabLayer?`<div role="tablist" aria-label="Record items" style="position:absolute;left:${z(1140)};top:${z(100)};width:${z(200)};height:${z(770)};z-index:2">${tabsFront}</div>`:''}
   <div data-img="rec-clip"${mv('clip')} class="deco-all" aria-hidden="true" style="position:absolute;${ms('clip')};width:${z(78)};height:${z(56)}"><svg viewBox="0 0 78 56" style="display:block;width:100%;height:100%"><path d="M24 22 L18 2 M54 22 L60 2" stroke="#B5B5B1" stroke-width="3" fill="none" stroke-linecap="round"></path><path d="M18 2 h42" stroke="#B5B5B1" stroke-width="3" stroke-linecap="round"></path><path d="M8 22 h62 l-6 30 h-50 z" fill="#1A1A1A"></path><path d="M12 25 h54" stroke="#3B3B3B" stroke-width="2"></path></svg></div>
-  <div data-img="rec-attach"${mv('attach')} style="position:absolute;${ms('attach')};width:${z(366)};height:${z(520)};background:var(--att,#F2F2EF);box-shadow:${SH(z)};padding:${z(20)} ${z(22)};color:#1C1C1C;font-family:var(--f-form)">
-    <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:${z(2)} solid #1C1C1C;padding-bottom:${z(5)};font-size:${z(9)};letter-spacing:.08em"><b style="font-size:${z(10.5)}">ATTACHMENT A — IMAGE</b><span>${cn}</span></div>
-    ${polaroid(p,z)}
-    <div style="margin-top:${z(14)};display:flex;justify-content:space-between;font-size:${z(8.5)};letter-spacing:.06em"><span>PHOTOGRAPH ${esc(ims[0]?.cap||'')}</span><span style="font-family:var(--f-type);font-size:${z(12)};letter-spacing:0">${esc(ims[0]?.date||'')}</span></div>
-    ${me&&!arr?`<button class="mk" data-act="replace-img" style="margin-top:${z(8)};font-size:${z(11)}">[replace image]</button>`:''}</div>
-  ${printHTML(es, d, z, me&&!arr, mv('print2'), ms('print2'))}
-  <div${mv('tag')} aria-hidden="true" style="position:absolute;${ms('tag')};display:flex;flex-direction:column;align-items:center">
-    <svg class="deco" viewBox="0 0 30 46" style="width:${z(30)};height:${z(46)}"><path d="M15 46 C 4 30, 26 18, 12 0" fill="none" stroke="#5C5C5C" stroke-width="1"></path></svg>
-    <div data-img="rec-tag" style="width:${z(60)};height:${z(156)};background:var(--tag,#E8E8E5);box-shadow:${SH(z)};clip-path:polygon(22% 0,78% 0,100% 9%,100% 100%,0 100%,0 9%);display:flex;flex-direction:column;align-items:center;padding-top:${z(12)};gap:${z(10)}">
-      <span style="width:${z(9)};height:${z(9)};border-radius:50%;background:${fc};box-shadow:inset 0 ${z(1)} ${z(1)} rgba(0,0,0,0.3)"></span>
-      <span style="writing-mode:vertical-rl;font-family:var(--f-narrow);font-weight:700;font-size:${z(13)};letter-spacing:.1em">${cn}</span>
-      ${st?`<span style="writing-mode:vertical-rl;font-size:${z(10)};letter-spacing:.14em;color:var(--accent)">${esc(st)}</span>`:''}</div></div>
-  <div data-img="rec-card"${mv('card')} style="position:absolute;${ms('card')};width:${z(330)};height:${z(196)};background-color:var(--card,#FAFAF8);background-image:repeating-linear-gradient(to bottom,transparent 0,transparent ${z(25)},#C9D3DC ${z(25)},#C9D3DC ${z(26)});background-position:0 ${z(40)};box-shadow:${SH(z)};padding:${z(12)} ${z(18)};font-family:var(--f-type);font-size:${z(13)};line-height:${z(26)};color:#1C1C1C">
-    <div style="font-size:${z(11)};letter-spacing:.06em;line-height:1.4;border-bottom:${z(1.5)} solid var(--accent);padding-bottom:${z(8)};display:flex;justify-content:space-between"><span>${TT('ATTACHMENTS — {id}',{id:cn})}</span><span>1/1</span></div>
-    <div style="padding-top:${z(4)}">${TT('A . images ({n})',{n:ims.length})}</div><div>B . school reports</div><div>C . medical correspondence <span class="redact">sealed</span></div><div>${TT('D . media — recordings ({n})',{n:tapesN})}</div>
-    <span data-img="rec-paperclip" class="deco-all" aria-hidden="true" style="position:absolute;right:${z(26)};top:${z(-26)};width:${z(20)};height:${z(60)}">${clipSVG}</span></div>
-  ${cassetteLink(p, z, `position:absolute;${ms('cassette')}`, es, mv('cassette'))}
   ${front}
   </div></div></div>`;
 }
