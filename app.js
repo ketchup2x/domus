@@ -343,7 +343,7 @@ const UI_TEXT = [
   ['script','F3=EXIT'],['script','F5=FIND'],['script','F5=RFIND'],['script','F7=UP'],['script','F8=DOWN'],['script','F10=PREV MEMBER'],
   ['script','F11=NEXT MEMBER'],['script','F12=CANCEL'],
   ['script','← previous choice'],['script','continue'],['script','see every choice to continue'],['script','END'],['script','CAST'],['script','FROM'],
-  ['script','loading…'],['script','scene {n}'],['script','another script'],['script','find in all scripts'],['script','no results'],['script','{n} results'],
+  ['script','loading…'],['script','scene {n}'],['script','another script'],['script','not written yet'],['script','find in all scripts'],['script','no results'],['script','{n} results'],
   ['script','view:'],['script','scripts'],['script','Q&A'],['script','\\\\DOMUS\\RECORDS\\QA\\'],['script','find in all Q&A'],['script','TAGS'],
   ['script','no Q&A yet'],['script','{n} linked'],['script','Q&A · {n} entries'],['script','npc Q&A · {n} data sets'],['script','RCS Q&A EXPLORER'],['script','RCS Q&A EXPLORER — SEARCH'],
   ['script','Q&A LIBRARY · VOL DOM002'],['script','One data set per NPC. Each member is one question with its follow-ups.'],['script','END OF QUESTION {id}']
@@ -1276,12 +1276,15 @@ function playItems(e){
 const toLabel = (it, to, name) => !to ? '' : to[0]==='@' ? '→ '+(name||T('another script')) : (()=>{ const j=it.sc.findIndex(x=>x.id===to); return j<0 ? '' : '→ '+(it.sc[j].title||TT('scene {n}',{n:pad(j+1)},1)); })();
 function playAct(K, act, i){
   const row=SCR.full[K]; if(!row) return; const it=playItems({_id:K}); if(it.loading||it.empty) return; const st=PLAY[K];
-  const go = to => { if(!to) return; if(to[0]==='@'){ goScript(to.slice(1)); return; } if(it.sc.some(x=>x.id===to)) st.path.push(to); };
+  const go = (to, name) => { if(!to) return; if(to==='@'){ findTitle(name).then(id=>id?goScript(id):toast(T('not written yet'))); return; } if(to[0]==='@'){ goScript(to.slice(1)); return; } if(it.sc.some(x=>x.id===to)) st.path.push(to); };
   if(act==='b'){ if(st.path.length>1) st.path.pop(); }
-  else if(act==='c'||act==='o'){ const o=it.opts.find(x=>x.k===act && x.i===+i); if(!o) return; st.seen[it.cur.id+':'+act+o.i]=1; if(!o.to && sceneEnd(it.cur)!=='all') st.path.push('#end'); else go(o.to); if(o.to&&o.to[0]==='@') return; }
-  else if(act==='n'){ if(it.next&&it.next.ready) go(it.next.to); if(it.next?.to?.[0]==='@') return; }
+  else if(act==='c'||act==='o'){ const o=it.opts.find(x=>x.k===act && x.i===+i); if(!o) return; st.seen[it.cur.id+':'+act+o.i]=1; if(!o.to && sceneEnd(it.cur)!=='all') st.path.push('#end'); else go(o.to, o.toName); if(o.to&&o.to[0]==='@') return; }
+  else if(act==='n'){ if(it.next&&it.next.ready) go(it.next.to, it.next.toName); if(it.next?.to?.[0]==='@') return; }
   scrRerender(); requestAnimationFrame(()=>{ const el=document.querySelector(`[data-plk="${CSS.escape(K)}"]`); if(el && el.getBoundingClientRect().top<0) el.scrollIntoView({block:'start'}); });
 }
+/* 붙여넣기에서 아직 없던 @제목: 누를 때 제목이 같은 스크립트를 찾아 이동 */
+async function findTitle(name){ name=String(name||'').trim().toLowerCase(); if(!name) return null;
+  const hits=(await api.scriptFind(name).catch(()=>[])).filter(r=>['en','ko'].some(l=>String(L(r.head?.title,l)||'').trim().toLowerCase()===name)); return hits.length?hits[0].id:null; }
 async function goScript(sid){
   let r=SCR.full[sid]; if(!r){ try { r=await api.scriptGet(sid); if(r) SCR.full[sid]=r; } catch(e){ console.error(e); } }
   if(!r){ toast(T('no results')); return; }

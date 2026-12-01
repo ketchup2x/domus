@@ -1129,7 +1129,7 @@ async function writeScript(k, sid){
   const sceneName = (j) => `장면 ${pad(j+1)}${g(sc[j].title)?' · '+g(sc[j].title):''}`;
   const targetSel = (path, to, name) => { const known=!to || to[0]==='@' || sc.some(x=>x.id===to);
     return `<select class="wr-to" data-to="${path}" aria-label="이어질 곳"><option value="" ${!to?'selected':''}>끝</option>${sc.map((x,j)=>`<option value="${esc(x.id)}" ${to===x.id?'selected':''}>${esc(sceneName(j))}</option>`).join('')}
-      ${to&&to[0]==='@'?`<option value="${esc(to)}" selected>${to.length>1?'다른 스크립트':'고르지 않음'}: ${esc(name||'')}</option>`:''}${known?'':`<option value="${esc(to)}" selected>(지운 장면)</option>`}<option value="@pick">다른 스크립트 고르기…</option></select>`; };
+      ${to&&to[0]==='@'?`<option value="${esc(to)}" selected>${to.length>1?'다른 스크립트':(name?'아직 없음':'고르지 않음')}: ${esc(name||'')}</option>`:''}${known?'':`<option value="${esc(to)}" selected>(지운 장면)</option>`}<option value="@pick">다른 스크립트 고르기…</option></select>`; };
   const picker = path => W.pick && W.pick.path===path ? `<div class="wr-pick"><input type="search" data-pq placeholder="스크립트 제목, NPC, 내용으로 찾기" value="${esc(W.pick.q||'')}"><div class="wr-pick-r">${(W.pick.res||[]).map(r=>`<button type="button" data-pr="${esc(r.id)}" data-pn="${esc(fromName(r))}">${esc(fromName(r))}</button>`).join('')||`<span class="wr-help">${W.pick.q?(W.pick.busy?'찾는 중…':'결과 없음'):'두 글자 이상 입력하세요.'}</span>`}</div><button type="button" class="lk" data-pcancel>닫기</button></div>` : '';
   const chips = (path, arr, kind) => `<div class="wr-tags">${arr.map((x,i)=>`<span class="wr-chip ${kind}">${esc(kind==='res'?resTxt(x):condTxt(x))}<button type="button" data-trm="${path}|${i}" aria-label="빼기">×</button></span>`).join('')}
       <input type="text" class="wr-tin" data-tin="${path}" list="dl-${kind}" placeholder="${kind==='res'?'결과 (예: Rage)':kind==='cast'?'등장인물':'조건 (예: Defiant, Athletics: Challenging)'}">${kind==='res'?`<select class="wr-sig" data-tsig="${path}" aria-label="세기">${RES_SIGNS.map(x=>`<option ${x==='+'?'selected':''}>${x}</option>`).join('')}</select>`:''}</div>`;
@@ -1230,14 +1230,15 @@ async function writeScript(k, sid){
     try {
       for(const l of loose){ const name=String(l.o[l.nf]||'').trim().toLowerCase(); const hits=name?(await api.scriptFind(name)).filter(r=>String(L(r.head?.title,'en')||'').trim().toLowerCase()===name || String(L(r.head?.title,'ko')||'').trim().toLowerCase()===name):[];
         if(hits.length===1){ l.o[l.f]='@'+hits[0].id; l.o[l.nf]=fromName(hits[0]); } }
-      const left=loose.filter(l=>l.o[l.f]==='@'); if(left.length){ const m=`장면 ${[...new Set(left.map(l=>pad(l.si+1)))].join(', ')}: 이어질 스크립트를 골라 주세요.`; redraw(); setTimeout(()=>{ const el=$('.wr-msg'); if(el) el.textContent=m; },60); return; }
+      const left=loose.filter(l=>l.o[l.f]==='@'), noName=left.filter(l=>!String(l.o[l.nf]||'').trim()); if(noName.length){ const m=`장면 ${[...new Set(noName.map(l=>pad(l.si+1)))].join(', ')}: 이어질 스크립트를 골라 주세요.`; redraw(); setTimeout(()=>{ const el=$('.wr-msg'); if(el) el.textContent=m; },60); return; }
+      const waitMsg = left.length ? ` 장면 ${[...new Set(left.map(l=>pad(l.si+1)))].join(', ')}의 이어질 스크립트는 아직 없습니다. 같은 제목으로 저장하면 이어집니다.` : '';
       row.links=linksOf(row); row.find=findText(row, L(n.name));
       const t=scrTags(); let dirty=false; const addT=(arr,v)=>{ v=String(v||'').trim(); if(v && !arr.some(x=>x.toLowerCase()===v.toLowerCase())){ arr.push(v); dirty=true; } };
       sc.forEach(x=>[...(x.choices||[]),...(x.outs||[])].forEach(c=>{ (c.cond||[]).forEach(z=>addT(t.cond,z.n)); (c.res||[]).forEach(z=>addT(t.res,z.n)); })); (h.chars||[]).forEach(z=>addT(t.cast,z));
       const newId=await api.saveScript(auth.pw, row); const wasNew=!row.id; row.id=newId; W.saved=JSON.stringify(row);
       if(dirty){ const old=S.scriptTags; S.scriptTags=t; try { await saveSettings(); } catch(x){ S.scriptTags=old; console.warn(x); } }
-      scrDrop(n.id); delete SCR.full[newId]; msg('저장했습니다.');
-      if(wasNew){ sid=newId; writeWork.key=k+'/'+newId; history.replaceState(null,'','#write/'+k+'/'+newId); redraw(); }
+      scrDrop(n.id); delete SCR.full[newId]; msg('저장했습니다.'+waitMsg);
+      if(wasNew){ sid=newId; writeWork.key=k+'/'+newId; history.replaceState(null,'','#write/'+k+'/'+newId); redraw(); setTimeout(()=>{ const el=$('.wr-msg'); if(el) writeMsg(el.closest('.wr-page')||document,'저장했습니다.'+waitMsg); },30); }
     } catch(x){ msg(x.message); } finally { btn.disabled=false; } };
 }
 
