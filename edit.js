@@ -1120,7 +1120,9 @@ function dqItems(posts, pick){ const out=[];
   posts.forEach((p,i)=>p.tags.filter(t=>pick.includes(t)).forEach(t=>out.push({n:i+1, npc:t, kind:'qa', lang:'en', p:{head:{grp:p.grp, tags:p.tags, date:p.date, credit:p.credit, ref:p.ref}, steps:p.steps}, title:String(p.steps[0]?.q||'').split('\n')[0], ok:p.steps.length>0})));
   return out; }
 const dqTagList = posts => { const c={}; posts.forEach(p=>p.tags.forEach(t=>c[t]=(c[t]||0)+1)); return Object.entries(c).sort((a,b)=>b[1]-a[1]); };
-const bulkAll = W => [...(W.txt.trim()?bulkParse(W.txt):[]), ...(W.dq?dqItems(W.dq, W.dqPick||[]):[])];
+/* 기본 체크: 파일의 글을 모두 덮는 최소 NPC (Bailey·Eden 파일이면 둘만) */
+const dqCover = (posts, ok) => { let rest=posts.filter(p=>p.tags.some(ok)); const pick=[]; while(rest.length && pick.length<6){ const t=dqTagList(rest).map(x=>x[0]).find(t=>ok(t)&&!pick.includes(t)); if(!t) break; pick.push(t); rest=rest.filter(p=>!p.tags.includes(t)); } return pick; };
+const bulkAll = W => W.txt.trim()?bulkParse(W.txt):null;  /* 스크립트 글만. Q&A 보관소 json은 따로(W.dq) */
 const sameName = (x, nm) => [L(x.name,'en'),L(x.name,'ko')].some(v=>String(v||'').trim().toLowerCase()===String(nm||'').trim().toLowerCase());
 function writeBulk(){
   const W = (writeWork && writeWork.key==='bulk') ? writeWork : (writeWork={key:'bulk', txt:'', items:null, over:true, busy:false});
@@ -1133,7 +1135,7 @@ function writeBulk(){
       ${mgrNav(-2,true)}
       <p class="wr-help">스크립트와 Q&amp;A를 여러 편 한 번에 넣습니다. 편마다 <b>=====</b> 줄로 나누고, 첫 편에 <b>NPC:</b> 줄을 씁니다. NPC: 줄은 다음 NPC: 줄이 나올 때까지 이어집니다. 지금 쓰는 언어(${EDL==='ko'?'한국어':'English'}) 칸에 들어갑니다.</p>
       <label class="wr-help"><input type="file" data-bfile accept=".md,.txt,.json,text/plain,application/json" multiple> 파일에서 불러오기 (여러 개 가능, Q&amp;A 보관소 .json도 가능)</label>
-      ${W.dq?`<div class="wr-help">Q&amp;A 보관소 파일: 글 ${W.dq.length}개 · 넣을 NPC 고르기 <button type="button" class="btn ghost" data-dqclr>비우기</button><div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px">${dqTagList(W.dq).map(([t,c])=>`<label><input type="checkbox" data-dqt="${esc(t)}" ${W.dqPick.includes(t)?'checked':''}> ${esc(t)} <span style="color:var(--muted)">${c}${npcs.some(n=>sameName(n,t))?'':' · 새 NPC'}</span></label>`).join('')}</div><p class="wr-help">고르지 않은 NPC는 태그로만 남습니다. 같은 글을 다시 넣으면 덮어씁니다(다른 언어 칸은 그대로).</p></div>`:''}
+      ${W.dq?`<div class="wr-help">Q&amp;A 보관소 파일: 글 ${W.dq.length}개 · 넣을 NPC 고르기 <button type="button" class="btn ghost" data-dqclr>비우기</button><div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px">${dqTagList(W.dq).map(([t,c])=>`<label><input type="checkbox" data-dqt="${esc(t)}" ${W.dqPick.includes(t)?'checked':''}> ${esc(t)} <span style="color:var(--muted)">${c}${npcs.some(n=>sameName(n,t))?'':' · 새 NPC'}</span></label>`).join('')}</div><p class="wr-help">고르지 않은 NPC는 태그로만 남습니다. 같은 글을 다시 넣으면 덮어씁니다(다른 언어 칸은 그대로).</p><p style="display:flex;align-items:center;gap:12px"><b>넣을 Q&amp;A ${dqItems(W.dq,W.dqPick||[]).length}편</b><button type="button" class="btn" data-dqsave ${dqItems(W.dq,W.dqPick||[]).length&&!W.busy?'':'disabled'}>Q&amp;A 업로드</button></p></div>`:''}
       ${big?`<p class="wr-help">불러온 글: ${(W.txt.length/1e6).toFixed(1)}MB (너무 길어 화면에는 안 띄움) <button type="button" class="btn ghost" data-bclr>비우기</button></p>`:`<textarea class="wr-ta" data-btxt rows="14" style="overflow:auto;max-height:50vh" placeholder="NPC: Bailey&#10;Title: …&#10;# 1&#10;…&#10;=====&#10;Title: …">${esc(W.txt)}</textarea>`}
       <label class="wr-help"><input type="checkbox" data-bover ${W.over?'checked':''}> 같은 NPC에 제목이 같은 스크립트가 있으면 덮어쓰기 (끄면 새로 추가)</label>
       ${W.items?`<h3 class="wr-h">읽은 결과: 스크립트 ${items.filter(x=>x.kind==='script').length}편, Q&amp;A ${items.filter(x=>x.kind==='qa').length}편</h3>
@@ -1147,14 +1149,14 @@ function writeBulk(){
   $('[data-wback]',f).onclick=e=>{ e.preventDefault(); writeWork=null; location.hash='#'+viewNow; };
   $('[data-btxt]',f)?.addEventListener('input',e=>{ W.txt=e.target.value; W.items=null; });
   $('[data-bclr]',f)?.addEventListener('click',()=>{ W.txt=''; W.items=null; writeBulk(); });
-  $('[data-dqclr]',f)?.addEventListener('click',()=>{ W.dq=null; W.dqPick=null; W.items=W.txt.trim()?bulkParse(W.txt):null; writeBulk(); });
-  $$('[data-dqt]',f).forEach(b=>b.onchange=()=>{ const t=b.dataset.dqt; W.dqPick=b.checked?[...W.dqPick,t]:W.dqPick.filter(x=>x!==t); W.items=bulkAll(W); writeBulk(); });
+  $('[data-dqclr]',f)?.addEventListener('click',()=>{ W.dq=null; W.dqPick=null; writeBulk(); });
+  $$('[data-dqt]',f).forEach(b=>b.onchange=()=>{ const t=b.dataset.dqt; W.dqPick=b.checked?[...W.dqPick,t]:W.dqPick.filter(x=>x!==t); writeBulk(); });
   $('[data-bover]',f).onchange=e=>{ W.over=e.target.checked; };
   $$('[data-wl]',f).forEach(b=>b.onclick=()=>{ EDL=b.dataset.wl; writeBulk(); });
   $('[data-bfile]',f).onchange=async e=>{ const fs=[...e.target.files]; let ts=await Promise.all(fs.map(x=>x.text()));
     const js=ts.map(t=>{ if(!/^\s*\[/.test(t)) return null; try { const d=dqPosts(JSON.parse(t)); return d.length?d:null; } catch(x){ return null; } });
-    if(js.some(Boolean)){ W.dq=(W.dq||[]).concat(...js.filter(Boolean)); if(!W.dqPick) W.dqPick=[]; ts=ts.filter((t,i)=>!js[i]); }
-    if(!ts.length){ W.items=bulkAll(W); writeBulk(); return; } W.txt=(W.txt.trim()?W.txt.replace(/\s+$/,'')+'\n=====\n':'')+ts.map(t=>t.trim()).join('\n=====\n'); W.items=bulkAll(W); writeBulk(); };
+    if(js.some(Boolean)){ W.dq=(W.dq||[]).concat(...js.filter(Boolean)); if(!W.dqPick) W.dqPick=dqCover(W.dq, t=>npcs.some(n=>sameName(n,t))); ts=ts.filter((t,i)=>!js[i]); }
+    if(!ts.length){ writeBulk(); return; } W.txt=(W.txt.trim()?W.txt.replace(/\s+$/,'')+'\n=====\n':'')+ts.map(t=>t.trim()).join('\n=====\n'); W.items=bulkAll(W); writeBulk(); };
   $('[data-bread]',f).onclick=()=>{ if($('[data-btxt]',f)) W.txt=$('[data-btxt]',f).value; if(!W.txt.trim()&&!W.dq){ msg('붙여넣을 글이 없습니다.'); return; } W.items=bulkAll(W); writeBulk(); };
   $('[data-bsave]',f).onclick=async e=>{ const btn=e.currentTarget; if(!items.some(x=>x.ok&&(x.npc||x.place))) return;
     W.busy=true; btn.disabled=true;
@@ -1162,6 +1164,11 @@ function writeBulk(){
       const upMsg=`${done}편 업로드했습니다.${fail.length?` 실패 ${fail.length}편: ${fail.slice(0,20).join(', ')}번`:''}${shapeFail.length?` 장면이나 선택지 수가 영문과 달라 저장하지 않은 것 ${shapeFail.length}편: ${shapeFail.slice(0,10).join(', ')}`:''}`;
       msg(upMsg); if(firstSid && !fail.length && !shapeFail.length){ writeWork=null; await goScript(firstSid); setTimeout(()=>toast(upMsg),300); }
     } catch(x){ msg(x.message); } finally { W.busy=false; btn.disabled=false; } };
+  $('[data-dqsave]',f)?.addEventListener('click',async e=>{ const btn=e.currentTarget, qi=dqItems(W.dq||[],W.dqPick||[]); if(!qi.length) return;
+    const nn=[...new Set(qi.map(x=>x.npc).filter(nm=>!npcsRaw().some(n=>sameName(n,nm))))];
+    W.busy=true; btn.disabled=true;
+    try { const {done, fail}=await bulkRun(W, qi, nn, msg); msg(`Q&A ${done}편 업로드했습니다.${fail.length?` 실패 ${fail.length}편`:''}`); }
+    catch(x){ msg(x.message); } finally { W.busy=false; btn.disabled=false; } });
 }
 /* 스크립트 콘솔 한 화면: 위 NPC 줄(NPC들 · + 새 NPC · 붙여넣기), 고른 NPC의 정보, 스크립트(묶음별·여러 편 선택·순서·묶음 이름), Q&A. 저장 하나로 */
 const mgrNav = (k, bulk, mode='n') => bulk ? '' : `<div class="wr-links mg-nav">${npcsRaw().map((n,j)=>`<a class="lk${j===k?' on':''}" href="#write/${mode}/${j}" data-mgo>${esc(L(n.name)||'—')}</a>`).join('')}${mode==='n'?`<a class="lk${k<0?' on':''}" href="#write/new" data-mgo>+ 새 NPC</a>`:''}</div>`;
