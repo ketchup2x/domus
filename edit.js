@@ -329,12 +329,12 @@ function editRecord(p){
     return `<div class="r2"><div><label>이름 (폴더에 표시)</label><input type="text" data-x="name" value="${esc(W.d.name||'')}"></div><div><label>케이스 번호</label><input type="text" data-x="caseNo" value="${esc(W.d.caseNo||'')}"></div></div>
     <div class="r2" style="margin-top:2px"><div><label>인덱스 탭 모양</label><select data-ftab>${TABSTYLES.map(([k,n,dsc])=>`<option value="${k}" ${k===T?'selected':''}>${n} — ${dsc}</option>`).join('')}</select></div><div></div></div>
     <h5 style="margin-top:16px">페이지 (${keys.length}/${MAX_PAGES})</h5>
-    <div class="pchips" role="tablist">${keys.map((k,j)=>`<button type="button" role="tab" class="pchip" data-psel="${esc(k)}" aria-selected="${k===sel}"><small>${String.fromCharCode(65+j)}</small>${esc(nameOfK(k))}</button>`).join('')}${keys.length<MAX_PAGES?`<button type="button" class="pchip add" data-padd>+ 새 페이지</button>`:''}</div>
+    <div class="pchips" role="tablist">${keys.map((k,j)=>`<button type="button" role="tab" class="pchip" data-psel="${esc(k)}" aria-selected="${k===sel}"><small>${String.fromCharCode(65+j)}</small>${esc(nameOfK(k))}</button>`).join('')}${keys.length<MAX_PAGES?`<button type="button" class="pchip add" data-padd>+ 새 페이지</button>`:''}</div><p class="help" style="margin-top:4px">페이지 칸을 끌어서 순서 변경</p>
     ${adding?`<div class="pnew"><input type="text" id="pgNew" value="${esc(newName)}" placeholder="새 페이지 이름 (영어, 예: DIARY)" autocomplete="off"><select id="pgLay" aria-label="레이아웃">${LAYOUTS.map(l=>`<option value="${l[0]}" ${newLay===l[0]?'selected':''}>${l[1]}</option>`).join('')}</select><button class="lk" data-pmake>추가</button><button class="lk" data-pcancel>취소</button></div>`:''}
     ${hidden.length?`<div class="phid"><span>삭제한 페이지</span>${hidden.map(k=>`<span class="phid-i">${esc(nameOfK(k))}${filled(k)?' <em>· 내용 있음</em>':''} ${keys.length<MAX_PAGES?`<button class="lk" data-pr="${esc(k)}">복원</button>`:''} <button class="lk" data-px="${esc(k)}">${SEC_BASE[k]?'내용까지 지우기':'완전히 지우기'}</button></span>`).join('')}</div>`:''}
     <div class="ppage">
       <div class="ppage-h"><b>${String.fromCharCode(65+i)} · ${esc(nameOfK(sel))}</b>
-        <span class="tools"><button data-pm="-1" aria-label="앞으로" title="앞으로">←</button><button data-pm="1" aria-label="뒤로" title="뒤로">→</button></span></div>
+        <span class="tools"><button data-pm="-1" aria-label="이전 페이지" title="이전 페이지" ${i<1?'disabled':''}>←</button><button data-pm="1" aria-label="다음 페이지" title="다음 페이지" ${i>=keys.length-1?'disabled':''}>→</button></span></div>
       <div class="r2">${custom?`<div><label>페이지 이름 (영어, 탭과 제목에 표시)</label><input type="text" data-pl value="${esc(W.d.pageLabels[sel]||'')}"></div>`:''}
         <div><label>레이아웃</label><select data-flay>${(sel==='image'?[['IMG','사진 4칸 (기본)']]:[]).concat(LAYOUTS.map(l=>[l[0],l[1]])).map(([v,n])=>`<option value="${v}" ${lay===v?'selected':''}>${n}</option>`).join('')}</select></div>${custom?'':'<div></div>'}</div>
       <p class="help" style="margin-top:6px">${lay==='IMG'?'첨부 사진과 낱장 사진이 들어가는 페이지입니다.':esc((LAYOUTS.find(x=>x[0]===lay)||[])[2]||'')}. 레이아웃을 바꿔도 입력한 내용은 유지됩니다.</p>
@@ -359,6 +359,7 @@ function editRecord(p){
         live(); };
       const re = () => { live(); P.redraw(); };
       $$('[data-psel]',b).forEach(x=>x.onclick=()=>{ go(x.dataset.psel); re(); });
+      chipDrag(b, '[data-psel]', x=>x.dataset.psel, (a,c)=>{ const keys=keysOf(), ia=keys.indexOf(a), ic=keys.indexOf(c); if(ia<0||ic<0) return; keys.splice(ia,1); keys.splice(ic,0,a); go(a); re(); });
       $('[data-padd]',b)?.addEventListener('click',()=>{ adding=true; P.redraw(); $('#pgNew',b)?.focus(); });
       $('[data-pcancel]',b)?.addEventListener('click',()=>{ adding=false; newName=''; P.redraw(); });
       const make = () => { const nm=newName.trim(), keys=keysOf(); if(!nm){ P.msg('페이지 이름을 입력하세요.'); return; } if(keys.length>=MAX_PAGES) return;
@@ -368,7 +369,7 @@ function editRecord(p){
       $('#pgNew',b)?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); make(); } });
       $$('[data-pr]',b).forEach(x=>x.onclick=()=>{ const keys=keysOf(); if(keys.length<MAX_PAGES){ keys.push(x.dataset.pr); go(x.dataset.pr); } re(); });
       $$('[data-px]',b).forEach(x=>x.onclick=()=>{ if(!twoClick(x,'한 번 더 누르면 완전히 삭제')) return; delete W.d.pageLabels[x.dataset.px]; if(W.d.sections) delete W.d.sections[x.dataset.px]; re(); });
-      $$('[data-pm]',b).forEach(x=>x.onclick=()=>{ const keys=keysOf(), i=keys.indexOf(sel), j=i+(+x.dataset.pm); if(j<0||j>=keys.length) return; [keys[i],keys[j]]=[keys[j],keys[i]]; go(sel); re(); });
+      $$('[data-pm]',b).forEach(x=>x.onclick=()=>{ const keys=keysOf(), i=keys.indexOf(sel), j=i+(+x.dataset.pm); if(j<0||j>=keys.length) return; go(keys[j]); re(); });
       $('[data-ph]',b)?.addEventListener('click',e=>{ if(!twoClick(e.currentTarget,'한 번 더 누르면 삭제')) return; const keys=keysOf(); if(keys.length<2) return; const i=keys.indexOf(sel); keys.splice(i,1); go(keys[Math.max(0,i-1)]); re(); });
       $$('[data-addrow]',b).forEach(x=>x.onclick=()=>{ sec(sel).rows.push(x.dataset.addrow==='c'?{t:'c',k:'',on:false}:R('','')); re(); });
       $$('[data-m]',b).forEach(x=>x.onclick=()=>{ const rows=sec(sel).rows, i=+x.dataset.m, j=i+(+x.dataset.d); if(j<0||j>=rows.length) return; [rows[i],rows[j]]=[rows[j],rows[i]]; re(); });
@@ -786,19 +787,31 @@ async function openManage(){
 
 /* ================= 9-1) 관리자: 공지 · 스크립트 · 페이지 디자인 ================= */
 async function saveSettings(){ const nd=clone(S); delete nd._updated; await api.saveSettings(auth.pw, nd); sweepLater(); }
+/* 칩을 끌어서 순서 바꾸기 (모바일은 ← → 버튼) */
+function chipDrag(box, sel, keyOf, move){ let from=null;
+  $$(sel,box).forEach(x=>{ x.draggable=true; x.style.cursor='grab';
+    x.ondragstart=e=>{ from=keyOf(x); e.dataTransfer.effectAllowed='move'; try{ e.dataTransfer.setData('text/plain',''); }catch(_){} };
+    x.ondragover=e=>{ if(from!==null) e.preventDefault(); };
+    x.ondrop=e=>{ e.preventDefault(); const to=keyOf(x); if(from!==null && to!==from) move(from,to); from=null; };
+    x.ondragend=()=>{ from=null; }; }); }
 function editNotices(){
   const list=clone(noticesRaw()); let i=Math.min(noticeSel,list.length-1);
   const F=[['kind','분류 (왼쪽 띠)'],['ref','문서 번호'],['dateShort','날짜 (띠)'],['date','날짜 (편지)'],['subject','제목'],['salutation','인사말'],['stamp','도장']];
-  const draw=()=>{ const c=list[i]; return `<div class="sw" style="gap:4px 10px">${list.map((n,k)=>`<button class="lk" data-pick="${k}" style="width:auto;height:auto;border:0;${k===i?'color:#161616;font-weight:600':''}">${k+1}</button>`).join('')}<button class="lk" data-add style="width:auto;height:auto;border:0">+ 새 공지</button></div>
-    ${c?`${F.map(([k,l])=>`<label>${l}</label>${LI(c[k],`data-f="${k}"`)}`).join('')}
+  const draw=()=>{ const c=list[i]; return `<div class="sw" style="gap:4px 10px">${list.map((n,k)=>`<button class="lk" data-pick="${k}" style="width:auto;height:auto;border:0;${k===i?'color:#161616;font-weight:600':''}">${k+1}</button>`).join('')}<button class="lk" data-add style="width:auto;height:auto;border:0">+ 새 공지</button></div>${list.length>1?'<p class="help" style="margin-top:4px">번호를 끌어서 순서 변경</p>':''}
+    ${c?`<label>종이 색</label><span style="display:flex;gap:8px;align-items:center"><input type="color" data-npap value="${safeColor(c.paper)||'#F4F4F2'}" aria-label="종이 색">${c.paper?'<button class="lk" data-nclr>기본 색으로</button>':''}</span>
+    ${F.map(([k,l])=>`<label>${l}</label>${LI(c[k],`data-f="${k}"`)}`).join('')}
     <label>본문</label><p class="help">빈 줄을 넣으면 문단이 나뉩니다.</p>${LT(c.body,'data-f="body"',7)}
     <label>항목 목록</label><p class="help">한 줄에 하나씩 "항목 | 값" 형식으로 입력합니다.</p>${LT(c.fields,'data-f="fields"',5)}
     <p style="margin-top:14px"><button class="lk" data-del>이 공지 삭제</button></p>`:'<p class="help">공지가 없습니다.</p>'}`; };
   let savedN=S.notices, rt=0;
   const live = () => { cancelAnimationFrame(rt); rt=requestAnimationFrame(()=>{ S.notices=list; noticeSel=Math.max(0,i); if(page==='notices') pages.notices(); }); };
   panel({title:'공지 수정', draw:()=>{ live(); return draw(); }, langs:true,
-    bind:(b,P)=>{ b.oninput=e=>{ const t=e.target; if(t.dataset.f){ list[i][t.dataset.f]=LSet(list[i][t.dataset.f],EDL,t.value); live(); } };
+    bind:(b,P)=>{ b.oninput=e=>{ const t=e.target; if(t.dataset.f){ list[i][t.dataset.f]=LSet(list[i][t.dataset.f],EDL,t.value); live(); } else if(t.dataset.npap!==undefined){ list[i].paper=t.value; live(); } };
+      b.onchange=e=>{ if(e.target.dataset.npap!==undefined) P.redraw(); };
+      $('[data-nclr]',b)?.addEventListener('click',()=>{ delete list[i].paper; P.redraw(); });
       $$('[data-pick]',b).forEach(x=>x.onclick=()=>{ i=+x.dataset.pick; P.redraw(); });
+      const nmove=(a,c)=>{ if(c<0||c>=list.length||a===c) return; const [it]=list.splice(a,1); list.splice(c,0,it); i=c; P.redraw(); };
+      chipDrag(b, '[data-pick]', x=>+x.dataset.pick, nmove);
       $('[data-add]',b).onclick=()=>{ list.push({kind:'Notice',ref:'[REF]',dateShort:'[DATE]',date:'[DATE]',subject:'[SUBJECT]',salutation:'To all wards,',body:'[Body.]',fields:'',stamp:''}); i=list.length-1; P.redraw(); };
       $('[data-del]',b)?.addEventListener('click',e=>{ if(!twoClick(e.currentTarget)) return; list.splice(i,1); i=Math.max(0,i-1); P.redraw(); }); },
     onSave:async()=>{ S.notices=list; try { await saveSettings(); } catch(e){ S.notices=savedN; throw e; } savedN=clone(list); noticeSel=i; pages.notices(); },
