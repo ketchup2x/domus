@@ -1338,6 +1338,8 @@ const conTabs = (t, k) => { const K=k>=0?k:(scriptSel>=0&&npcsRaw()[scriptSel]?s
 /* 콘솔 · 스크립트 탭: 전체 스크립트를 한 표로. 탐색기와 같은 제목 목록만 쓰고, 한 쪽(기본 50편)씩만 그림 */
 let CT = {q:'', npc:'', place:'', grp:'', ev:'', per:50, pg:0, sel:new Set(), last:null};
 const ctGrpRaw = r => String(r.grp||'').replace(/^[^=|]*=\s*/,'').split('|')[0].trim().toUpperCase();
+/* 여러 요청을 8개씩 동시에 보냄 (한 편씩 차례로 보내면 수백 편에 몇 분 걸림) */
+const pool = async (arr, n, fn) => { let i=0, ok=0; const run=async()=>{ while(i<arr.length){ const x=arr[i++]; try { await fn(x); ok++; } catch(e){ console.warn(e); } } }; await Promise.all(Array.from({length:Math.min(n,arr.length)},run)); return ok; };
 const ctDrop = ids => { SCR.idx=null; SCR.counts=null; SCR.find={}; SCR.from={}; Object.keys(SCR.list).forEach(x=>delete SCR.list[x]); ids.forEach(id=>delete SCR.full[id]); };
 async function writeTable(){
   if(!SCR.idx){ try { SCR.idx=await api.scriptIndex(); } catch(e){ SCR.idx=[]; } }
@@ -1372,7 +1374,7 @@ async function writeTable(){
     ${nc?`<input type="text" class="b-in" data-tmv list="ctG" placeholder="묶음 이름" aria-label="옮길 묶음" style="width:14ch;flex:0 0 auto"><datalist id="ctG">${grps.map(g=>`<option value="${esc(g)}">`).join('')}</datalist><button type="button" class="lk" data-tmvok>묶음 옮기기</button>`:'<span class="mute">묶음은 NPC를 고르면 옮길 수 있습니다.</span>'}
     <select data-tcast aria-label="NPC 붙이기, 빼기"><option value="">NPC 붙이기, 빼기</option>${npcL.map((m,j)=>`<option value="+${j}">+ ${esc(L(m.name)||'—')}</option><option value="-${j}">− ${esc(L(m.name)||'—')}</option>`).join('')}</select>
     ${places.length?`<select data-tplace aria-label="장소 옮기기"><option value="">장소 옮기기</option>${places.map(p=>`<option value="${esc(p)}">${esc(placeName(p))}</option>`).join('')}</select>`:''}
-    <button type="button" class="lk cs-del" data-tdelsel>삭제</button><button type="button" class="lk" data-tclr>선택 해제</button>`:''}<span class="wr-msg" role="status"></span></div>`;
+    ${n<all.length?`<button type="button" class="lk" data-tallres>${all.length}편 모두 선택</button>`:''}<button type="button" class="lk cs-del" data-tdelsel>삭제</button><button type="button" class="lk" data-tclr>선택 해제</button>`:''}<span class="wr-msg" role="status"></span></div>`;
   const f = mount('script','wr-page', `${header('script')}<main class="mainw">
     <div class="crumb"><span><a href="#${viewNow}">← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}CONSOLE\\SCRIPTS\\</span></div>
     <div class="wr">${conTabs('s',nk)}${bar}${head}${view.map(row).join('')||'<p class="wr-help">해당하는 스크립트가 없습니다.</p>'}${pn>1||all.length>20?pager:''}</div>
@@ -1388,17 +1390,19 @@ async function writeTable(){
     else x.checked?CT.sel.add(id):CT.sel.delete(id); CT.last=id; again(); });
   $('[data-tall]',f)?.addEventListener('click',e=>{ view.forEach(v=>e.target.checked?CT.sel.add(v.r.id):CT.sel.delete(v.r.id)); again(); });
   $('[data-tclr]',f)?.addEventListener('click',()=>{ CT.sel.clear(); again(); });
+  $('[data-tallres]',f)?.addEventListener('click',()=>{ all.forEach(x=>CT.sel.add(x.r.id)); again(); });
   $$('[data-tgo]',f).forEach(b=>b.onclick=()=>goScript(b.dataset.tgo));
   $$('[data-tdel]',f).forEach(b=>b.onclick=async()=>{ if(!twoClick(b,'한 번 더 누르면 삭제')) return; const id=b.dataset.tdel;
     try { await api.deleteScript(auth.pw,id); CT.sel.delete(id); ctDrop([id]); again(); } catch(x){ msg(x.message); } });
-  $('[data-tdelsel]',f)?.addEventListener('click',async e=>{ if(!twoClick(e.currentTarget,`한 번 더 누르면 ${n}편 삭제`)) return; const ids=[...CT.sel]; let done=0;
-    try { for(const id of ids){ await api.deleteScript(auth.pw,id); done++; } } catch(x){ msg(x.message); }
+  $('[data-tdelsel]',f)?.addEventListener('click',async e=>{ if(!twoClick(e.currentTarget,`한 번 더 누르면 ${n}편 삭제`)) return; const ids=[...CT.sel]; let done=0, prog=0;
+    e.currentTarget.disabled=true; msg(`삭제 중… 0 / ${ids.length}`);
+    done=await pool(ids, 8, async id=>{ await api.deleteScript(auth.pw,id); if(++prog%10===0) msg(`삭제 중… ${prog} / ${ids.length}`); });
     ctDrop(ids); CT.sel.clear(); await writeTable(); writeMsg(document,`${done}편 삭제했습니다.`); });
   /* 여러 편의 NPC·장소 바꾸기: 한 편씩 받아서 다시 저장 */
   const eachRow = async (fn, label) => { const ids=[...CT.sel]; let done=0, skip=0;
-    for(const id of ids){ try { const row=await api.scriptGet(id); if(!row || fn(row)===false){ skip++; continue; }
-        const own=npcL.find(m=>m.id===row.npc); row.find=findText(row, own?L(own.name):''); await api.saveScript(auth.pw,row); done++; if(done%5===0) msg(`${label} ${done} / ${ids.length}`); }
-      catch(x){ console.warn(x); skip++; } }
+    await pool(ids, 8, async id=>{ try { const row=await api.scriptGet(id); if(!row || fn(row)===false){ skip++; return; }
+        const own=npcL.find(m=>m.id===row.npc); row.find=findText(row, own?L(own.name):''); await api.saveScript(auth.pw,row); done++; if(done%10===0) msg(`${label} ${done} / ${ids.length}`); }
+      catch(x){ console.warn(x); skip++; } });
     ctDrop(ids); CT.sel.clear(); await writeTable(); writeMsg(document,`${done}편 바꿨습니다.${skip?` ${skip}편은 그대로입니다.`:''}`); };
   $('[data-tcast]',f)?.addEventListener('change',e=>{ const v=e.target.value; if(!v) return; const m=npcL[+v.slice(1)], add=v[0]==='+', nm=L(m.name,'en')||L(m.name), mk=nameKeys(m), has=a=>(a||[]).some(x=>mk.includes(low(x)));
     msg('바꾸는 중…'); eachRow(row=>{ const h=row.head=row.head||{};
