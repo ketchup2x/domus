@@ -600,9 +600,11 @@ pages.access = () => {
   const done = () => { const r=takeReturn(); if(r) location.hash=r; else showLoading(); };
   $('[data-back]',f).onclick=e=>{ e.preventDefault(); const r=takeReturn(); location.hash=r||'#'; };
   $('[data-go]',f)?.addEventListener('click', done);
-  $('[data-guest]',f)?.addEventListener('click', ()=>{ entered=true; saveAuth(); done(); });
+  /* 게스트: 로그인 전용 화면(script·Q&A·콘솔)에서 왔으면 거기로 돌아가지 않고 목록으로 */
+  const guest = () => { entered=true; saveAuth(); const r=takeReturn(); if(r && !/^#(script|qa|write)\b/.test(r)) location.hash=r; else showLoading(); };
+  $('[data-guest]',f)?.addEventListener('click', guest);
   $('#pw',f)?.focus();
-  $('#gform',f)?.addEventListener('submit', async e=>{ e.preventDefault(); const pw=$('#pw').value; if(!pw) return; const er=$('#gerr'); er.textContent='checking…';
+  $('#gform',f)?.addEventListener('submit', async e=>{ e.preventDefault(); const pw=$('#pw').value; if(!pw){ guest(); return; } const er=$('#gerr'); er.textContent='checking…';
     try { const r=await api.login(pw); if(!r){ er.textContent='access denied — check the password'; return; }
       auth={role:r.role, id:r.id, pw}; entered=true; saveAuth(); OWNERS=await api.owners(); done();
     } catch(err){ er.textContent=err.message; } });
@@ -1281,6 +1283,7 @@ const isWritten = n => !!(String(n.profile||'').trim() || (n.events||[]).length 
 const groupsOf = n => { const g=[]; (n.events||[]).forEach((e,k)=>{ const name=(e.group||'EVENTS').toUpperCase(); let x=g.find(y=>y.name===name); if(!x){ x={name,events:[]}; g.push(x); } x.events.push({...e, id:evId(k), k}); }); return g; };
 const meta = e => [e.where, e.when, e.needs&&TT('requires {x}',{x:e.needs},1), e.passage&&TT('passage {x}',{x:e.passage},1)].filter(x=>String(x||'').trim()).map(esc).join(' · ');
 let scriptSel = 0, scriptEv = 0, scriptQ = '';
+let scrEd = null, scrRen = null, scrNewGrp = null, scrNew = null; /* scrNew: + 로 연 새 스크립트 입력 {k, grp} */ /* 탐색기 안에서 고치는 스크립트 id, 묶음 이름을 고치는 NPC 번호 */
 let scriptFmt = null;
 const fmtNow = () => 'explorer';   /* 이제 C(explorer)만 씀. D(terminal)는 A·B처럼 보관만(scriptC 함수) */
 const fmtNowOld = () => { if(!scriptFmt){ try { scriptFmt=localStorage.getItem('domus-script-format'); } catch(e){} } const f=scriptFmt||S.scriptFormat||'explorer'; return SCRIPT_FORMATS.some(x=>x[0]===f)?f:SCRIPT_FORMATS.some(x=>x[0]===S.scriptFormat)?S.scriptFormat:'explorer'; };
@@ -1498,7 +1501,7 @@ function scriptPage(mode, id){
   const whoSw = qa || by!=='npc' ? '' : `<label class="fmt-sw"><span>show:</span><span class="fmt-sel"><select data-whosel aria-label="Show"><option value="all" ${scriptWho==='all'?'selected':''}>all</option><option value="app" ${scriptWho==='app'?'selected':''}>appears</option><option value="ment" ${scriptWho==='ment'?'selected':''}>mentioned</option></select></span></label>`;
   const vw = `<label class="fmt-sw"><span>view:</span><span class="fmt-sel"><select data-viewsel aria-label="View"><option value="script" ${qa?'':'selected'}>${esc(T('scripts'))}</option><option value="qa" ${qa?'selected':''}>${esc(T('Q&A'))}</option></select></span></label>`;
   const nidSel = scriptSel>=0 && npcsRaw()[scriptSel]?.id;
-  const ed = isAdmin() ? `<span style="display:inline-flex;gap:12px"><a class="mk" href="#write/${scriptSel>=0&&(qa||by==='npc')?scriptSel:''}">[console]</a><button class="mk" data-act="edit-script">[settings]</button></span>` : '';
+  const ed = isAdmin() ? `<span style="display:inline-flex;gap:12px"><a class="mk" href="#write/bulk">[upload]</a><a class="mk" href="#write/s">[console]</a><button class="mk" data-act="edit-script">[settings]</button></span>` : '';
   const body = qa ? (f0==='terminal' ? scriptC(list,true) : qaB(list)) : f0==='terminal' ? scriptC(list) : scriptB(list);
   const re = () => pages[mode](location.hash.split('/')[1]);
   const f = mount('script','', `${header('script')}<main class="mainw">
@@ -1599,10 +1602,13 @@ function scriptB(list){
   const evs=c.events||[]; if(scriptEv>evs.length) scriptEv=0;
   const curG = scriptEv===0 ? null : gs.find(g=>g.events.some(e=>e.k===scriptEv-1));
   const cur = scriptEv===0 ? null : {...evs[scriptEv-1], id:evId(scriptEv-1), k:scriptEv-1};
+  const canEd = isAdmin() && byNow()==='npc' && typeof scrGroupRename==='function';
+  if(scrNew && scrNew.k!==scriptSel) scrNew=null; if(scrNew || !cur || cur._id!==scrEd) scrEd=null; if(scrRen!==scriptSel || !canEd) scrRen=null;
+  const edRow = scrEd && SCR.full[scrEd];
   const tree = list.map((n,k)=>{ const on=k===scriptSel; const head=`<button type="button" class="b-item" data-npc="${k}" style="grid-template-columns:2ch minmax(0,1fr) auto;${on?'font-weight:600':isWritten(n)?'':'color:var(--muted)'}"><span>${on?'▾':'▸'}</span><span style="color:var(--ink)">${pad(k+1,3)} ${esc(n.name)}</span><span style="font-weight:400;color:var(--muted)">${n._count}</span></button>`;
     if(!on) return head;
     return head + `<button type="button" class="b-item" data-ev="0" aria-pressed="${scriptEv===0}" style="grid-template-columns:2ch minmax(0,1fr) auto;padding-left:28px"><span>${scriptEv===0?'▾':'▸'}</span><span>PROFILE</span><span>0</span></button>`
-      + gs.map(g=>{ const o=curG===g; return `<button type="button" class="b-item" data-ev="${g.events[0].k+1}" aria-pressed="${o}" style="grid-template-columns:2ch minmax(0,1fr) auto;padding-left:28px"><span>${o?'▾':'▸'}</span><span>${esc(g.name)}</span><span>${g.events.length}</span></button>`; }).join(''); }).join('');
+      + gs.map(g=>{ const o=curG===g; if(scrRen!==null) return `<div class="b-item" style="grid-template-columns:2ch minmax(0,1fr) auto auto;column-gap:6px;padding-left:28px"><span>▸</span><input type="text" class="b-in" data-sgn="${esc(g.name)}" value="${esc(g.name)}" aria-label="group name"><span class="wr-tools"><button type="button" data-sgm data-d="-1" title="up">↑</button><button type="button" data-sgm data-d="1" title="down">↓</button></span><span>${g.events.length}</span></div>`; return `<button type="button" class="b-item" data-ev="${g.events[0].k+1}" aria-pressed="${o}" style="grid-template-columns:2ch minmax(0,1fr) auto;padding-left:28px"><span>${o?'▾':'▸'}</span><span>${esc(g.name)}</span><span>${g.events.length}</span></button>`; }).join(''); }).join('');
   const evList = curG ? curG.events.map(e=>`<button type="button" class="b-item" data-ev="${e.k+1}" aria-pressed="${e.k===scriptEv-1}" style="grid-template-columns:4ch minmax(0,1fr) auto;column-gap:12px;min-height:40px"><span>${e.id}</span><span>${fmt(e.title)}${evTags(e)}</span><span style="opacity:.75">${fmt(e.where)}</span></button>`).join('') : `<div style="padding:12px;color:var(--muted)">entry text only — read it in the text pane.</div>`;
   let text, nlines;
   if(cur){ const leads=cur._id?[]:parseText(cur.text).filter(b=>b.k==='ch'&&b.to).map(b=>b.to); const from=cur._id?[]:evs.map((e,k)=>({k,to:e._id?[]:parseText(e.text).filter(b=>b.k==='ch').map(b=>b.to)})).filter(x=>x.to.includes(cur.id)).map(x=>evId(x.k));
@@ -1611,6 +1617,7 @@ function scriptB(list){
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 16px;padding:10px 0 16px;color:var(--muted)">${[['WHERE',cur.where],['WHEN',cur.when],['PASSAGE',cur.passage],['NEEDS',cur.needs]].filter(x=>String(x[1]||'').trim()).map(([k,v])=>k==='NEEDS'?`<div class="nd-w"><span>${esc(T(k))}</span>${needsHTML(v)}</div>`:`<span>${esc(T(k))} ${esc(v)}</span>`).join('')}</div>
       ${evDoc(cur,'b')}${from.length||leads.length?`<div style="margin-top:18px;color:var(--muted)">${from.length?'LINKED FROM '+from.join(', '):''}${from.length&&leads.length?' · ':''}${leads.length?'LEADS TO '+leads.join(', '):''}</div>`:''}`; }
   else { nlines=String(c.profile||'').split('\n').length; text=`<div style="padding-bottom:10px;border-bottom:1px solid var(--ink);font-family:var(--f-narrow);font-weight:700;font-size:20px">PROFILE</div><div style="padding:10px 0 16px;color:var(--muted)">${esc(T('ROLE'))} ${esc(c.role)} · ${esc(T('LOCATION'))} ${esc(c.place)}</div>${String(c.profile||'').trim()?blocksHTML(c.profile,'b'):'<p class="ph-t">[not written]</p>'}${relHTML(c)?`<div style="margin-top:18px"><span class="mute">RELATIONS</span><br>${relHTML(c)}</div>`:''}`; }
+  if(scrNew) text = scrNewForm(c.name, scrNew.grp); else if(edRow) text = scrInlineForm(edRow);
   const where = cur ? `${esc(curG.name)} › ${cur.id}` : 'PROFILE';
   let results='';
   if(scriptQ){ const r=findHits(scriptQ)||{hits:[]};
@@ -1620,13 +1627,27 @@ function scriptB(list){
     <form class="b-tool" id="bFind"><label style="display:flex;align-items:center;gap:8px;flex:1 1 260px"><span>find:</span><input type="search" class="b-in" id="bQ" value="${esc(scriptQ)}" aria-label="Search all entries"></label>${filSel()}<span class="mute">in: all entries ↵</span></form>
     <div class="b-tool b-opt">${scrOpts()}</div>
     ${scriptQ?results:`<div class="b-panes">
-      <div class="b-pane"><div class="b-head"><span>ENTRIES</span><span>${pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div></div>
-      <div class="b-pane"><div class="b-head"><span>${cur?esc(curG.name):'PROFILE'}</span><span>${cur?TT('{n} events',{n:pad(curG.events.length)}):''}</span></div><div class="b-scroll">${evList}</div></div>
-      <div class="b-pane"><div class="b-head"><span>${TT('TEXT · {id}',{id:cur?cur.id:esc(T('PROFILE'))})}</span><span>${TT('{n} lines',{n:pad(nlines)})}</span></div><div class="b-scroll"><div class="b-text">${text}</div></div></div></div>`}
+      <div class="b-pane"><div class="b-head"><span>ENTRIES</span><span>${canEd?(scrRen!==null?'<button type="button" class="lk" data-sgok>save</button> <button type="button" class="lk" data-sgno>cancel</button> ':'<button type="button" class="lk" data-sgren>edit</button> '):''}${pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div></div>
+      <div class="b-pane"><div class="b-head"><span>${cur?esc(curG.name):'PROFILE'}</span><span>${canEd?'<button type="button" class="lk" data-snew title="새 스크립트">+</button> ':''}${cur?TT('{n} events',{n:pad(curG.events.length)}):''}</span></div><div class="b-scroll">${evList}</div></div>
+      <div class="b-pane"><div class="b-head"><span>${scrNew?'TEXT · NEW':TT('TEXT · {id}',{id:cur?cur.id:esc(T('PROFILE'))})}</span><span>${scrNew?'<button type="button" class="lk" data-snup>upload</button> <button type="button" class="lk" data-sncancel>cancel</button> ':edRow?'<button type="button" class="lk" data-sisave>save</button> <button type="button" class="lk" data-sicancel>cancel</button> ':canEd&&cur&&cur._id&&SCR.full[cur._id]?'<button type="button" class="lk" data-sedit>edit</button> ':''}${TT('{n} lines',{n:pad(nlines)})}</span></div><div class="b-scroll"><div class="b-text">${text}</div></div></div></div>`}
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:5px 12px;border-top:1px solid var(--ink);color:var(--muted)"><span>${no} ${esc(c.name)} › ${where}</span><span>read only</span></div></section></div>`,
     bind:f=>{ $('#bFind',f).onsubmit=e=>{ e.preventDefault(); scriptQ=$('#bQ',f).value.trim(); pages.script(scriptSel); };
       $('[data-clear]',f)?.addEventListener('click',()=>{ scriptQ=''; pages.script(scriptSel); });
-      $$('[data-hit]',f).forEach(b=>b.onclick=()=>{ const [k,j]=b.dataset.hit.split(':').map(Number); scriptQ=''; scriptSel=k; scriptEv=j+1; location.hash='#script/'+k; pages.script(k); }); } };
+      $$('[data-hit]',f).forEach(b=>b.onclick=()=>{ const [k,j]=b.dataset.hit.split(':').map(Number); scriptQ=''; scriptSel=k; scriptEv=j+1; location.hash='#script/'+k; pages.script(k); });
+      /* 관리자: 묶음 이름 바꾸기, 본문 고치기 (탐색기 안에서) */
+      const again=()=>pages.script(scriptSel);
+      $('[data-sgren]',f)?.addEventListener('click',()=>{ scrRen=scriptSel; again(); setTimeout(()=>{ const x=$('[data-sgn]'); if(x){ x.focus(); x.select(); } },0); });
+      $('[data-sgno]',f)?.addEventListener('click',()=>{ scrRen=null; again(); });
+      $$('[data-sgm]',f).forEach(b=>b.onclick=()=>{ const it=b.closest('.b-item'), d=+b.dataset.d, sib=d<0?it.previousElementSibling:it.nextElementSibling; if(!sib||!sib.querySelector('[data-sgn]')) return; d<0?sib.before(it):sib.after(it); b.focus(); });
+      const ren=async()=>{ const b=$('[data-sgok]',f), m={}, ins=$$('[data-sgn]',f), ord=ins.map(x=>x.dataset.sgn); ins.forEach(x=>{ const v=String(x.value||'').trim().toUpperCase(); if(v && v!==x.dataset.sgn) m[x.dataset.sgn]=v; });
+        if(!Object.keys(m).length && ord.join('|')===gs.map(g=>g.name).join('|')){ scrRen=null; again(); return; }
+        b.disabled=true; b.textContent='saving…'; try { await scrGroupRename(scriptSel, m, ord); scrRen=null; again(); } catch(x){ b.disabled=false; b.textContent=x.message||'failed'; } };
+      $('[data-sgok]',f)?.addEventListener('click',ren);
+      $$('[data-sgn]',f).forEach(x=>x.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); ren(); } if(e.key==='Escape'){ scrRen=null; again(); } }));
+      $('[data-sedit]',f)?.addEventListener('click',()=>{ scrEd=cur._id; again(); });
+      $('[data-snew]',f)?.addEventListener('click',()=>{ scrNew={k:scriptSel, grp:curG?curG.name:''}; scrEd=null; again(); setTimeout(()=>$('[data-sntxt]')?.focus(),0); });
+      if(scrNew) scrNewBind(f, c.name, scrNew.grp, ()=>{ scrNew=null; again(); });
+      if(edRow) scrInlineBind(f, scrEd, c.name, ()=>{ scrEd=null; again(); }); } };
 }
 
 /* Q&A · C explorer: 목록 · 질문 · 본문 세 칸 (스크립트 explorer와 같은 틀) */

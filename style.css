@@ -53,6 +53,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .has-img{background-size:100% 100%!important;background-repeat:no-repeat!important;background-position:center!important;box-shadow:none!important;border-color:transparent!important;border-radius:0!important;clip-path:none!important;filter:none!important}
 .has-img:not([data-tint]){background-color:transparent!important}
 .has-img[data-tint]{background-blend-mode:multiply}
+[data-img=s-panel].has-img{border-color:var(--ink)!important} /* 스크립트 창은 이미지를 넣어도 외곽선 유지 */
 .has-img .deco,.has-img.deco-all>*{visibility:hidden}
 
 /* ---------- 01 게이트 / 02 로딩 ---------- */
@@ -647,6 +648,19 @@ a.wr-lt:hover{text-decoration:underline}
 /* 스크립트 목록 작은 표시: (주요 NPC) · mentioned */
 .ev-tg{font-size:.78em;color:var(--muted);font-weight:400;letter-spacing:.02em;white-space:nowrap}
 .ev-m{font-style:italic}
+/* 콘솔 */
+.ct-tabs{font-size:13px;margin-bottom:16px;padding-bottom:8px;border-bottom:1px solid var(--ink)}
+.ct-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px}
+.ct-bar .b-in{flex:1 1 200px}
+.wr-li.ct{grid-template-columns:auto minmax(0,1fr) 150px 130px 170px 140px}
+.wr-li.ct .wr-tools{justify-content:flex-end}
+.ct-bar select,.wr-bar select{border:none;border-bottom:1px solid var(--ink);border-radius:0;background:transparent;font:inherit;font-size:12px;height:26px;color:var(--ink)}
+.wr-li.ct.on{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.wr-li.ct-h{font-size:10px;letter-spacing:.08em;color:var(--muted);border-bottom:1px solid var(--ink)}
+.ct-c{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wr-li.ct .wr-tools{visibility:hidden}.wr-li.ct:hover .wr-tools,.wr-li.ct:focus-within .wr-tools{visibility:visible}
+.ct-pg{display:flex;gap:12px;align-items:center;justify-content:center;padding:14px 0}
+@media (max-width:640px){.wr-li.ct{grid-template-columns:auto minmax(0,1fr) auto}.wr-li.ct .ct-c{display:none}.wr-li.ct .wr-tools{visibility:visible}}
 .ev-e{color:#B4532A;font-weight:600}
 /* 조건·맥락 안의 장면 이름: 누르면 그 스크립트로 */
 .lk.scn{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
