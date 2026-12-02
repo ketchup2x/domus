@@ -24,7 +24,7 @@ const SCHOOL = {early:'새벽(오전 6시까지)', morning:'등교 시간(오전
   fourth:'4교시(오후 1시)', fifth:'5교시(오후 2시)', afternoon:'방과 후(오후 3~4시)', late:'저녁(오후 5시 이후)', earlynoschool:'쉬는 날 새벽', daynoschool:'쉬는 날 낮', latenoschool:'쉬는 날 저녁'};
 const PRISON = {wake:'기상', lunch:'점심', dinner:'저녁', work:'작업', yard:'운동장', 'free time':'자유 시간', lockdown:'감방 봉쇄', revolt:'폭동', hunt:'사냥'};
 const AVSCHED = {study:'서재에 있는', pool:'수영장에 있는', away:'외출한', work:'일하는', sleep:'자는', garden:'정원에 있는', bath:'목욕하는', lounge:'라운지에 있는',
-  breakfast:'아침 먹는', drink:'술 마시는', party_prepare:'파티 준비하는', 'return':'돌아오는', party:'파티 중인', dinner:'저녁 먹는', home:'집에 있는', dressing:'옷 갈아입는'};
+  breakfast:'아침 먹는', drink:'술 마시는', party_prepare:'파티 준비하는', 'return':'돌아오는', party:'파티 중인', dinner:'저녁 먹는', home:'집에 있는', dressing:'옷 갈아입는', date:'데이트하러 나가는'};
 const AVPOOL = {coffee:'커피를 마시는', sunbathe:'일광욕하는', swim:'수영하는'};
 const WORN = {upper:'상의', lower:'하의', under_upper:'속옷(위)', under_lower:'속옷(아래)', over_upper:'겉옷(위)', over_lower:'겉옷(아래)', over_head:'겉모자',
   head:'머리 장식', face:'얼굴 장식', neck:'목 장식', hands:'장갑', handheld:'손에 든 것', legs:'다리 옷', feet:'신발', genitals:'아래 착용물'};

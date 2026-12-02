@@ -1030,6 +1030,7 @@ const linksOf = row => { const s=new Set(); (row.body?.scenes||[]).forEach(sc=>{
 pages.write = async (id, sub) => {
   if(!isAdmin()){ toLogin(); return; }
   if(id==='bulk') return writeBulk();
+  if(id==='console'||id===undefined||id===''){ const l=npcsRaw(); return writeNpc(!l.length?-1:(scriptSel>=0&&l[scriptSel]?scriptSel:0)); }
   const list=npcsRaw(), k=(id==='new'||id===undefined||id===''||isNaN(+id)||!list[+id]) ? -1 : +id;
   if(k>=0 && sub && sub.startsWith('qa-')) return writeQa(k, sub.slice(3));
   if(k>=0 && sub) return writeScript(k, sub);
@@ -1037,6 +1038,7 @@ pages.write = async (id, sub) => {
 };
 
 /* 여러 편 한 번에: ===== 로 나눈 블록마다 스크립트(# 장면) 또는 Q&A(Q:). NPC: 줄은 다음 블록에도 이어짐 */
+
 function bulkParse(txt){
   const blocks=String(txt).replace(/\r\n?/g,'\n').split(/^={5,}\s*$/m); let npc=''; const out=[];
   blocks.forEach((b,bi)=>{ if(!b.trim()) return; const m=b.match(/^\s*NPC\s*:\s*(.+)$/mi); if(m) npc=m[1].trim();
@@ -1045,6 +1047,17 @@ function bulkParse(txt){
     if(isQa){ const p=parseQa(body); out.push({n:bi+1, npc, kind:'qa', p, title:String(p.steps[0]?.q||'').split('\n')[0], ok:p.steps.length>0}); }
     else { const p=parseScenes(body), place=String(p.head.place||'').trim(); out.push({n:bi+1, npc:place?'':npc, place, kind:'script', p, title:p.head.title||'', ok:!!(p.head.title&&p.scenes.length)}); } });
   return out; }
+/* Q&A 보관소 json(dolqa 형식) → Q&A 블록. 변환은 브라우저 안에서만 */
+const DQ_TAG = {'其他NPC':'Other NPC'};
+const dqTag = t => { t=String(t||'').trim(); if(DQ_TAG[t]) return DQ_TAG[t]; return t.replace(/^[^\x00-\x7F]+\s*/,'').trim() || t; };
+const dqPosts = arr => (Array.isArray(arr)?arr:[]).filter(p=>p && Array.isArray(p.qa||p.qna_list) && !p.is_private).map(p=>({
+  tags:[...new Set((p.tags||[]).map(dqTag).filter(Boolean))], grp:String(p.version||'').trim(), date:String(p.reply_time||'').trim(), credit:String(p.credit||p.credit_text||'').trim(), ref:String(p.id||''),
+  steps:(p.qa||p.qna_list).map(x=>({q:String(x.q??x.en_q??'').trim(), a:String(x.a??x.en_a??'').trim(), kq:String(x.ko_q??'').trim(), ka:String(x.ko_a??'').trim()})).filter(x=>x.q||x.a||x.kq||x.ka) }));
+function dqItems(posts, pick){ const out=[];
+  posts.forEach((p,i)=>p.tags.filter(t=>pick.includes(t)).forEach(t=>out.push({n:i+1, npc:t, kind:'qa', lang:'en', p:{head:{grp:p.grp, tags:p.tags, date:p.date, credit:p.credit, ref:p.ref}, steps:p.steps}, title:String(p.steps[0]?.q||'').split('\n')[0], ok:p.steps.length>0})));
+  return out; }
+const dqTagList = posts => { const c={}; posts.forEach(p=>p.tags.forEach(t=>c[t]=(c[t]||0)+1)); return Object.entries(c).sort((a,b)=>b[1]-a[1]); };
+const bulkAll = W => [...(W.txt.trim()?bulkParse(W.txt):[]), ...(W.dq?dqItems(W.dq, W.dqPick||[]):[])];
 const sameName = (x, nm) => [L(x.name,'en'),L(x.name,'ko')].some(v=>String(v||'').trim().toLowerCase()===String(nm||'').trim().toLowerCase());
 function writeBulk(){
   const W = (writeWork && writeWork.key==='bulk') ? writeWork : (writeWork={key:'bulk', txt:'', items:null, over:true, busy:false});
@@ -1052,10 +1065,12 @@ function writeBulk(){
   const items=W.items||[], bad=items.filter(x=>!x.ok||(!x.npc&&!x.place)), newN=[...new Set(items.filter(x=>x.npc&&!x.place&&!npcs.some(n=>sameName(n,x.npc))).map(x=>x.npc))];
   const big=W.txt.length>1500000;
   const f = mount('script','wr-page', `${header('script')}<main class="mainw">
-    <div class="crumb"><span><a href="#${viewNow}" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}BULK\\</span>${wrLang()}</div>
+    <div class="crumb"><span><a href="#${viewNow}" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}CONSOLE\\PASTE\\</span>${wrLang()}</div>
     <div class="wr">
+      ${mgrNav(-2,true)}
       <p class="wr-help">스크립트와 Q&amp;A를 여러 편 한 번에 넣습니다. 편마다 <b>=====</b> 줄로 나누고, 첫 편에 <b>NPC:</b> 줄을 씁니다. NPC: 줄은 다음 NPC: 줄이 나올 때까지 이어집니다. 지금 쓰는 언어(${EDL==='ko'?'한국어':'English'}) 칸에 들어갑니다.</p>
-      <label class="wr-help"><input type="file" data-bfile accept=".md,.txt,text/plain" multiple> 파일에서 불러오기 (여러 개 가능)</label>
+      <label class="wr-help"><input type="file" data-bfile accept=".md,.txt,.json,text/plain,application/json" multiple> 파일에서 불러오기 (여러 개 가능, Q&amp;A 보관소 .json도 가능)</label>
+      ${W.dq?`<div class="wr-help">Q&amp;A 보관소 파일: 글 ${W.dq.length}개 · 넣을 NPC 고르기 <button type="button" class="btn ghost" data-dqclr>비우기</button><div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px">${dqTagList(W.dq).map(([t,c])=>`<label><input type="checkbox" data-dqt="${esc(t)}" ${W.dqPick.includes(t)?'checked':''}> ${esc(t)} <span style="color:var(--muted)">${c}${npcs.some(n=>sameName(n,t))?'':' · 새 NPC'}</span></label>`).join('')}</div><p class="wr-help">고르지 않은 NPC는 태그로만 남습니다. 같은 글을 다시 넣으면 덮어씁니다(다른 언어 칸은 그대로).</p></div>`:''}
       ${big?`<p class="wr-help">불러온 글: ${(W.txt.length/1e6).toFixed(1)}MB (너무 길어 화면에는 안 띄움) <button type="button" class="btn ghost" data-bclr>비우기</button></p>`:`<textarea class="wr-ta" data-btxt rows="14" style="overflow:auto;max-height:50vh" placeholder="NPC: Bailey&#10;Title: …&#10;# 1&#10;…&#10;=====&#10;Title: …">${esc(W.txt)}</textarea>`}
       <label class="wr-help"><input type="checkbox" data-bover ${W.over?'checked':''}> 같은 NPC에 제목이 같은 스크립트가 있으면 덮어쓰기 (끄면 새로 추가)</label>
       ${W.items?`<h3 class="wr-h">읽은 결과: 스크립트 ${items.filter(x=>x.kind==='script').length}편, Q&amp;A ${items.filter(x=>x.kind==='qa').length}편</h3>
@@ -1065,13 +1080,19 @@ function writeBulk(){
     </div>
     <div class="wr-bar"><span class="wr-msg" role="status"></span><button type="button" class="btn ghost" data-bread>읽어 보기</button><button type="button" class="btn" data-bsave ${W.items&&items.length>bad.length&&!W.busy?'':'disabled'}>모두 저장</button></div></main>`);
   const msg = t => writeMsg(f,t);
+  mgrNavBind(f, ()=>!!W.txt.trim());
   $('[data-wback]',f).onclick=e=>{ e.preventDefault(); writeWork=null; location.hash='#'+viewNow; };
   $('[data-btxt]',f)?.addEventListener('input',e=>{ W.txt=e.target.value; W.items=null; });
   $('[data-bclr]',f)?.addEventListener('click',()=>{ W.txt=''; W.items=null; writeBulk(); });
+  $('[data-dqclr]',f)?.addEventListener('click',()=>{ W.dq=null; W.dqPick=null; W.items=W.txt.trim()?bulkParse(W.txt):null; writeBulk(); });
+  $$('[data-dqt]',f).forEach(b=>b.onchange=()=>{ const t=b.dataset.dqt; W.dqPick=b.checked?[...W.dqPick,t]:W.dqPick.filter(x=>x!==t); W.items=bulkAll(W); writeBulk(); });
   $('[data-bover]',f).onchange=e=>{ W.over=e.target.checked; };
   $$('[data-wl]',f).forEach(b=>b.onclick=()=>{ EDL=b.dataset.wl; writeBulk(); });
-  $('[data-bfile]',f).onchange=async e=>{ const fs=[...e.target.files]; const ts=await Promise.all(fs.map(x=>x.text())); W.txt=(W.txt.trim()?W.txt.replace(/\s+$/,'')+'\n=====\n':'')+ts.map(t=>t.trim()).join('\n=====\n'); W.items=bulkParse(W.txt); writeBulk(); };
-  $('[data-bread]',f).onclick=()=>{ if($('[data-btxt]',f)) W.txt=$('[data-btxt]',f).value; if(!W.txt.trim()){ msg('붙여넣을 글이 없습니다.'); return; } W.items=bulkParse(W.txt); writeBulk(); };
+  $('[data-bfile]',f).onchange=async e=>{ const fs=[...e.target.files]; let ts=await Promise.all(fs.map(x=>x.text()));
+    const js=ts.map(t=>{ if(!/^\s*\[/.test(t)) return null; try { const d=dqPosts(JSON.parse(t)); return d.length?d:null; } catch(x){ return null; } });
+    if(js.some(Boolean)){ W.dq=(W.dq||[]).concat(...js.filter(Boolean)); if(!W.dqPick) W.dqPick=[]; ts=ts.filter((t,i)=>!js[i]); }
+    if(!ts.length){ W.items=bulkAll(W); writeBulk(); return; } W.txt=(W.txt.trim()?W.txt.replace(/\s+$/,'')+'\n=====\n':'')+ts.map(t=>t.trim()).join('\n=====\n'); W.items=bulkAll(W); writeBulk(); };
+  $('[data-bread]',f).onclick=()=>{ if($('[data-btxt]',f)) W.txt=$('[data-btxt]',f).value; if(!W.txt.trim()&&!W.dq){ msg('붙여넣을 글이 없습니다.'); return; } W.items=bulkAll(W); writeBulk(); };
   $('[data-bsave]',f).onclick=async e=>{ const btn=e.currentTarget, todo=items.filter(x=>x.ok&&(x.npc||x.place)); if(!todo.length) return;
     W.busy=true; btn.disabled=true; let done=0; const fail=[];
     try {
@@ -1101,9 +1122,12 @@ function writeBulk(){
             row.links=linksOf(row); row.find=findText(row, L(n.name));
             row.body.scenes.forEach(x=>[...(x.choices||[]),...(x.outs||[])].forEach(c=>{ (c.cond||[]).forEach(z=>addT(t.cond,z.n)); (c.res||[]).forEach(z=>addT(t.res,z.n)); })); (h.chars||[]).forEach(z=>addT(t.cast,z));
             const id=await api.saveScript(auth.pw, row); if(!same) rows.push({...row, id}); scrDrop(n.id); }
-          else { const p=it.p, row={id:null, npc:n.id, grp:(p.head.grp||last?.grp||'').toUpperCase(), ord:(last?last.ord:0)+1, head:{tags:p.head.tags||[]}, body:{steps:p.steps.map(x=>({q:LSet('',EDL,x.q), a:LSet('',EDL,x.a)}))}};
+          else { const p=it.p, lg=it.lang||EDL, h={tags:p.head.tags||[]}; for(const kk of ['date','credit','ref']) if(p.head[kk]) h[kk]=p.head[kk];
+            const same=(W.over&&h.ref)?rows.find(r=>r.head?.ref===h.ref):null, os=same?.body?.steps||[], keep=os.length===p.steps.length;
+            const row={id:same?same.id:null, npc:n.id, grp:(p.head.grp||same?.grp||last?.grp||'').toUpperCase(), ord:same?same.ord:(last?last.ord:0)+1, head:same?{...same.head, ...h}:h,
+              body:{steps:p.steps.map((x,i)=>{ let q=LSet(keep?os[i].q||'':'',lg,x.q), a=LSet(keep?os[i].a||'':'',lg,x.a); if(x.kq) q=LSet(q,'ko',x.kq); if(x.ka) a=LSet(a,'ko',x.ka); return {q,a}; })}};
             row.find=qaFindText(row, n.name); (row.head.tags||[]).forEach(v=>addT(t.qa,v));
-            const id=await api.saveQa(auth.pw, row); rows.push({...row, id}); qaDrop(n.id); }
+            const id=await api.saveQa(auth.pw, row); if(!same) rows.push({...row, id}); qaDrop(n.id); }
           done++;
         } catch(x){ console.warn(x); fail.push(it.n); }
         if(done%5===0) msg(`저장 중… ${done} / ${todo.length}`); }
@@ -1111,78 +1135,134 @@ function writeBulk(){
       msg(`${done}편 저장했습니다.${fail.length?` 실패 ${fail.length}편: ${fail.slice(0,20).join(', ')}번`:''}${shapeFail.length?` 장면이나 선택지 수가 영문과 달라 저장하지 않은 것 ${shapeFail.length}편: ${shapeFail.slice(0,10).join(', ')}`:''}`);
     } catch(x){ msg(x.message); } finally { W.busy=false; btn.disabled=false; } };
 }
+/* 스크립트 콘솔 한 화면: 위 NPC 줄(NPC들 · + 새 NPC · 붙여넣기), 고른 NPC의 정보, 스크립트(묶음별·여러 편 선택·순서·묶음 이름), Q&A. 저장 하나로 */
+const mgrNav = (k, bulk) => `<div class="wr-links mg-nav">${npcsRaw().map((n,j)=>`<a class="lk${!bulk&&j===k?' on':''}" href="#write/${j}" data-mgo>${esc(L(n.name)||'—')}</a>`).join('')}<a class="lk${!bulk&&k<0?' on':''}" href="#write/new" data-mgo>+ 새 NPC</a><a class="lk${bulk?' on':''}" href="#write/bulk" data-mgo>붙여넣기</a></div>`;
+const mgrSig = W => JSON.stringify([W.c, (W.rows||[]).map(r=>r.id+'|'+r.grp), (W.qas||[]).map(r=>r.id+'|'+r.grp)]);
+function mgrNavBind(f, dirty){ $$('[data-mgo]',f).forEach(a=>a.onclick=e=>{ e.preventDefault(); if(a.classList.contains('on')) return; if(dirty() && !twoClick(a,'저장 안 한 변경 버리기')) return; writeWork=null; location.hash=a.getAttribute('href'); }); }
+/* NPC별 보기 설정(gmap 옮긴 묶음, gorder 묶음 순서, sorder 묶음 안 순서)을 적용한 이 NPC의 스크립트 전부 */
+const npcRows = c => { const ks=nameKeys(c), gm=c.gmap||{}, out=[];
+  (SCR.idx||[]).forEach(r0=>{ const app=(c.id&&r0.npc===c.id)||(r0.chars||[]).some(x=>ks.includes(low(x))), men=!app&&(r0.ment||[]).some(x=>ks.includes(low(x))); if(!app&&!men) return;
+    const base=String(perNpc(r0.grp,ks)||(placeKey(r0.npc)?OTHER_G:'EVENTS')).toUpperCase(), g=gm[r0.id]||base;
+    out.push({id:r0.id, _id:r0.id, title:r0.title, base, grp:g, group:g, _gord:perNpc(r0.gord,ks), _ord:r0.ord||0, ment:men, ev:!!r0.ev}); });
+  return foldGroups(out, c); };
+const grpOrder = rows => [...new Set(rows.map(r=>r.grp))];
+const byGroups = (order, rows) => order.flatMap(g=>rows.filter(r=>r.grp===g));
 async function writeNpc(k){
   const list=npcsRaw(), isNew=k<0, key=isNew?'new':String(k);
-  if(!writeWork || writeWork.key!==key){ const c=isNew?blankNpc():clone(list[k]); writeWork={key, k, c, rows:null}; }
-  const W=writeWork, c=W.c; c.events=c.events||[];
-  if(!isNew && c.id && !W.rows){ try { W.rows=await api.scriptList(c.id); } catch(e){ W.rows=[]; } W.order=W.rows.map(r=>r.id+'|'+r.grp).join(','); }
+  if(!writeWork || writeWork.key!==key){ const c=isNew?blankNpc():clone(list[k]); writeWork={key, k, c, rows:null, sel:new Set(), last:null, ren:null}; }
+  const W=writeWork, c=W.c; c.events=c.events||[]; W.sel=W.sel||new Set();
+  if(!isNew && !W.rows){ if(!SCR.idx){ try { SCR.idx=await api.scriptIndex(); } catch(e){ SCR.idx=[]; } } if(writeWork!==W) return; W.rows=npcRows(c); }
   if(!isNew && c.id && !W.qas){ try { W.qas=await api.qaList(c.id); } catch(e){ W.qas=[]; } W.qorder=W.qas.map(r=>r.id+'|'+r.grp).join(','); }
   if(writeWork!==W) return;
-  const rows=W.rows||[], qas=W.qas||[];
+  if(W.base===undefined) W.base=mgrSig(W);
+  const rows=W.rows||[], qas=W.qas||[], dirty=()=>mgrSig(W)!==W.base, n=W.sel.size;
   const g = v => LGet(v, EDL), ph = v => LOther(v, EDL);
   const inp = (f, label) => `<label class="wr-f"><span>${label}</span><input type="text" data-w="${f}" value="${esc(g(c[f]))}" placeholder="${esc(ph(c[f]))}"></label>`;
-  const groups=[...new Set([...rows.map(r=>r.grp), ...c.events.map(e=>L(e.group,'en')), 'FIRST MEETING','RECURRING','CONDITIONAL','DIALOGUE POOL','OUTCOMES'].filter(Boolean))];
+  const order=grpOrder(rows);
   const back = '#'+viewNow+(isNew?'':'/'+k);
-  const row = (r, j) => `<div class="wr-li"><b>${evId(c.events.length+j)}</b><input type="text" class="wr-grp" data-rg="${j}" value="${esc(r.grp)}" list="wrGroups" aria-label="묶음">
-      <a href="#write/${k}/${esc(r.id)}" class="wr-lt">${esc(L(r.head?.title)||'(제목 없음)')}</a>
-      <span class="wr-tools"><button type="button" data-rm="${j}" data-d="-1" title="위로">↑</button><button type="button" data-rm="${j}" data-d="1" title="아래로">↓</button><button type="button" data-rdel="${j}" title="삭제">✕</button></span></div>`;
+  const row = (r, j) => `<div class="wr-li cs${W.sel.has(r.id)?' on':''}"><input type="checkbox" data-cc="${esc(r.id)}" ${W.sel.has(r.id)?'checked':''} aria-label="선택"><b>${evId(c.events.length+j)}</b>
+      <a href="#write/${k}/${esc(r.id)}" class="wr-lt" data-wopen>${esc(L(r.title)||'(제목 없음)')}</a>${r.ment?' <span class="ev-tg ev-m">mentioned</span>':''}${r.ev?' <span class="ev-tg ev-e">event</span>':''}
+      <span class="wr-tools"><button type="button" data-rm="${esc(r.id)}" data-d="-1" title="위로">↑</button><button type="button" data-rm="${esc(r.id)}" data-d="1" title="아래로">↓</button><a class="wr-ed" href="#write/${k}/${esc(r.id)}" data-wopen>수정</a></span></div>`;
+  const group = (gn, gi) => { const rs=rows.filter(r=>r.grp===gn), all=rs.every(r=>W.sel.has(r.id));
+    return `<div class="cs-gh"><input type="checkbox" data-cga="${gi}" ${all?'checked':''} aria-label="묶음 전체 선택">
+      ${W.ren===gn?`<input type="text" class="wr-grp" data-cgn value="${esc(gn)}" aria-label="묶음 이름"><button type="button" class="lk" data-cgok>확인</button><button type="button" class="lk" data-cgno>취소</button>`:`<h4 class="cs-gt">${esc(gn)} <span class="cs-n">(${rs.length})</span></h4>`}
+      <span class="wr-tools"><button type="button" data-cgm="${gi}" data-d="-1" title="묶음 위로">↑</button><button type="button" data-cgm="${gi}" data-d="1" title="묶음 아래로">↓</button><button type="button" data-cgr="${gi}">이름 바꾸기</button></span></div>
+      ${rs.map(r=>row(r, rows.indexOf(r))).join('')}`; };
   const qrow = (r, j) => `<div class="wr-li"><b>${qaId(j)}</b><input type="text" class="wr-grp" data-qg="${j}" value="${esc(r.grp)}" list="wrQGroups" aria-label="묶음">
-      <a href="#write/${k}/qa-${esc(r.id)}" class="wr-lt">${esc(String(L(r.body?.steps?.[0]?.q)||'').split('\n')[0]||'(질문 없음)')}</a>
+      <a href="#write/${k}/qa-${esc(r.id)}" class="wr-lt" data-wopen>${esc(String(L(r.body?.steps?.[0]?.q)||'').split('\n')[0]||'(질문 없음)')}</a>
       <span class="wr-tools"><button type="button" data-qm="${j}" data-d="-1" title="위로">↑</button><button type="button" data-qm="${j}" data-d="1" title="아래로">↓</button><button type="button" data-qdel="${j}" title="삭제">✕</button></span></div>`;
   const old = (e, j) => `<div class="wr-li old"><b>${evId(j)}</b><span>${esc(L(e.group))}</span><span class="wr-lt">${esc(L(e.title)||'(제목 없음)')}</span><span class="wr-tools"><button type="button" data-odel="${j}" title="삭제">✕</button></span></div>`;
   const f = mount('script','wr-page', `${header('script')}<main class="mainw">
-    <div class="crumb"><span><a href="${back}" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}${isNew?'NEW':esc(String(L(c.name)||'').replace(/\s+/g,'-'))}\\WRITE\\</span>${wrLang()}</div>
+    <div class="crumb"><span><a href="${back}" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}CONSOLE\\${isNew?'NEW':esc(String(L(c.name)||'').replace(/\s+/g,'-'))}\\</span>${wrLang()}</div>
     <div class="wr">
-      <p class="wr-help">${isNew?'새 NPC':'NPC 수정'}. 지금 <b>${EDL==='ko'?'한국어':'English'}</b> 칸을 쓰고 있습니다. 흐린 글자는 다른 언어로 쓴 내용입니다.</p>
+      ${mgrNav(k)}
+      <details class="wr-info" ${isNew||W.infoOpen?'open':''}><summary class="wr-h">NPC 정보</summary>
+      <p class="wr-help">지금 <b>${EDL==='ko'?'한국어':'English'}</b> 칸을 쓰고 있습니다. 흐린 글자는 다른 언어로 쓴 내용입니다.</p>
       <input type="text" class="wr-title" data-w="name" value="${esc(g(c.name))}" placeholder="${esc(ph(c.name)||'NPC NAME')}" aria-label="NPC 이름">
       <div class="wr-row">${inp('role','역할')}${inp('place','장소')}${inp('source','출처 (예: DoL (vanilla) 0.5.13.8)')}${inp('edit','마지막 수정')}</div>
-      <h3 class="wr-h">프로필</h3><textarea class="wr-ta" data-w="profile" rows="8" placeholder="${esc(ph(c.profile))}">${esc(g(c.profile))}</textarea>
-      <h3 class="wr-h">스크립트 (${rows.length+c.events.length})</h3>
+      <h3 class="wr-h">프로필</h3><textarea class="wr-ta" data-w="profile" rows="8" placeholder="${esc(ph(c.profile))}">${esc(g(c.profile))}</textarea></details>
+      ${isNew?'<p class="wr-help" style="margin-top:12px">NPC를 먼저 저장하면 스크립트와 Q&A를 추가할 수 있습니다.</p>':`
+      <div class="cs-h"><h3 class="wr-h">스크립트 (${rows.length+c.events.length})</h3>${c.id?`<a class="lk" href="#write/${k}/new" data-wopen>+ 새 스크립트</a>`:''}</div>
       ${c.events.length?`<p class="wr-help">아래 ${c.events.length}편은 예전 형식입니다. 저장하면 한 편씩 따로 저장되고, 그다음부터 장면과 선택지를 나눠 쓸 수 있습니다.</p>${c.events.map(old).join('')}`:''}
-      ${rows.map(row).join('')}
-      <datalist id="wrGroups">${groups.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-      ${isNew||!c.id?'<p class="wr-help" style="margin-top:12px">NPC를 먼저 저장하면 스크립트와 Q&A를 추가할 수 있습니다.</p>':`<a class="lk wr-add" href="#write/${k}/new">+ 새 스크립트</a>
-      <h3 class="wr-h">Q&A (${qas.length})</h3>
+      ${order.map(group).join('')}
+      ${c.id?`<div class="cs-h"><h3 class="wr-h">Q&A (${qas.length})</h3><a class="lk" href="#write/${k}/qa-new" data-wopen>+ 새 Q&A</a></div>
       ${qas.map(qrow).join('')}
-      <datalist id="wrQGroups">${[...new Set(qas.map(r=>r.grp).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-      <a class="lk wr-add" href="#write/${k}/qa-new">+ 새 Q&A</a>`}
+      <datalist id="wrQGroups">${[...new Set(qas.map(r=>r.grp).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`:''}`}
     </div>
-    <div class="wr-bar"><span class="wr-msg" role="status"></span>${isNew?'':'<button type="button" class="lk" data-wdel>이 NPC 삭제</button>'}<button type="button" class="btn ghost" data-wcancel>취소</button><button type="button" class="btn" data-wsave>저장</button></div>
+    <div class="wr-bar">${n?`<span class="cs-sel">${n}편 선택</span>
+      <select data-cmv aria-label="묶음 옮기기"><option value="">묶음 옮기기</option>${order.map((x,gi)=>`<option value="${gi}">${esc(x)}</option>`).join('')}<option value="+">+ 새 묶음</option></select>
+      <button type="button" class="lk" data-cend="-1">맨 위로</button><button type="button" class="lk" data-cend="1">맨 아래로</button>
+      <button type="button" class="lk cs-del" data-cdel>삭제</button><button type="button" class="lk" data-cclr>선택 해제</button>`:''}
+      <span class="wr-msg" role="status"></span>${isNew||n?'':'<button type="button" class="lk" data-wdel>이 NPC 삭제</button>'}<button type="button" class="btn ghost" data-wcancel>취소</button><button type="button" class="btn" data-wsave>저장</button></div>
     </main>`);
   const msg = t => writeMsg(f,t);
   const redraw = () => { const y=window.scrollY; writeNpc(k).then(()=>window.scrollTo(0,y)); };
+  const setRows = a => { W.rows=a; redraw(); };
+  mgrNavBind(f, dirty);
+  const info=$('.wr-info',f); info.addEventListener('toggle',()=>{ W.infoOpen=info.open; $$('.wr-ta',f).forEach(growTA); });
   $$('.wr-ta',f).forEach(growTA);
   f.addEventListener('input', e => { const t=e.target, d=t.dataset;
     if(d.w) c[d.w]=LSet(c[d.w],EDL,t.value);
-    else if(d.rg!==undefined){ rows[+d.rg].grp=t.value.trim().toUpperCase(); }
     else if(d.qg!==undefined){ qas[+d.qg].grp=t.value.trim().toUpperCase(); }
     if(t.tagName==='TEXTAREA') growTA(t); });
   $$('[data-wl]',f).forEach(b=>b.onclick=()=>{ EDL=b.dataset.wl; redraw(); });
-  $$('[data-rm]',f).forEach(b=>b.onclick=()=>{ const j=+b.dataset.rm, t=j+(+b.dataset.d); if(t<0||t>=rows.length) return; [rows[j],rows[t]]=[rows[t],rows[j]]; redraw(); });
+  $$('[data-wopen]',f).forEach(a=>a.onclick=e=>{ if(dirty()){ e.preventDefault(); msg('먼저 저장하거나 취소하세요.'); } });
+  /* 스크립트: 선택 */
+  $$('[data-cc]',f).forEach(x=>x.onclick=e=>{ const id=x.dataset.cc, ids=byGroups(order,rows).map(r=>r.id);
+    if(e.shiftKey && W.last && ids.includes(W.last)){ const a=ids.indexOf(W.last), b=ids.indexOf(id); ids.slice(Math.min(a,b),Math.max(a,b)+1).forEach(v=>W.sel.add(v)); }
+    else x.checked?W.sel.add(id):W.sel.delete(id);
+    W.last=id; redraw(); });
+  $$('[data-cga]',f).forEach(x=>x.onclick=()=>{ rows.filter(r=>r.grp===order[+x.dataset.cga]).forEach(r=>x.checked?W.sel.add(r.id):W.sel.delete(r.id)); redraw(); });
+  $('[data-cclr]',f)?.addEventListener('click',()=>{ W.sel.clear(); redraw(); });
+  /* 스크립트: 순서 */
+  $$('[data-rm]',f).forEach(b=>b.onclick=()=>{ const j=rows.findIndex(r=>r.id===b.dataset.rm), d=+b.dataset.d; let t=j+d; while(t>=0&&t<rows.length&&rows[t].grp!==rows[j].grp) t+=d; if(t<0||t>=rows.length) return; const a=rows.slice(); [a[j],a[t]]=[a[t],a[j]]; setRows(a); });
+  $$('[data-cgm]',f).forEach(b=>b.onclick=()=>{ const j=+b.dataset.cgm, t=j+(+b.dataset.d); if(t<0||t>=order.length) return; const o=order.slice(); [o[j],o[t]]=[o[t],o[j]]; W.ren=null; setRows(byGroups(o,rows)); });
+  $$('[data-cend]',f).forEach(b=>b.onclick=()=>{ const top=b.dataset.cend==='-1'; setRows(order.flatMap(x=>{ const rs=rows.filter(r=>r.grp===x), s=rs.filter(r=>W.sel.has(r.id)), o=rs.filter(r=>!W.sel.has(r.id)); return top?[...s,...o]:[...o,...s]; })); });
+  $('[data-cmv]',f)?.addEventListener('change',e=>{ const v=e.target.value; if(v==='') return; let to;
+    if(v==='+'){ to='NEW'; let s=2; while(order.includes(to)) to='NEW '+(s++); W.ren=to; } else to=order[+v];
+    const s=rows.filter(r=>W.sel.has(r.id)), o=rows.filter(r=>!W.sel.has(r.id)); s.forEach(r=>r.grp=to);
+    const o2=grpOrder(o); if(!o2.includes(to)) o2.push(to); setRows(byGroups(o2,[...o,...s])); });
+  /* 묶음 이름 */
+  $$('[data-cgr]',f).forEach(b=>b.onclick=()=>{ W.ren=order[+b.dataset.cgr]; redraw(); setTimeout(()=>{ const x=$('[data-cgn]'); if(x){ x.focus(); x.select(); } },0); });
+  const rename=()=>{ const v=String($('[data-cgn]',f)?.value||'').trim().toUpperCase(), from=W.ren; if(!v){ msg('묶음 이름을 입력하세요.'); return; }
+    rows.forEach(r=>{ if(r.grp===from) r.grp=v; }); W.ren=null; setRows(byGroups(grpOrder(rows),rows)); };
+  $('[data-cgok]',f)?.addEventListener('click',rename);
+  $('[data-cgno]',f)?.addEventListener('click',()=>{ W.ren=null; redraw(); });
+  $('[data-cgn]',f)?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); rename(); } if(e.key==='Escape'){ W.ren=null; redraw(); } });
+  /* 스크립트: 삭제 (바로 지움) */
+  $('[data-cdel]',f)?.addEventListener('click',async e=>{ if(!twoClick(e.currentTarget,`한 번 더 누르면 ${n}편 삭제 (다른 NPC에서도 지워짐)`)) return;
+    const was=dirty(); let done=0; const p=rows.filter(r=>W.sel.has(r.id));
+    try { for(const r of p){ await api.deleteScript(auth.pw, r.id); done++; } } catch(x){ msg(x.message); }
+    const gone=new Set(p.slice(0,done).map(r=>r.id)); W.rows=rows.filter(r=>!gone.has(r.id)); W.sel.clear();
+    if(!was) W.base=mgrSig(W); SCR.idx=null; SCR.counts=null; if(c.id) scrDrop(c.id); redraw(); });
+  /* Q&A */
   $$('[data-qm]',f).forEach(b=>b.onclick=()=>{ const j=+b.dataset.qm, t=j+(+b.dataset.d); if(t<0||t>=qas.length) return; [qas[j],qas[t]]=[qas[t],qas[j]]; redraw(); });
   $$('[data-qdel]',f).forEach(b=>b.onclick=async()=>{ if(!twoClick(b,'한 번 더 누르면 삭제')) return; const r=qas[+b.dataset.qdel];
     try { await api.deleteQa(auth.pw, r.id); qas.splice(+b.dataset.qdel,1); W.qorder=qas.map(r=>r.id+'|'+r.grp).join(','); qaDrop(c.id); redraw(); } catch(x){ msg(x.message); } });
   $$('[data-odel]',f).forEach(b=>b.onclick=()=>{ if(!twoClick(b,'한 번 더')) return; c.events.splice(+b.dataset.odel,1); redraw(); });
-  $$('[data-rdel]',f).forEach(b=>b.onclick=async()=>{ if(!twoClick(b,'한 번 더 누르면 삭제')) return; const r=rows[+b.dataset.rdel];
-    try { await api.deleteScript(auth.pw, r.id); rows.splice(+b.dataset.rdel,1); W.order=rows.map(r=>r.id+'|'+r.grp).join(','); scrDrop(c.id); redraw(); } catch(x){ msg(x.message); } });
   const leave = to => { writeWork=null; location.hash=to; };
-  $('[data-wcancel]',f).onclick=()=>leave(back);
-  $('[data-wback]',f).onclick=e=>{ e.preventDefault(); leave(back); };
+  $('[data-wcancel]',f).onclick=()=>{ if(isNew){ leave(back); return; } writeWork=null; redraw(); };
+  $('[data-wback]',f).onclick=e=>{ e.preventDefault(); if(dirty() && !twoClick(e.currentTarget,'저장 안 한 변경 버리기')) return; leave(back); };
   $('[data-wdel]',f)?.addEventListener('click',async e=>{ if(!twoClick(e.currentTarget,'한 번 더 누르면 NPC와 스크립트 모두 삭제')) return;
     const l=clone(npcsRaw()); const gone=l.splice(k,1)[0]; const old=S.npcs; S.npcs=l;
-    try { if(gone?.id) await api.deleteNpcScripts(auth.pw, gone.id); await saveSettings(); if(gone?.id){ scrDrop(gone.id); qaDrop(gone.id); } scriptSel=Math.max(0,k-1); leave('#'+viewNow); } catch(x){ S.npcs=old; msg(x.message); } });
-  $('[data-wsave]',f).onclick=async e=>{ if(!String(L(c.name)||'').trim()){ msg('NPC 이름을 입력하세요.'); return; }
+    try { if(gone?.id) await api.deleteNpcScripts(auth.pw, gone.id); await saveSettings(); if(gone?.id){ scrDrop(gone.id); qaDrop(gone.id); } scriptSel=Math.max(0,k-1); leave('#write/'+(l.length?scriptSel:'new')); } catch(x){ S.npcs=old; msg(x.message); } });
+  $('[data-wsave]',f).onclick=async e=>{ if(!String(L(c.name)||'').trim()){ W.infoOpen=true; info.open=true; msg('NPC 이름을 입력하세요.'); return; }
     const btn=e.currentTarget; btn.disabled=true; msg('저장 중…');
     try {
       if(!c.id) c.id=newNpcId();
+      const rows=W.rows||[];
       /* 예전 형식 사건을 한 편씩 따로 저장 */
-      if(c.events.length){ const base=rows.length; for(let j=0;j<c.events.length;j++){ const r=legacyRow(c.id, c.events[j], base+j+1); r.find=findText(r, L(c.name)); r.id=await api.saveScript(auth.pw, r); rows.push({id:r.id, npc:c.id, grp:r.grp, ord:r.ord, head:r.head, links:[]}); } c.events=[]; }
-      const ord=rows.map(r=>r.id+'|'+r.grp).join(','); if(ord!==W.order && rows.length){ await api.orderScripts(auth.pw, rows.map(r=>r.id), rows.map(r=>r.grp||'EVENTS')); W.order=ord; }
+      if(c.events.length){ const base=rows.length; for(let j=0;j<c.events.length;j++){ const r=legacyRow(c.id, c.events[j], base+j+1); r.find=findText(r, L(c.name)); r.id=await api.saveScript(auth.pw, r); const g=String(r.grp||'EVENTS').toUpperCase(); rows.push({id:r.id, _id:r.id, title:r.head?.title, base:g, grp:g, group:g, _ord:r.ord||0}); } c.events=[]; W.rows=rows; SCR.idx=null; }
+      /* 묶음·순서는 스크립트를 고치지 않고 이 NPC의 보기 설정으로 저장 (다른 NPC 쪽은 그대로) */
+      { const gm={}, so={}, go=grpOrder(rows); rows.forEach(r=>{ if(r.grp!==r.base) gm[r.id]=r.grp; });
+        go.forEach(x=>{ const rs=rows.filter(r=>r.grp===x), cur=rs.map(r=>r.id), def=rs.slice().sort((a,b)=>a._ord-b._ord).map(r=>r.id); if(cur.join()!==def.join()) so[x]=cur; });
+        if(Object.keys(gm).length) c.gmap=gm; else delete c.gmap; if(Object.keys(so).length) c.sorder=so; else delete c.sorder; if(go.length) c.gorder=go; else delete c.gorder; }
       const qo=qas.map(r=>r.id+'|'+r.grp).join(','); if(qo!==W.qorder && qas.length){ await api.orderQa(auth.pw, qas.map(r=>r.id), qas.map(r=>r.grp||'')); W.qorder=qo; qaDrop(c.id); }
       const l=clone(npcsRaw()); let at=k; const save={...c}; delete save.events; if(isNew){ l.push(save); at=l.length-1; } else l[k]=save;
       const old=S.npcs; S.npcs=l; try { await saveSettings(); } catch(x){ S.npcs=old; throw x; }
-      scrDrop(c.id); scriptSel=at; scriptEv=0; msg('저장했습니다.');
+      scrDrop(c.id); scriptSel=at; scriptEv=0; W.base=mgrSig(W);
       if(isNew){ writeWork=null; location.hash='#write/'+at; } else redraw();
+      setTimeout(()=>writeMsg(document,'저장했습니다.'),60);
     } catch(x){ msg(x.message); } finally { btn.disabled=false; } };
 }
 

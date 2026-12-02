@@ -1250,17 +1250,19 @@ const OTHER_G = 'OTHER SCENES';
 const placeKey = v => String(v||'').startsWith('place:');
 const placeName = k => String(k||'').replace(/^place:/,'').replace(/_/g,' ').toUpperCase();
 /* 묶음 순서: 변환기 순서(gord) → 큰 묶음 → 이름. OTHER SCENES는 맨 끝 */
-const foldGroups = evs => { const cc={}, go={}; evs.forEach(e=>{ cc[e.group]=(cc[e.group]||0)+1; const g=+e._gord; if(!isNaN(g)&&e._gord!==''&&e._gord!=null) go[e.group]=Math.min(go[e.group]??1e9,g); });
-  return evs.sort((a,b)=>(a.group===OTHER_G)-(b.group===OTHER_G) || (go[a.group]??1e9)-(go[b.group]??1e9) || cc[b.group]-cc[a.group] || (a.group<b.group?-1:a.group>b.group?1:0) || (a._ord||0)-(b._ord||0)); };
-let scriptWho = 'all';   /* NPC로 보기 필터: all · app(나오는 것만) · ment(mentioned만) */
+const foldGroups = (evs, n) => { const cc={}, go={}, GO=n?.gorder||[], SO=n?.sorder||{}, oi=g=>{ const i=GO.indexOf(g); return i<0?1e9:i; }, si=e=>{ const l=SO[e.group]; if(!l) return 1e9; const i=l.indexOf(e._id); return i<0?1e9:i; }; evs.forEach(e=>{ cc[e.group]=(cc[e.group]||0)+1; const g=+e._gord; if(!isNaN(g)&&e._gord!==''&&e._gord!=null) go[e.group]=Math.min(go[e.group]??1e9,g); });
+  return evs.sort((a,b)=>oi(a.group)-oi(b.group) || (a.group===OTHER_G)-(b.group===OTHER_G) || (go[a.group]??1e9)-(go[b.group]??1e9) || cc[b.group]-cc[a.group] || (a.group<b.group?-1:a.group>b.group?1:0) || si(a)-si(b) || (a._ord||0)-(b._ord||0)); };
+let scriptWho = 'all';
+let scriptFil = '';   /* find 옆 filter: c:등장인물 · p:장소키 · e(event) */   /* NPC로 보기 필터: all · app(나오는 것만) · ment(mentioned만) */
 const low = v => String(v||'').trim().toLowerCase();
 const nameKeys = n => [L(n.name,'en'),L(n.name,'ko')].map(v=>String(v||'').trim().toLowerCase()).filter(Boolean);
 /* 묶음·순서가 NPC마다 다를 때: "Bailey=ORPHANAGE | Eden=CABIN LIFE" 에서 이 NPC 것만 */
 const perNpc = (v, ks) => { v=String(v??''); if(!v.includes('=')) return v; for(const p of v.split('|')){ const i=p.indexOf('='); if(i>0 && ks.includes(low(p.slice(0,i)))) return p.slice(i+1).trim(); } return ''; };
 const grpShow = v => { v=String(v??''); return v.includes('=') ? v.split('|')[0].replace(/^[^=]*=/,'').trim() : v; };
 const idxForNpc = n => { const ks=nameKeys(n), out=[];
-  (SCR.idx||[]).forEach(r0=>{ const r={...r0, grp:perNpc(r0.grp,ks), gord:perNpc(r0.gord,ks)}; const app=(n.id&&r.npc===n.id) || (r.chars||[]).some(c=>ks.includes(low(c))), men=!app && (r.ment||[]).some(c=>ks.includes(low(c)));
+  (SCR.idx||[]).forEach(r0=>{ const r={...r0, grp:(n.gmap&&n.gmap[r0.id])||perNpc(r0.grp,ks), gord:perNpc(r0.gord,ks)}; const app=(n.id&&r.npc===n.id) || (r.chars||[]).some(c=>ks.includes(low(c))), men=!app && (r.ment||[]).some(c=>ks.includes(low(c)));
     if(!app && !men) return; if(scriptWho==='app' && !app) return; if(scriptWho==='ment' && !men) return;
+    if(scriptFil){ const t=scriptFil[0], v=scriptFil.slice(2); if(t==='c' && !(r.chars||[]).some(x=>low(x)===v)) return; if(t==='p' && r.npc!==v) return; if(t==='e' && !r.ev) return; }
     const ev=rowEv(r); if(men) ev._ment=1; if(r.ev) ev._ev=1; if(!r.grp && r.lead && !ks.includes(low(r.lead))) ev._lead=String(r.lead).toUpperCase(); out.push(ev); });
   return out; };
 /* 목록에 붙는 작은 표시: (주요 NPC) · mentioned */
@@ -1272,7 +1274,7 @@ const scrRerender = () => { const r=location.hash.replace(/^#\/?/,'').split('/')
 function scrNeed(key, fn){ if(SCR.busy[key]) return; SCR.busy[key]=1; Promise.resolve().then(fn).catch(e=>console.error('scripts', e)).finally(()=>{ delete SCR.busy[key]; scrRerender(); }); }
 const scrDrop = npc => { delete SCR.list[npc]; SCR.counts=null; SCR.idx=null; SCR.find={}; SCR.from={}; Object.keys(SCR.full).forEach(id=>{ if(SCR.full[id].npc===npc) delete SCR.full[id]; }); };
 const rowEv = r => ({...loc(r.head||{title:r.title, chars:r.chars||[], lead:r.lead, where:r.where}), ...(SCR.full[r.id]?loc(SCR.full[r.id].head||{}):{}), group:String(r.grp||(placeKey(r.npc)?OTHER_G:'EVENTS')).toUpperCase(), _id:r.id, _ord:r.ord, _gord:r.gord});
-const npcs = () => { const raw=npcsRaw(); return loc(raw).map((n,i)=>{ const id=raw[i].id||'', legacy=(n.events||[]).map(e=>({...e,_legacy:1})), rows=SCR.idx?foldGroups(idxForNpc(raw[i])):[];
+const npcs = () => { const raw=npcsRaw(); return loc(raw).map((n,i)=>{ const id=raw[i].id||'', legacy=(n.events||[]).map(e=>({...e,_legacy:1})), rows=SCR.idx?foldGroups(idxForNpc(raw[i]), raw[i]):[];
   return {...n, id, events:[...legacy, ...rows], _loaded:!!SCR.idx, _count:legacy.length+rows.length}; }); };
 const evId = k => 'E'+pad(k+1);
 const isWritten = n => !!(String(n.profile||'').trim() || (n.events||[]).length || n._count);
@@ -1440,7 +1442,7 @@ const QA = {counts:null, list:{}, find:{}, busy:{}};
 let qaEv = 0, qaQ = '', viewNow = 'script';
 function qaNeed(key, fn){ if(QA.busy[key]) return; QA.busy[key]=1; Promise.resolve().then(fn).catch(e=>console.error('qa', e)).finally(()=>{ delete QA.busy[key]; scrRerender(); }); }
 const qaDrop = npc => { delete QA.list[npc]; QA.counts=null; QA.find={}; };
-const qaItem = r => { const h=loc(r.head||{}), b=loc(r.body||{}); return {_id:r.id, group:String(r.grp||'Q&A').toUpperCase(), tags:h.tags||[], steps:(b.steps||[]).filter(x=>String(x.q||'').trim()||String(x.a||'').trim())}; };
+const qaItem = r => { const h=loc(r.head||{}), b=loc(r.body||{}); return {_id:r.id, group:String(r.grp||'Q&A').toUpperCase(), tags:h.tags||[], date:String(h.date||''), credit:String(h.credit||''), steps:(b.steps||[]).filter(x=>String(x.q||'').trim()||String(x.a||'').trim())}; };
 const qaNpcs = () => { const raw=npcsRaw(); return loc(raw).map((n,i)=>{ const id=raw[i].id||'', rows=id?QA.list[id]:null; return {...n, id, qas:(rows||[]).map(qaItem), _loaded:!id||!!rows, _count:rows?rows.length:(QA.counts?.[id]||0)}; }); };
 const qaId = k => 'Q'+pad(k+1);
 const qaGroups = n => { const g=[]; (n.qas||[]).forEach((e,k)=>{ let x=g.find(y=>y.name===e.group); if(!x){ x={name:e.group, items:[]}; g.push(x); } x.items.push({...e, id:qaId(k), k}); }); return g; };
@@ -1459,8 +1461,10 @@ async function goQa(qid){
 }
 /* 본문: 질문 → 답, 이어지는 질문은 차례대로 */
 const qaTags = e => e.tags.length ? `<div class="qa-tags"><span>${esc(T('TAGS'))}</span>${e.tags.map(t=>`<button type="button" class="lk" data-qtag="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
-const qaDoc = e => qaTags(e) + (e.steps.length ? e.steps.map((x,i)=>`<div class="qa-step"><div class="qa-q"><span>Q${e.steps.length>1?i+1:''}</span><div>${fmt(x.q)}</div></div><div class="qa-a"><span>A</span><div>${String(x.a||'').trim()?blocksHTML(x.a,'b'):'<p class="ph-t">[not written]</p>'}</div></div></div>`).join('') : '<p class="ph-t">[not written]</p>');
+const qaMeta = e => [e.date, e.credit?'Credit: '+e.credit:''].filter(Boolean).join(' · ');
+const qaDoc = e => (qaMeta(e)?`<div class="qa-meta" style="color:var(--muted);margin-bottom:6px">${esc(qaMeta(e))}</div>`:'') + qaTags(e) + (e.steps.length ? e.steps.map((x,i)=>`<div class="qa-step"><div class="qa-q"><span>Q${e.steps.length>1?i+1:''}</span><div>${fmt(x.q)}</div></div><div class="qa-a"><span>A</span><div>${String(x.a||'').trim()?blocksHTML(x.a,'b'):'<p class="ph-t">[not written]</p>'}</div></div></div>`).join('') : '<p class="ph-t">[not written]</p>');
 function qaLines(e){ const L=[];
+  if(qaMeta(e)) L.push({t:qaMeta(e), g:1});
   if(e.tags.length){ L.push({t:T('TAGS')+' '+e.tags.join(', '), g:1}); L.push({t:''}); }
   e.steps.forEach((x,i)=>{ const qn=('Q'+(e.steps.length>1?i+1:'')).padEnd(5,' ');
     String(x.q||'').split('\n').forEach((l,j)=>L.push({t:(j?'     ':qn)+l}));
@@ -1473,8 +1477,8 @@ function relHTML(){ return ''; }
 const lineHTML = l => { const s=String(l.t); if(l.pl) return `<button type="button" class="pl-ln${l.seen?' seen':''}" data-pl="${esc(l.pl)}">${esc(s)}</button>`; if(l.gos) return `<button type="button" class="pl-ln" data-gos="${esc(l.gos)}">${esc(s)}</button>`; if(l.href) return `<a href="${esc(l.href)}" style="text-decoration:underline">${esc(s)}</a>`; if(l.link) return `<span style="text-decoration:underline">${esc(s)}</span>`;
   if(!s.trim()) return '&nbsp;'; const g=s.trim().startsWith('[')||l.g; return `<span style="white-space:pre-wrap;${l.b?'font-weight:600;letter-spacing:.1em;color:var(--ink);':g?'color:var(--muted);':''}">${g?esc(s):l.r?rich(s):fmt(s)}</span>`; };
 
-pages.script = id => scriptPage('script', id);
-pages.qa = id => scriptPage('qa', id);
+pages.script = id => auth ? scriptPage('script', id) : toLogin();
+pages.qa = id => auth ? scriptPage('qa', id) : toLogin();
 /* 스크립트와 Q&A는 별개 페이지. 같은 형식(C·D)을 쓰고, view 선택으로 같은 NPC의 다른 쪽으로 넘어감 */
 function scriptPage(mode, id){
   const qa=mode==='qa'; viewNow=mode;
@@ -1494,20 +1498,21 @@ function scriptPage(mode, id){
   const whoSw = qa || by!=='npc' ? '' : `<label class="fmt-sw"><span>show:</span><span class="fmt-sel"><select data-whosel aria-label="Show"><option value="all" ${scriptWho==='all'?'selected':''}>all</option><option value="app" ${scriptWho==='app'?'selected':''}>appears</option><option value="ment" ${scriptWho==='ment'?'selected':''}>mentioned</option></select></span></label>`;
   const vw = `<label class="fmt-sw"><span>view:</span><span class="fmt-sel"><select data-viewsel aria-label="View"><option value="script" ${qa?'':'selected'}>${esc(T('scripts'))}</option><option value="qa" ${qa?'selected':''}>${esc(T('Q&A'))}</option></select></span></label>`;
   const nidSel = scriptSel>=0 && npcsRaw()[scriptSel]?.id;
-  const ed = isAdmin() ? `<span style="display:inline-flex;gap:12px"><a class="mk" href="#write/new">[+ new NPC]</a><a class="mk" href="#write/bulk">[bulk paste]</a>${scriptSel>=0&&(qa||by==='npc')?`<a class="mk" href="#write/${scriptSel}">[write]</a>`:''}${qa&&nidSel?`<a class="mk" href="#write/${scriptSel}/qa-new">[+ Q&amp;A]</a>`:''}<button class="mk" data-act="edit-script">[settings]</button></span>` : '';
+  const ed = isAdmin() ? `<span style="display:inline-flex;gap:12px"><a class="mk" href="#write/${scriptSel>=0&&(qa||by==='npc')?scriptSel:''}">[console]</a><button class="mk" data-act="edit-script">[settings]</button></span>` : '';
   const body = qa ? (f0==='terminal' ? scriptC(list,true) : qaB(list)) : f0==='terminal' ? scriptC(list) : scriptB(list);
   const re = () => pages[mode](location.hash.split('/')[1]);
   const f = mount('script','', `${header('script')}<main class="mainw">
-    <div class="crumb"><span><a href="${scriptSel>=0&&f0==='terminal'?'#'+mode:'#'}">← back</a>&nbsp;&nbsp;&nbsp;${body.path.replace(P_SCRIPTS,()=>TT(P_SCRIPTS)).replace(P_QA,()=>TT(P_QA))}</span><span style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px">${ed}${vw}<span>${body.note}</span></span></div>
+    <div class="crumb"><span><a href="${scriptSel>=0&&f0==='terminal'?'#'+mode:'#'}">← back</a>&nbsp;&nbsp;&nbsp;${body.path.replace(P_SCRIPTS,()=>TT(P_SCRIPTS)).replace(P_QA,()=>TT(P_QA))}</span><span style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px">${ed}${f0==='terminal'?vw:''}<span>${body.note}</span></span></div>
     ${body.html}</main>${footer(txt('script-ft'), txt('office'))}`);
   $('[data-fmtsel]',f)?.addEventListener('change',e=>{ scriptFmt=e.target.value; try { localStorage.setItem('domus-script-format',scriptFmt); } catch(e){} if(scriptSel<0) scriptSel=0; re(); });
   $('[data-bysel]',f)?.addEventListener('change',e=>{ scriptBy=e.target.value; try { localStorage.setItem('domus-script-by',scriptBy); } catch(x){} scriptSel=0; scriptEv=0; if(location.hash==='#script/0'||location.hash==='#script') re(); else location.hash='#script/0'; });
   $('[data-whosel]',f)?.addEventListener('change',e=>{ scriptWho=e.target.value; scriptEv=0; re(); });
+  $('[data-filsel]',f)?.addEventListener('change',e=>{ scriptFil=e.target.value; scriptEv=0; re(); });
   $('[data-pronpc]',f)?.addEventListener('change',e=>{ pronSet('pc',e.target.value); re(); });
   $('[data-pronnpc]',f)?.addEventListener('change',e=>{ pronSet('npc',e.target.value); re(); });
   $('[data-viewsel]',f)?.addEventListener('change',e=>{ location.hash='#'+e.target.value+(scriptSel>=0?'/'+scriptSel:''); });
   $('[data-act=edit-script]',f)?.addEventListener('click', ()=>editScriptSettings());
-  $$('[data-npc]',f).forEach(b=>b.onclick=()=>{ const k=+b.dataset.npc; scriptSel=k; scriptEv=0; qaEv=0; if(location.hash==='#'+mode+'/'+k) pages[mode](k); else location.hash='#'+mode+'/'+k; });
+  $$('[data-npc]',f).forEach(b=>b.onclick=()=>{ const k=+b.dataset.npc; scriptSel=k; scriptEv=0; qaEv=0; scriptFil=''; if(location.hash==='#'+mode+'/'+k) pages[mode](k); else location.hash='#'+mode+'/'+k; });
   $$('[data-ev]',f).forEach(b=>b.onclick=()=>{ scriptEv=+b.dataset.ev; scriptQ=''; pages.script(scriptSel); });
   $$('[data-qe]',f).forEach(b=>b.onclick=()=>{ qaEv=+b.dataset.qe; qaQ=''; pages.qa(scriptSel); });
   $$('[data-goto]',f).forEach(b=>b.onclick=()=>{ const k=+b.dataset.goto.slice(1)-1; scriptEv=k+1; pages.script(scriptSel); });
@@ -1522,9 +1527,16 @@ function scriptPage(mode, id){
   body.bind && body.bind(f);
 }
 
+/* find 옆 filter 칸: 지금 NPC의 스크립트에 나오는 등장인물 · 장소 · event */
+const filSel = () => { const n=npcsRaw()[scriptSel]; if(!n || byNow()!=='npc' || !SCR.idx) return ''; const ks=nameKeys(n), cast=new Map(), pl=new Map(); let ev=false;
+  SCR.idx.forEach(r=>{ const app=(n.id&&r.npc===n.id)||(r.chars||[]).some(c=>ks.includes(low(c))), men=!app&&(r.ment||[]).some(c=>ks.includes(low(c))); if(!app&&!men) return;
+    (r.chars||[]).forEach(c=>{ const k=low(c); if(k&&!ks.includes(k)&&!cast.has(k)) cast.set(k,String(c).trim()); }); if(placeKey(r.npc)) pl.set(r.npc, placeName(r.npc)); if(r.ev) ev=true; });
+  const o=(v,t)=>`<option value="${esc(v)}" ${v===scriptFil?'selected':''}>${esc(t)}</option>`, srt=m=>[...m.entries()].sort((a,b)=>a[1]<b[1]?-1:1);
+  return `<label style="display:flex;align-items:center;gap:8px"><span>filter:</span><span class="fmt-sel"><select data-filsel aria-label="Filter">${o('','all')}${cast.size?`<optgroup label="cast">${srt(cast).map(([k,t])=>o('c:'+k,t)).join('')}</optgroup>`:''}${pl.size?`<optgroup label="place">${srt(pl).map(([k,t])=>o('p:'+k,t)).join('')}</optgroup>`:''}${ev?o('e','event'):''}</select></span></label>`; };
 /* explorer 둘째 줄: by · show · pronoun */
-const scrOpts = () => { const by=byNow(), sel=(k,lab,opts,v)=>`<label class="fmt-sw"><span>${lab}:</span><span class="fmt-sel"><select data-${k} aria-label="${lab}">${opts.map(([x,t])=>`<option value="${x}" ${x===v?'selected':''}>${esc(t)}</option>`).join('')}</select></span></label>`;
-  return sel('bysel','by',[['npc','NPC'],['place','PLACE']],by) + (by==='npc'?sel('whosel','show',[['all','all'],['app','appears'],['ment','mentioned']],scriptWho):'') + sel('pronpc','you',PRON_OPTS,pronNow('pc')) + sel('pronnpc','npc',PRON_OPTS,pronNow('npc')); };
+const scrOpts = qa => { const by=byNow(), sel=(k,lab,opts,v)=>`<label class="fmt-sw"><span>${lab}:</span><span class="fmt-sel"><select data-${k} aria-label="${lab}">${opts.map(([x,t])=>`<option value="${x}" ${x===v?'selected':''}>${esc(t)}</option>`).join('')}</select></span></label>`;
+  const vw=sel('viewsel','view',[['script',T('scripts')],['qa',T('Q&A')]],qa?'qa':'script'); if(qa) return vw + sel('pronpc','you',PRON_OPTS,pronNow('pc')) + sel('pronnpc','npc',PRON_OPTS,pronNow('npc'));
+  return vw + sel('bysel','by',[['npc','NPC'],['place','PLACE']],by) + (by==='npc'?sel('whosel','show',[['all','all'],['app','appears'],['ment','mentioned']],scriptWho):'') + sel('pronpc','you',PRON_OPTS,pronNow('pc')) + sel('pronnpc','npc',PRON_OPTS,pronNow('npc')); };
 const PRON_OPTS = [['both','he/she'],['he','he'],['she','she'],['they','they']];
 /* 07 · viewer: 왼쪽 목록 + 줄 번호가 붙은 본문 한 장 */
 function scriptV(list){
@@ -1605,7 +1617,7 @@ function scriptB(list){
     results=`<div class="b-head"><span>${r.loading&&!r.hits.length?esc(T('loading…')):TT('{n} HITS',{n:r.hits.length})}</span><span><button class="lk" data-clear style="text-decoration:underline">close search</button></span></div><div class="b-scroll" style="max-height:640px">${r.hits.map(h=>`<button class="b-res" ${h.sid?`data-gos="${esc(h.sid)}"`:`data-hit="${h.k}:${h.j}"`}><span style="font-weight:600">${esc(String(h.group||'').toUpperCase())}</span><span class="b-hide" style="color:var(--muted)">${pad(h.k+1,3)} ${esc(h.name)}</span><span>${fmt(h.title)}${h.summary?` <span style="color:var(--muted)">${esc(h.summary)}</span>`:''}</span></button>`).join('')}</div>`; }
   return { path:`\\\\DOMUS\\RECORDS\\SCRIPTS\\${esc(String(c.name).replace(/\s+/g,'-'))}\\${cur?esc(curG.name.replace(/\s+/g,'-')):'PROFILE'}\\`, note:TT('explorer · {n} entries',{n:pad(list.length)}), html:`<div style="padding-top:clamp(48px,7vw,96px)"><section class="b-win" data-img="s-panel" aria-label="Script explorer">
     <div class="b-bar"><span>${esc(T(scriptQ?'RCS SCRIPT EXPLORER — SEARCH':'RCS SCRIPT EXPLORER'))}</span><span>${esc(c.name)} › ${where}</span><span>READ ONLY</span></div>
-    <form class="b-tool" id="bFind"><label style="display:flex;align-items:center;gap:8px;flex:1 1 260px"><span>find:</span><input type="search" class="b-in" id="bQ" value="${esc(scriptQ)}" aria-label="Search all entries"></label><span class="mute">in: all entries ↵</span></form>
+    <form class="b-tool" id="bFind"><label style="display:flex;align-items:center;gap:8px;flex:1 1 260px"><span>find:</span><input type="search" class="b-in" id="bQ" value="${esc(scriptQ)}" aria-label="Search all entries"></label>${filSel()}<span class="mute">in: all entries ↵</span></form>
     <div class="b-tool b-opt">${scrOpts()}</div>
     ${scriptQ?results:`<div class="b-panes">
       <div class="b-pane"><div class="b-head"><span>ENTRIES</span><span>${pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div></div>
@@ -1638,6 +1650,7 @@ function qaB(list){
   return { path:`${P_QA}${esc(String(c.name).replace(/\s+/g,'-'))}\\${cur?esc(curG.name.replace(/\s+/g,'-'))+'\\':''}`, note:TT('Q&A · {n} entries',{n:pad(list.length)}), html:`<div style="padding-top:clamp(48px,7vw,96px)"><section class="b-win" data-img="s-panel" aria-label="Q&amp;A explorer">
     <div class="b-bar"><span>${esc(T(qaQ?'RCS Q&A EXPLORER — SEARCH':'RCS Q&A EXPLORER'))}</span><span>${esc(c.name)} › ${where}</span><span>READ ONLY</span></div>
     <form class="b-tool" id="bFind"><label style="display:flex;align-items:center;gap:8px;flex:1 1 260px"><span>find:</span><input type="search" class="b-in" id="bQ" value="${esc(qaQ)}" aria-label="${esc(T('find in all Q&A'))}"></label><span class="mute">in: all entries ↵</span></form>
+    <div class="b-tool b-opt">${scrOpts(true)}</div>
     ${qaQ?results:`<div class="b-panes">
       <div class="b-pane"><div class="b-head"><span>ENTRIES</span><span>${pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div></div>
       <div class="b-pane"><div class="b-head"><span>${cur?esc(curG.name):''}</span><span>${cur?pad(curG.items.length):''}</span></div><div class="b-scroll">${qList}</div></div>
