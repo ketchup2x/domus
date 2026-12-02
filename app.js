@@ -14,8 +14,12 @@ const FONTS = {
   'Garamond':null, 'EB Garamond':'ital,wght@0,400;0,700;1,400', 'Libre Baskerville':'ital,wght@0,400;0,700;1,400', 'Playfair Display':'wght@400;700',
   'La Belle Aurore':'', 'Rock Salt':'', 'Homemade Apple':'', 'Reenie Beanie':'', 'Nothing You Could Do':'',
   'Arial':null, 'Helvetica':null, 'Georgia':null, 'Times New Roman':null, 'Courier New':null,
-  'IBM Plex Sans KR':'wght@400;600', 'Nanum Gothic Coding':'wght@400;700', 'Nanum Myeongjo':'wght@400;700', 'Nanum Pen Script':'', 'Gowun Dodum':'', 'Gaegu':'wght@400;700'
+  'IBM Plex Sans KR':'wght@400;600', 'Nanum Gothic Coding':'wght@400;700', 'Nanum Myeongjo':'wght@400;700', 'Nanum Pen Script':'', 'Gowun Dodum':'', 'Gaegu':'wght@400;700',
+  'Noto Sans KR':'wght@400;700', 'Noto Serif KR':'wght@400;700', 'Nanum Gothic':'wght@400;700', 'Gothic A1':'wght@400;700', 'Gowun Batang':'wght@400;700', 'Hahmlet':'wght@400;700',
+  'Song Myung':'', 'Do Hyeon':'', 'Jua':'', 'Sunflower':'wght@300;500;700', 'Nanum Brush Script':'', 'Hi Melody':'', 'Gamja Flower':'', 'Yeon Sung':''
 };
+/* 한국어 글꼴로 고를 수 있는 것 (한글이 있는 글꼴만) */
+const KO_FONTS = ['Pretendard Variable','IBM Plex Sans KR','Noto Sans KR','Nanum Gothic','Gothic A1','Gowun Dodum','Sunflower','Nanum Gothic Coding','Noto Serif KR','Nanum Myeongjo','Gowun Batang','Hahmlet','Song Myung','Do Hyeon','Jua','Nanum Pen Script','Nanum Brush Script','Gaegu','Hi Melody','Gamja Flower','Yeon Sung'];
 /* 한글이 나올 때 대신 쓰는 글꼴(영문 글꼴에 한글이 없으므로). 구글 폰트가 한글이 있는 페이지에서만 내려받음 */
 const KR = {'f-mono':'Pretendard Variable','f-type':'Pretendard Variable','f-hand':'Nanum Pen Script','f-narrow':'Pretendard Variable','f-form':'Pretendard Variable','f-read':'Pretendard Variable','f-title':'Nanum Myeongjo'};
 /* 디자인 변수: [키, 종류, 이름, 기본값, (크기 단위, 최소, 최대, 간격)] */
@@ -445,11 +449,13 @@ function D(){ S.design = S.design || {}; S.design.vars = S.design.vars || {}; S.
 const VDEF = k => VARS.find(v=>v[0]===k)[3];
 const varOf = (pg,k) => { const v=D().vars; return v[pg]?.[k] ?? v.common?.[k] ?? PAGE_DEFAULTS[pg]?.[k] ?? VDEF(k); };
 const IMG = k => safeSrc(D().images[k]);
-function fontStack(name, role){ if(!(name in FONTS)) name=VDEF(role); return `'${name}','${KR[role]||'IBM Plex Sans KR'}',${GENERIC[role]}`; }
+/* 한국어 글꼴: 페이지 디자인의 vars['k-역할'] (페이지 값 → 모든 페이지 값 → 기본 KR) */
+const koOf = (pg, role) => { const v=D().vars, f=v[pg]?.['k-'+role] ?? v.common?.['k-'+role]; return KO_FONTS.includes(f) ? f : KR[role]; };
+function fontStack(name, role, pg){ if(!(name in FONTS)) name=VDEF(role); return `'${name}','${koOf(pg||page||'common', role)||'IBM Plex Sans KR'}',${GENERIC[role]}`; }
 const wardFonts = new Set();
 function loadFonts(){
   const used=new Set([...Object.values(KR), ...wardFonts]);
-  for(const [pg] of PAGES) for(const v of VARS) if(v[1]==='font') used.add(varOf(pg,v[0]));
+  for(const [pg] of PAGES) for(const v of VARS) if(v[1]==='font'){ used.add(varOf(pg,v[0])); used.add(koOf(pg,v[0])); }
   const fam=[...used].filter(f=>f in FONTS && FONTS[f]!==null).sort().map(f=>'family='+f.replace(/ /g,'+')+(FONTS[f]?':'+FONTS[f]:''));
   const url='https://fonts.googleapis.com/css2?'+fam.join('&')+'&display=swap';
   const l=$('#font-link'); if(l && l.href!==url) l.href=url;
@@ -457,7 +463,7 @@ function loadFonts(){
 function applyFrame(el, pg){
   for(const v of VARS){ const val=varOf(pg,v[0]);
     if(v[1]==='color') el.style.setProperty('--'+v[0], safeColor(val)||v[3]);
-    else if(v[1]==='font') el.style.setProperty('--'+v[0], fontStack(val,v[0]));
+    else if(v[1]==='font') el.style.setProperty('--'+v[0], fontStack(val,v[0],pg));
     else if(v[0]==='fs') el.style.setProperty('--fs', (+val||11)+'px');
     else if(v[0]==='scale') el.style.setProperty('--scale', ((+val||100)/100).toFixed(2)); }
   const bg=IMG('bg@'+pg)||IMG('bg'); el.style.backgroundImage = bg?`url("${bg}")`:'';

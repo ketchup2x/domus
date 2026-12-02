@@ -245,6 +245,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .ed .var{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px dotted #D6D6D4}
 .ed .var .lk{font-size:10.5px;min-width:34px;text-align:right}
 .ed .var select,.ed .var input[type=range]{width:170px}
+.ed .var .fpair{display:flex;gap:4px}.ed .var .fpair select{width:118px}
 .ed .var.set>span:first-child{color:#161616;font-weight:600}
 .ed .slot{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px dotted #D6D6D4}
 .ed .thumb{width:44px;height:44px;background:#E4E4E1 center/contain no-repeat;border:1px solid #D6D6D4}

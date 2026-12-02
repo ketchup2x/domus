@@ -885,16 +885,16 @@ function goDesignPage(tab){
 function openDesign(startTab){
   let backup=clone(D()); let tab=startTab || (PAGES.some(x=>x[0]===page)?page:'common'); let dirty=false;
   const tabs=()=>`<div class="tabs">${PAGES.map(([k,l])=>`<button class="${k===tab?'on':''}" data-tab="${k}">${K(l)}</button>`).join('')}<button data-manage>캐릭터, 비밀번호 관리 →</button></div>`;
-  const varRow=v=>{ const [k,type,label,def,unit,min,max,step]=v, own=D().vars[tab]?.[k], val=varOf(tab,k);
+  const varRow=v=>{ const [k,type,label,def,unit,min,max,step]=v, own=D().vars[tab]?.[k] ?? (type==='font'?D().vars[tab]?.['k-'+k]:undefined), val=varOf(tab,k);
     const ctl = type==='color' ? `<input type="color" data-v="${k}" value="${safeColor(val)||def}">`
-      : type==='font' ? `<select data-v="${k}">${Object.keys(FONTS).map(f=>`<option ${f===val?'selected':''}>${f}</option>`).join('')}</select>`
+      : type==='font' ? `<span class="fpair"><select data-v="${k}" aria-label="영어">${Object.keys(FONTS).map(f=>`<option ${f===val?'selected':''}>${f}</option>`).join('')}</select><select data-ko="${k}" aria-label="한국어">${KO_FONTS.map(f=>`<option ${f===koOf(tab,k)?'selected':''}>${f}</option>`).join('')}</select></span>`
       : `<span style="display:flex;gap:6px;align-items:center"><input type="range" data-v="${k}" min="${min}" max="${max}" step="${step}" value="${val}" style="width:120px"><span style="width:44px;text-align:right">${val}${unit}</span></span>`;
     return `<div class="var${own!==undefined?' set':''}"><span>${esc(K(label))}</span>${ctl}${own!==undefined?`<button class="lk" data-reset="${k}" title="${tab==='common'?'기본값으로':'모든 페이지 값 사용'}">되돌리기</button>`:'<span class="lk" style="text-decoration:none;color:#B0B0B0">—</span>'}</div>`; };
   const slot=(k,label)=>{ const src=IMG(k); return `<div class="slot"><span class="thumb" style="${src?`background-image:url('${esc(src)}')`:''}"></span><span>${esc(K(label))}<br><span style="color:#8A8A8A;font-size:10.5px">${src?'이미지 사용 중':'기본 모양'}</span><br><span style="color:#8A8A8A;font-size:10px" data-hint="${esc(k)}"></span></span><span style="display:flex;gap:10px"><button class="lk" data-up="${k}">${src?'바꾸기':'올리기'}</button>${src?`<button class="lk" data-rm="${k}">지우기</button>`:''}</span></div>`; };
   const draw=()=>{ const slots=IMGS.filter(x=>x[1]===tab), texts=TEXTS.filter(x=>x[1]===tab), tagged=UI_TEXT.filter(x=>x[0].split(' ').includes(tab)), uis=tagged.filter(x=>x[0].split(' ')[0]===tab), shared=tagged.filter(x=>x[0].split(' ')[0]!==tab);
     return tabs()+`<div style="padding-top:14px">${tab==='common'?'<p class="help">모든 페이지에 적용됩니다. 페이지별로 바꾼 값(굵게 표시)과 등록자의 꾸미기가 우선합니다.</p>':`<p class="help">이 페이지에만 적용됩니다.${tab==='loading'?' <button class="lk" data-preview>로딩 화면 보기</button>':''}</p>`}
       <h5>색</h5>${VARS.filter(v=>v[1]==='color').map(varRow).join('')}
-      <h5>글꼴</h5>${VARS.filter(v=>v[1]==='font').map(varRow).join('')}
+      <h5>글꼴</h5><p class="help">왼쪽은 영어, 오른쪽은 한국어 글꼴입니다.</p>${VARS.filter(v=>v[1]==='font').map(varRow).join('')}
       <h5>크기</h5>${VARS.filter(v=>v[1]==='size'&&(v[0]!=='scale'||tab==='file'||tab==='common')).map(varRow).join('')}
       <h5>이미지</h5><p class="help">올린 이미지가 해당 요소를 대체합니다. 색을 지정하는 요소는 그 색이 이미지에 곱하기로 입혀집니다.</p>
       ${tab==='file'?(()=>{ const I=D().idx||{}; return `<h5>인덱스 탭 (기본값)</h5><p class="help">모든 파일 페이지에 적용되는 기본값입니다. 캐릭터별 꾸미기 설정이 우선합니다.</p>
@@ -919,7 +919,8 @@ function openDesign(startTab){
       $('[data-manage]',b).onclick=()=>{ if(dirty){ P.msg('먼저 디자인을 저장하거나 취소하세요.'); return; } closePanel(true); openManage(); };
       $$('[data-v]',b).forEach(x=>{ x.oninput=()=>{ const v=D().vars; v[tab]=v[tab]||{}; const def=VARS.find(q=>q[0]===x.dataset.v); v[tab][x.dataset.v]=def[1]==='size'?+x.value:x.value; liveUp(); if(def[1]==='size') x.nextElementSibling.textContent=x.value+def[4]; };
         x.onchange=()=>P.redraw(); });
-      $$('[data-reset]',b).forEach(x=>x.onclick=()=>{ delete D().vars[tab][x.dataset.reset]; liveUp(); P.redraw(); });
+      $$('[data-ko]',b).forEach(x=>{ x.oninput=()=>{ const v=D().vars; v[tab]=v[tab]||{}; v[tab]['k-'+x.dataset.ko]=x.value; liveUp(); }; x.onchange=()=>P.redraw(); });
+      $$('[data-reset]',b).forEach(x=>x.onclick=()=>{ delete D().vars[tab][x.dataset.reset]; delete D().vars[tab]['k-'+x.dataset.reset]; liveUp(); P.redraw(); });
       $$('[data-up]',b).forEach(x=>x.onclick=async()=>{ try { const bgK=x.dataset.up.startsWith('bg'); const g=await getImage({title:'이미지 — '+K(x.dataset.up), max:bgK?2000:IMG_MAX, ...(bgK?{aspect:null, spec:{long:1920, note:'화면 크기에 따라 가장자리가 잘림'}}:keySpec(x.dataset.up, K(x.dataset.up)))}); if(!g) return; D().images[x.dataset.up]=g.src; liveUp(); P.redraw(); } catch(e){ P.msg(e.message); } });
       $$('[data-rm]',b).forEach(x=>x.onclick=()=>{ delete D().images[x.dataset.rm]; liveUp(); P.redraw(); });
       $$('[data-tx]',b).forEach(x=>x.onchange=()=>{ const k=x.dataset.tx, def=(TEXTS.find(t=>t[0]===k)||[])[3]??'', T0=D().texts; let v=LSet(T0[k]??def, x.dataset.tl, x.value.trim());
