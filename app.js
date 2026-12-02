@@ -204,8 +204,11 @@ const api = live ? {
   orderScripts(pw,ids,grps){ return this.rpc('order_scripts',{pw,p_ids:ids,p_grps:grps}); },
   deleteScript(pw,id){ return this.rpc('delete_script',{pw,p_id:id}); },
   deleteNpcScripts(pw,npc){ return this.rpc('delete_npc_scripts',{pw,p_npc:npc}); },
-  async qaCounts(){ const {data,error}=await sb.rpc('qa_counts'); if(error) throw error; return data||{}; },
-  async qaList(npc){ const {data,error}=await sb.from('qas').select('id,npc,grp,ord,head,body').eq('npc',npc).order('ord'); if(error) throw error; return data||[]; },
+  /* Q&A는 한 번만 저장하고 언급된 NPC는 태그(head.tags)로: NPC 화면에는 주인 NPC이거나 태그에 이름이 있는 글이 다 보임 */
+  async qaCounts(){ return qaCountBy(await sbAll(()=>sb.from('qas').select('npc,tags:head->tags'))); },
+  async qaList(npc){ const sel='id,npc,grp,ord,head,body', m=new Map();
+    const rs=await Promise.all([sbAll(()=>sb.from('qas').select(sel).eq('npc',npc||'').order('ord')), ...qaNames(npc).map(x=>sbAll(()=>sb.from('qas').select(sel).contains('head',{tags:[x]}).order('ord')))]);
+    rs.forEach(a=>a.forEach(r=>m.set(r.id,r))); return [...m.values()].sort((a,b)=>a.ord-b.ord); },
   async qaFind(q){ const k=String(q).toLowerCase().replace(/[\\%_]/g,m=>'\\'+m); const {data,error}=await sb.from('qas').select('id,npc,grp,ord,head,body').ilike('find','%'+k+'%').order('npc').order('ord').limit(200); if(error) throw error; return data||[]; },
   saveQa(pw,r){ return this.rpc('save_qa',{pw,p_id:r.id||null,p_npc:r.npc,p_grp:r.grp||'',p_ord:r.ord||0,p_head:r.head||{},p_body:r.body||{},p_find:r.find||''}); },
   orderQa(pw,ids,grps){ return this.rpc('order_qa',{pw,p_ids:ids,p_grps:grps}); },
@@ -242,8 +245,8 @@ const api = live ? {
   async orderScripts(pw,ids,grps){ demo.admin(pw); ids.forEach((id,i)=>{ const r=demo.scr().find(x=>x.id===id); if(r){ r.ord=i+1; if(grps&&grps[i]!=null) r.grp=grps[i]; } }); demo.save(); },
   async deleteScript(pw,id){ demo.admin(pw); demo.mem.scripts=demo.scr().filter(r=>r.id!==id); demo.save(); },
   async deleteNpcScripts(pw,npc){ demo.admin(pw); demo.mem.scripts=demo.scr().filter(r=>r.npc!==npc); demo.mem.qa=demo.qa().filter(r=>r.npc!==npc); demo.save(); },
-  async qaCounts(){ const o={}; demo.qa().forEach(r=>o[r.npc]=(o[r.npc]||0)+1); return o; },
-  async qaList(npc){ return clone(demo.qa().filter(r=>r.npc===npc).sort((a,b)=>a.ord-b.ord).map(({find,...r})=>r)); },
+  async qaCounts(){ return qaCountBy(demo.qa().map(r=>({npc:r.npc, tags:r.head?.tags}))); },
+  async qaList(npc){ const n=npcsRaw().find(x=>x.id===npc), ks=n?nameKeys(n):[]; return clone(demo.qa().filter(r=>r.npc===npc || (r.head?.tags||[]).some(t=>ks.includes(String(t).trim().toLowerCase()))).sort((a,b)=>a.ord-b.ord).map(({find,...r})=>r)); },
   async qaFind(q){ q=String(q).toLowerCase(); return clone(demo.qa().filter(r=>r.find.includes(q)).sort((a,b)=>a.npc<b.npc?-1:a.npc>b.npc?1:a.ord-b.ord).slice(0,200).map(({find,...r})=>r)); },
   async saveQa(pw,r){ demo.admin(pw); const a=demo.qa(); const id=r.id||('q'+Date.now().toString(36)+Math.random().toString(36).slice(2,8));
     const row={id, npc:r.npc, grp:r.grp||'', ord:r.ord||0, head:clone(r.head||{}), body:clone(r.body||{}), find:String(r.find||'').toLowerCase(), updated_at:new Date().toISOString()};
@@ -1791,3 +1794,9 @@ window.addEventListener('DOMContentLoaded', async () => {
   await route();
   if(!live) console.info('Domus: demo mode (admin)');
 });
+
+/* Supabase는 한 번에 1000줄까지라 나눠 받음 */
+async function sbAll(mk){ const out=[]; for(let a=0;;a+=1000){ const {data,error}=await mk().range(a,a+999); if(error) throw error; out.push(...(data||[])); if(!data||data.length<1000) break; } return out; }
+/* NPC 이름(영어·한국어, 첫 글자 대문자 형태까지) — Q&A 태그와 맞춰 봄 */
+function qaNames(npc){ const n=npcsRaw().find(x=>x.id===npc); if(!n) return []; const v=[L(n.name,'en'),L(n.name,'ko')].map(x=>String(x||'').trim()).filter(Boolean); return [...new Set([...v, ...v.map(x=>x.toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase()))])]; }
+function qaCountBy(rows){ const o={}; npcsRaw().forEach(n=>{ if(!n.id) return; const ks=nameKeys(n); o[n.id]=rows.filter(r=>r.npc===n.id || (r.tags||[]).some(t=>ks.includes(String(t).trim().toLowerCase()))).length; }); return o; }
