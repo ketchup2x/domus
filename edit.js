@@ -1045,10 +1045,11 @@ async function bulkRun(W, items, newN, msg){ const todo=items.filter(x=>x.ok&&(x
       { const strip=({events, ...y})=>y, used=[...new Set(todo.map(x=>x.npc))];
         if(newN.length || npcsRaw().some(x=>!x.id && used.some(nm=>sameName(x,nm)))){ const l=npcsRaw().map(x=>(!x.id && used.some(nm=>sameName(x,nm)))?{...x, id:newNpcId()}:x).map(strip); newN.forEach(nm=>l.push(strip({...blankNpc(), id:newNpcId(), name:LSet('',EDL,nm)}))); const old=S.npcs; S.npcs=l; try { await saveSettings(); } catch(x){ S.npcs=old; throw x; } } }
       const list=npcsRaw(), npcOf=nm=>list.find(x=>sameName(x,nm));
-      const cache={}, rowsOf=async (id,kind)=>{ const key=kind+':'+id; if(!cache[key]) cache[key]=kind==='qa'?await api.qaList(id).catch(()=>[]):await api.scriptList(id).catch(()=>[]); return cache[key]; };
+      const cache={}, rowsOf=(id,kind)=>{ const key=kind+':'+id; if(!cache[key]) cache[key]=kind==='qa'?api.qaList(id).catch(()=>[]):api.scriptList(id).catch(()=>[]); return cache[key]; }; /* 동시에 불러도 한 번만 받음 */
       const t=scrTags(); let dirty=false; const addT=(arr,v)=>{ v=String(v||'').trim(); if(v && !arr.some(x=>x.toLowerCase()===v.toLowerCase())){ arr.push(v); dirty=true; } };
       const low = v => String(v||'').trim().toLowerCase(), shapeFail=[];
-      for(const it of todo){ const n=it.place?{id:'place:'+it.place, name:it.place}:npcOf(it.npc); if(!n?.id){ fail.push(it.n); continue; }
+      /* 6편씩 동시에 저장 (차례로 보내면 수백 편에 몇 분). 순번은 저장 전에 목록에 먼저 넣어 겹치지 않게 */
+      await pool(todo, 6, async it=>{ const n=it.place?{id:'place:'+it.place, name:it.place}:npcOf(it.npc); if(!n?.id){ fail.push(it.n); return; }
         try {
           const rows=await rowsOf(n.id, it.kind), last=rows[rows.length-1];
           if(it.kind==='script'){ const p=it.p, h={title:'',summary:'',where:'',when:'',needs:'',passage:'',chars:[]};
@@ -1062,21 +1063,21 @@ async function bulkRun(W, items, newN, msg){ const todo=items.filter(x=>x.ok&&(x
               const shape=os.length===ns.length && os.every((o,i)=>(o.choices||[]).length===(ns[i].choices||[]).length);
               if(shape){ body={scenes:os.map((o,i)=>{ const x=ns[i]; return {...o, title:x.title?LSet(o.title||'',EDL,x.title):(o.title||''), text:LSet(o.text||'',EDL,x.text), choices:(o.choices||[]).map((c,j)=>({...c, text:LSet(c.text||'',EDL,x.choices[j].text)}))}; })};
                 const oh=old.head||same.head||{}; for(const kk of ['title','summary','where','when','needs']) if(p.head[kk]!==undefined) h[kk]=LSet(oh[kk]||'',EDL,p.head[kk]); if(oh.passage) h.passage=oh.passage; for(const kk of ['chars','lead','ment','gord','ev','place']) if(oh[kk]!==undefined) h[kk]=oh[kk]; merged=true; }
-              else if(EDL!=='en'){ shapeFail.push(p.head.title); continue; } }
+              else if(EDL!=='en'){ shapeFail.push(p.head.title); return; } }
             const row={id:same?same.id:null, npc:n.id, grp:merged?same.grp:(it.place?(p.head.grp||''):(p.head.grp||same?.grp||last?.grp||'EVENTS')).toUpperCase(), ord:same?same.ord:(last?last.ord:0)+1, head:h,
               body, links:[]};
             row.links=linksOf(row); row.find=findText(row, L(n.name));
             row.body.scenes.forEach(x=>[...(x.choices||[]),...(x.outs||[])].forEach(c=>{ (c.cond||[]).forEach(z=>addT(t.cond,z.n)); (c.res||[]).forEach(z=>addT(t.res,z.n)); })); (h.chars||[]).forEach(z=>addT(t.cast,z));
-            const id=await api.saveScript(auth.pw, row); if(!same) rows.push({...row, id}); scrDrop(n.id); firstSid=firstSid||id; }
+            if(!same) rows.push(row); const id=await api.saveScript(auth.pw, row); row.id=id; scrDrop(n.id); firstSid=firstSid||id; }
           else { const p=it.p, lg=it.lang||EDL, h={tags:p.head.tags||[]}; for(const kk of ['date','credit','ref']) if(p.head[kk]) h[kk]=p.head[kk];
             const same=(W.over&&h.ref)?rows.find(r=>r.head?.ref===h.ref):null, os=same?.body?.steps||[], keep=os.length===p.steps.length;
             const row={id:same?same.id:null, npc:n.id, grp:(p.head.grp||same?.grp||last?.grp||'').toUpperCase(), ord:same?same.ord:(last?last.ord:0)+1, head:same?{...same.head, ...h}:h,
               body:{steps:p.steps.map((x,i)=>{ let q=LSet(keep?os[i].q||'':'',lg,x.q), a=LSet(keep?os[i].a||'':'',lg,x.a); if(x.kq) q=LSet(q,'ko',x.kq); if(x.ka) a=LSet(a,'ko',x.ka); return {q,a}; })}};
             row.find=qaFindText(row, n.name); (row.head.tags||[]).forEach(v=>addT(t.qa,v));
-            const id=await api.saveQa(auth.pw, row); if(!same) rows.push({...row, id}); qaDrop(n.id); }
+            if(!same) rows.push(row); const id=await api.saveQa(auth.pw, row); row.id=id; qaDrop(n.id); }
           done++;
         } catch(x){ console.warn(x); fail.push(it.n); }
-        if(done%5===0) msg(`저장 중… ${done} / ${todo.length}`); }
+        if(done%5===0) msg(`업로드 중… ${done} / ${todo.length}`); });
       if(dirty){ const old=S.scriptTags; S.scriptTags=t; try { await saveSettings(); } catch(x){ S.scriptTags=old; console.warn(x); } }
       return {done, fail, shapeFail, firstSid}; }
 
@@ -1135,7 +1136,7 @@ function writeBulk(){
       ${mgrNav(-2,true)}
       <p class="wr-help">스크립트와 Q&amp;A를 여러 편 한 번에 넣습니다. 편마다 <b>=====</b> 줄로 나누고, 첫 편에 <b>NPC:</b> 줄을 씁니다. NPC: 줄은 다음 NPC: 줄이 나올 때까지 이어집니다. 지금 쓰는 언어(${EDL==='ko'?'한국어':'English'}) 칸에 들어갑니다.</p>
       <label class="wr-help"><input type="file" data-bfile accept=".md,.txt,.json,text/plain,application/json" multiple> 파일에서 불러오기 (여러 개 가능, Q&amp;A 보관소 .json도 가능)</label>
-      ${W.dq?`<div class="wr-help">Q&amp;A 보관소 파일: 글 ${W.dq.length}개 · 넣을 NPC 고르기 <button type="button" class="btn ghost" data-dqclr>비우기</button><div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px">${dqTagList(W.dq).map(([t,c])=>`<label><input type="checkbox" data-dqt="${esc(t)}" ${W.dqPick.includes(t)?'checked':''}> ${esc(t)} <span style="color:var(--muted)">${c}${npcs.some(n=>sameName(n,t))?'':' · 새 NPC'}</span></label>`).join('')}</div><p class="wr-help">고르지 않은 NPC는 태그로만 남습니다. 같은 글을 다시 넣으면 덮어씁니다(다른 언어 칸은 그대로).</p><p style="display:flex;align-items:center;gap:12px"><b>넣을 Q&amp;A ${dqItems(W.dq,W.dqPick||[]).length}편</b><button type="button" class="btn" data-dqsave ${dqItems(W.dq,W.dqPick||[]).length&&!W.busy?'':'disabled'}>Q&amp;A 업로드</button></p></div>`:''}
+      ${W.dq?`<div class="wr-help">Q&amp;A 보관소 파일: 글 ${W.dq.length}개 · 넣을 NPC 고르기 <button type="button" class="btn ghost" data-dqclr>비우기</button><div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px">${dqTagList(W.dq).map(([t,c])=>`<label><input type="checkbox" data-dqt="${esc(t)}" ${W.dqPick.includes(t)?'checked':''}> ${esc(t)} <span style="color:var(--muted)">${c}${npcs.some(n=>sameName(n,t))?'':' · 새 NPC'}</span></label>`).join('')}</div><p class="wr-help">고르지 않은 NPC는 태그로만 남습니다. 같은 글을 다시 넣으면 덮어씁니다(다른 언어 칸은 그대로).</p><p style="display:flex;align-items:center;gap:12px"><b>넣을 Q&amp;A ${dqItems(W.dq,W.dqPick||[]).length}편</b><span class="mute">아래 [모두 업로드]로 같이 올라갑니다.</span></p></div>`:''}
       ${big?`<p class="wr-help">불러온 글: ${(W.txt.length/1e6).toFixed(1)}MB (너무 길어 화면에는 안 띄움) <button type="button" class="btn ghost" data-bclr>비우기</button></p>`:`<textarea class="wr-ta" data-btxt rows="14" style="overflow:auto;max-height:50vh" placeholder="NPC: Bailey&#10;Title: …&#10;# 1&#10;…&#10;=====&#10;Title: …">${esc(W.txt)}</textarea>`}
       <label class="wr-help"><input type="checkbox" data-bover ${W.over?'checked':''}> 같은 NPC에 제목이 같은 스크립트가 있으면 덮어쓰기 (끄면 새로 추가)</label>
       ${W.items?`<h3 class="wr-h">읽은 결과: 스크립트 ${items.filter(x=>x.kind==='script').length}편, Q&amp;A ${items.filter(x=>x.kind==='qa').length}편</h3>
@@ -1143,7 +1144,7 @@ function writeBulk(){
         ${bad.length?`<p class="wr-help" style="color:var(--accent)">저장하지 않는 블록 ${bad.length}개: ${bad.slice(0,30).map(x=>`${x.n}번(${!x.npc&&!x.place?'NPC·장소 없음':x.kind==='qa'?'질문 없음':'제목이나 # 장면 없음'})`).join(', ')}${bad.length>30?' …':''}</p>`:''}
         <div class="wr-help" style="max-height:40vh;overflow:auto;border-top:1px solid var(--line)">${items.map(x=>`<div style="display:grid;grid-template-columns:5ch 14ch 5ch minmax(0,1fr) auto;gap:8px;padding:3px 0;border-bottom:1px dotted var(--line)${x.ok&&(x.npc||x.place)?'':';opacity:.5'}"><span>${x.n}</span><span>${esc(x.place?'@'+x.place:(x.npc||'—'))}</span><span>${x.kind==='qa'?'Q&amp;A':''}</span><span>${esc(x.title||'(제목 없음)')}</span><span>${x.kind==='script'?x.p.scenes.length+'장면':x.p.steps.length+'문답'}</span></div>`).join('')}</div>`:''}
     </div>
-    <div class="wr-bar"><span class="wr-msg" role="status"></span><button type="button" class="btn ghost" data-bread>읽어 보기</button><button type="button" class="btn" data-bsave ${W.items&&items.length>bad.length&&!W.busy?'':'disabled'}>모두 업로드</button></div></main>`);
+    <div class="wr-bar"><span class="wr-msg" role="status"></span><button type="button" class="btn ghost" data-bread>읽어 보기</button><button type="button" class="btn" data-bsave ${((W.items&&items.length>bad.length)||dqItems(W.dq||[],W.dqPick||[]).length)&&!W.busy?'':'disabled'}>모두 업로드</button></div></main>`);
   const msg = t => writeMsg(f,t);
   mgrNavBind(f, ()=>!!W.txt.trim());
   $('[data-wback]',f).onclick=e=>{ e.preventDefault(); writeWork=null; location.hash='#'+viewNow; };
@@ -1158,11 +1159,14 @@ function writeBulk(){
     if(js.some(Boolean)){ W.dq=(W.dq||[]).concat(...js.filter(Boolean)); if(!W.dqPick) W.dqPick=dqCover(W.dq, t=>npcs.some(n=>sameName(n,t))); ts=ts.filter((t,i)=>!js[i]); }
     if(!ts.length){ writeBulk(); return; } W.txt=(W.txt.trim()?W.txt.replace(/\s+$/,'')+'\n=====\n':'')+ts.map(t=>t.trim()).join('\n=====\n'); W.items=bulkAll(W); writeBulk(); };
   $('[data-bread]',f).onclick=()=>{ if($('[data-btxt]',f)) W.txt=$('[data-btxt]',f).value; if(!W.txt.trim()&&!W.dq){ msg('붙여넣을 글이 없습니다.'); return; } W.items=bulkAll(W); writeBulk(); };
-  $('[data-bsave]',f).onclick=async e=>{ const btn=e.currentTarget; if(!items.some(x=>x.ok&&(x.npc||x.place))) return;
-    W.busy=true; btn.disabled=true;
-    try { const {done, fail, shapeFail, firstSid}=await bulkRun(W, items, newN, msg);
+  /* 모두 업로드: 붙여넣은 스크립트와 체크한 Q&A 보관소 글을 한 번에 */
+  $('[data-bsave]',f).onclick=async e=>{ const btn=e.currentTarget, qi=dqItems(W.dq||[],W.dqPick||[]), all=[...items.filter(x=>x.ok&&(x.npc||x.place)), ...qi]; if(!all.length){ msg('올릴 글이 없습니다.'); return; }
+    const nn=[...new Set([...newN, ...qi.map(x=>x.npc).filter(nm=>!npcsRaw().some(n=>sameName(n,nm)))])];
+    W.busy=true; btn.disabled=true; msg(`업로드 중… 0 / ${all.length}`);
+    try { const {done, fail, shapeFail, firstSid}=await bulkRun(W, all, nn, msg);
       const upMsg=`${done}편 업로드했습니다.${fail.length?` 실패 ${fail.length}편: ${fail.slice(0,20).join(', ')}번`:''}${shapeFail.length?` 장면이나 선택지 수가 영문과 달라 저장하지 않은 것 ${shapeFail.length}편: ${shapeFail.slice(0,10).join(', ')}`:''}`;
-      msg(upMsg); if(firstSid && !fail.length && !shapeFail.length){ writeWork=null; await goScript(firstSid); setTimeout(()=>toast(upMsg),300); }
+      msg(upMsg); if(!fail.length && !shapeFail.length){ if(firstSid){ writeWork=null; await goScript(firstSid); setTimeout(()=>toast(upMsg),300); }
+        else if(qi.length){ const j=npcsRaw().findIndex(n=>sameName(n,qi[0].npc)); writeWork=null; if(qaDrop && npcsRaw()[j]?.id) qaDrop(npcsRaw()[j].id); location.hash='#qa/'+Math.max(0,j); setTimeout(()=>toast(upMsg),300); } }
     } catch(x){ msg(x.message); } finally { W.busy=false; btn.disabled=false; } };
   $('[data-dqsave]',f)?.addEventListener('click',async e=>{ const btn=e.currentTarget, qi=dqItems(W.dq||[],W.dqPick||[]); if(!qi.length) return;
     const nn=[...new Set(qi.map(x=>x.npc).filter(nm=>!npcsRaw().some(n=>sameName(n,nm))))];
