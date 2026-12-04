@@ -518,6 +518,12 @@ const unesc = c => c.replace(/&quot;/g,'"').replace(/&#0?39;/g,"'").replace(/&lt
 const escH = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const PS = () => window.PASSAGE_SCRIPT || {};
 window.sceneLinks = h => String(h||'').replace(/「([^」]+)」(?=에서| 등| 장면|\s*·| 외)/g, (m0,n)=>{ const t=PS()[n.replace(/&amp;/g,'&').replace(/&#0?39;/g,"'")]; return t ? `<button type="button" class="lk scn" data-gott="${escH(t)}">「${n}」</button>` : m0; });
+/* 큰 사전(cond-dict.js·cond-vars.js)은 스크립트·Q&A·글쓰기 화면을 처음 열 때만 받음 (첫 화면 가볍게) */
+const VER = (document.currentScript?.src.match(/\?v=[^&]+/)||[''])[0];
+let LOADING = null;
+window.condLoad = () => LOADING || (LOADING = Promise.all(['cond-dict.js','cond-vars.js'].map(f => new Promise(ok => {
+  const el=document.createElement('script'); el.src=f+VER; el.onload=ok; el.onerror=()=>{ console.warn('load fail', f); ok(); }; document.head.appendChild(el); })))
+  .then(()=>CACHE.clear()));
 window.condFill = (s, html) => { const f = c => { const k=window.condK(html?unesc(c):c); return html?escH(k):k; };
   return String(s||'').replace(/⟨⟦([^⟧]*)⟧⟩/g,(m0,c)=>'⟨'+f(c)+'⟩').replace(/⟦([^⟧]*)⟧/g,(m0,c)=>'['+f(c)+']'); };
 })();

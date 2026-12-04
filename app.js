@@ -177,7 +177,7 @@ const api = live ? {
   async get(id){ const {data,error}=await sb.from('pcs').select('id,sort,owner,updated_at,data').eq('id',id).maybeSingle(); if(error) throw error;
     if(!data && auth?.pw){ const {data:p,error:e2}=await sb.rpc('private_pc',{pw:auth.pw,p_pc:id}); if(!e2 && p) return p; }
     return data; },
-  async rpc(fn,args){ const {data,error}=await sb.rpc(fn,args); if(error) fail(errMsg(error.message)); return data; },
+  async rpc(fn,args){ DATA_T=0; const {data,error}=await sb.rpc(fn,args); DATA_T=0; if(error) fail(errMsg(error.message)); return data; },
   login(pw){ return this.rpc('login',{pw}); },
   register(pw,data){ return this.rpc('register_owner',{new_pw:pw,new_data:data}); },
   createPc(pw,data){ return this.rpc('create_pc',{pw,new_data:data}); },
@@ -1772,13 +1772,16 @@ function notFound(){ mount('wards','', `${header('wards')}<main class="mainw"><d
 
 /* ================= 10) 길 안내 ================= */
 /* #(게이트) → #access(로그인) → 로딩 → #wards → #file/아이디 → #tapes/아이디, 그리고 #notices, #script */
+let DATA_T=0, DATA_K='';
 async function route(keepPanel){
   clearInterval(loadTimer); clearTimeout(loadTimer); cleanups.forEach(c=>c()); cleanups=[];
   if(!keepPanel){ closePanel(false); arrange=null; onArrange=null; }
   const [r,id,sub] = location.hash.replace(/^#\/?/,'').split('/');
   try {
-    [PCS, OWNERS] = await Promise.all([api.list(), api.owners()]);
+    /* 파일 목록·계정은 1분 동안 다시 받지 않음 (저장·로그인 등 서버 호출이 있으면 바로 새로 받음) */
+    const dk=auth?.pw||''; if(!live || Date.now()-DATA_T>60000 || DATA_K!==dk){ [PCS, OWNERS] = await Promise.all([api.list(), api.owners()]); DATA_T=Date.now(); DATA_K=dk; }
     if(loadHold && keepPanel){ showLoading(); return; }
+    if(['script','qa','write'].includes(r) && window.condLoad) await window.condLoad();
     if(r==='access') pages.access();
     else if(r==='wards') await pages.wards();
     else if(r==='file' && id) await pages.file(decodeURIComponent(id));
