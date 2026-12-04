@@ -666,3 +666,10 @@ a.wr-lt:hover{text-decoration:underline}
 /* 조건·맥락 안의 장면 이름: 누르면 그 스크립트로 */
 .lk.scn{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
 .lk.scn:hover{text-decoration-style:solid}
+/* 콘솔 목록: 긴 제목이 버튼을 덮지 않게 한 줄로 자름 */
+.wr-li>span{min-width:0;overflow:hidden}
+.wr-li>.wr-tools{overflow:visible}
+.wr-li .wr-lt{display:inline-block;max-width:100%;vertical-align:bottom}
+.wr-q{display:flex;flex-direction:column;gap:2px}
+.wr-q .wr-lt{display:block}
+.mg-dot{color:var(--accent)}

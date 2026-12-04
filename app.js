@@ -213,6 +213,10 @@ const api = live ? {
   async qaList(npc){ const sel='id,npc,grp,ord,head,body', m=new Map();
     const rs=await Promise.all([sbAll(()=>sb.from('qas').select(sel).eq('npc',npc||'').order('ord')), ...qaNames(npc).map(x=>sbAll(()=>sb.from('qas').select(sel).contains('head',{tags:[x]}).order('ord')))]);
     rs.forEach(a=>a.forEach(r=>m.set(r.id,r))); return [...m.values()].sort((a,b)=>a.ord-b.ord); },
+  /* 콘솔 목록용: 답변 본문은 빼고 첫 질문·날짜만 */
+  async qaHeads(npc){ const sel='id,npc,grp,ord,date:head->date,q:body->steps->0->q', m=new Map();
+    const rs=await Promise.all([sbAll(()=>sb.from('qas').select(sel).eq('npc',npc||'').order('ord')), ...qaNames(npc).map(x=>sbAll(()=>sb.from('qas').select(sel).contains('head',{tags:[x]}).order('ord')))]);
+    rs.forEach(a=>a.forEach(r=>m.set(r.id,{id:r.id,npc:r.npc,grp:r.grp,ord:r.ord,head:{date:r.date},body:{steps:[{q:r.q}]}}))); return [...m.values()].sort((a,b)=>a.ord-b.ord); },
   async qaFind(q){ const k=String(q).toLowerCase().replace(/[\\%_]/g,m=>'\\'+m); const {data,error}=await sb.from('qas').select('id,npc,grp,ord,head,body').ilike('find','%'+k+'%').order('npc').order('ord').limit(200); if(error) throw error; return data||[]; },
   saveQa(pw,r){ return this.rpc('save_qa',{pw,p_id:r.id||null,p_npc:r.npc,p_grp:r.grp||'',p_ord:r.ord||0,p_head:r.head||{},p_body:r.body||{},p_find:r.find||''}); },
   orderQa(pw,ids,grps){ return this.rpc('order_qa',{pw,p_ids:ids,p_grps:grps}); },
@@ -250,6 +254,7 @@ const api = live ? {
   async deleteScript(pw,id){ demo.admin(pw); demo.mem.scripts=demo.scr().filter(r=>r.id!==id); demo.save(); },
   async deleteNpcScripts(pw,npc){ demo.admin(pw); demo.mem.scripts=demo.scr().filter(r=>r.npc!==npc); demo.mem.qa=demo.qa().filter(r=>r.npc!==npc); demo.save(); },
   async qaCounts(){ return qaCountBy(demo.qa().map(r=>({npc:r.npc, tags:r.head?.tags}))); },
+  async qaHeads(npc){ return this.qaList(npc); },
   async qaList(npc){ const n=npcsRaw().find(x=>x.id===npc), ks=n?nameKeys(n):[]; return clone(demo.qa().filter(r=>r.npc===npc || (r.head?.tags||[]).some(t=>ks.includes(String(t).trim().toLowerCase()))).sort((a,b)=>a.ord-b.ord).map(({find,...r})=>r)); },
   async qaFind(q){ q=String(q).toLowerCase(); return clone(demo.qa().filter(r=>r.find.includes(q)).sort((a,b)=>a.npc<b.npc?-1:a.npc>b.npc?1:a.ord-b.ord).slice(0,200).map(({find,...r})=>r)); },
   async saveQa(pw,r){ demo.admin(pw); const a=demo.qa(); const id=r.id||('q'+Date.now().toString(36)+Math.random().toString(36).slice(2,8));

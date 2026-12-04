@@ -1028,6 +1028,13 @@ function scenesToText(row, lang){ const g=v=>isLV(v)?String(v[lang]??''):String(
   return out.join('\n').trim(); }
 
 let writeWork = null; // NPC: {key, k, c, rows, order}  스크립트: {key, k, row}
+/* NPC 여러 명을 고친 뒤 한 번에 저장: 저장 안 한 NPC 작업을 번호별로 보관 */
+const WD = {};
+const isNpcW = W => !!W && String(W.key||'').startsWith('npc:') && W.base!==undefined;
+const wdDirty = W => isNpcW(W) && mgrSig(W)!==W.base;
+const wdStash = () => { const W=writeWork; if(!isNpcW(W)) return; if(wdDirty(W)) WD[W.key]=W; else delete WD[W.key]; };
+const wdList = () => { wdStash(); return Object.values(WD); };
+window.addEventListener('beforeunload', e=>{ if(wdList().length){ e.preventDefault(); e.returnValue=''; } });
 const blankNpc = () => ({name:'',role:'',place:'',edit:'',source:'',relations:'',profile:'',events:[]});
 const newNpcId = () => 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const writeMsg = (f, t) => { const m=$('.wr-msg',f); if(!m) return; m.textContent=t; clearTimeout(writeMsg.t); writeMsg.t=setTimeout(()=>{ m.textContent=''; },5000); };
@@ -1190,9 +1197,9 @@ function writeBulk(){
     catch(x){ msg(x.message); } finally { W.busy=false; btn.disabled=false; } });
 }
 /* 스크립트 콘솔 한 화면: 위 NPC 줄(NPC들 · + 새 NPC · 붙여넣기), 고른 NPC의 정보, 스크립트(묶음별·여러 편 선택·순서·묶음 이름), Q&A. 저장 하나로 */
-const mgrNav = (k, bulk, mode='n') => bulk ? '' : `<div class="wr-links mg-nav">${npcsRaw().map((n,j)=>`<a class="lk${j===k?' on':''}" href="#write/${mode}/${j}" data-mgo>${esc(L(n.name)||'—')}</a>`).join('')}${mode==='n'?`<a class="lk${k<0?' on':''}" href="#write/new" data-mgo>+ 새 NPC</a>`:''}</div>`;
+const mgrNav = (k, bulk, mode='n', cur=false) => bulk ? '' : `<div class="wr-links mg-nav">${npcsRaw().map((n,j)=>`<a class="lk${j===k?' on':''}" href="#write/${mode}/${j}" data-mgo>${esc(L((WD['npc:'+j]&&j!==k)?WD['npc:'+j].c.name:n.name)||'—')}${(j===k?cur:WD['npc:'+j])?' <span class="mg-dot" title="저장 안 함">•</span>':''}</a>`).join('')}${mode==='n'?`<a class="lk${k<0?' on':''}" href="#write/new" data-mgo>+ 새 NPC</a>`:''}</div>`;
 const mgrSig = W => JSON.stringify([W.c, (W.rows||[]).map(r=>r.id+'|'+r.grp), (W.qas||[]).map(r=>r.id+'|'+r.grp)]);
-function mgrNavBind(f, dirty){ $$('[data-mgo]',f).forEach(a=>a.onclick=e=>{ e.preventDefault(); if(a.classList.contains('on')) return; if(dirty() && !twoClick(a,'저장 안 한 변경 버리기')) return; writeWork=null; location.hash=a.getAttribute('href'); }); }
+function mgrNavBind(f, dirty){ $$('[data-mgo]',f).forEach(a=>a.onclick=e=>{ e.preventDefault(); if(a.classList.contains('on')) return; if(isNpcW(writeWork)) wdStash(); else if(dirty() && !twoClick(a,'저장 안 한 변경 버리기')) return; writeWork=null; location.hash=a.getAttribute('href'); }); }
 /* NPC별 보기 설정(gmap 옮긴 묶음, gorder 묶음 순서, sorder 묶음 안 순서)을 적용한 이 NPC의 스크립트 전부 */
 const npcRows = c => { const ks=nameKeys(c), gm=c.gmap||{}, out=[];
   (SCR.idx||[]).forEach(r0=>{ const app=(c.id&&r0.npc===c.id)||(r0.chars||[]).some(x=>ks.includes(low(x))), men=!app&&(r0.ment||[]).some(x=>ks.includes(low(x))); if(!app&&!men) return;
@@ -1229,13 +1236,14 @@ function scrInlineBind(f, sid, npcName, done){
       if(JSON.stringify(row.head?.title)!==t0) scrDrop(row.npc);
       done(); } catch(x){ b.disabled=false; m.textContent=x.message||'저장하지 못했습니다.'; } }); }
 async function writeNpc(k, mode='n'){
-  if(k<0) mode='n'; const list=npcsRaw(), isNew=k<0, key=mode+(isNew?'new':String(k));
-  if(!writeWork || writeWork.key!==key){ const c=isNew?blankNpc():clone(list[k]); writeWork={key, k, c, rows:null, sel:new Set(), last:null, ren:null, open:new Set(), qopen:false}; }
+  if(k<0) mode='n'; const list=npcsRaw(), isNew=k<0, key='npc:'+(isNew?'new':String(k));
+  if(!writeWork || writeWork.key!==key){ wdStash(); const c=isNew?blankNpc():clone(list[k]); writeWork=WD[key]||{key, k, c, rows:null, sel:new Set(), last:null, ren:null, open:new Set(), qopen:false}; }
   const W=writeWork, c=W.c; c.events=c.events||[]; W.sel=W.sel||new Set(); W.open=W.open||new Set();
   if(!isNew && !W.rows){ if(!SCR.idx){ try { SCR.idx=await api.scriptIndex(); } catch(e){ SCR.idx=[]; } } if(writeWork!==W) return; W.rows=npcRows(c); }
-  if(!isNew && c.id && !W.qas && mode==='q'){ try { W.qas=await api.qaList(c.id); } catch(e){ W.qas=[]; } W.qorder=W.qas.map(r=>r.id+'|'+r.grp).join(','); }
+  if(!isNew && c.id && !W.qas && mode==='q'){ try { W.qas=await api.qaHeads(c.id); } catch(e){ W.qas=[]; } W.qorder=W.qas.map(r=>r.id+'|'+r.grp).join(','); if(W.base!==undefined){ const b=JSON.parse(W.base); b[2]=W.qas.map(r=>r.id+'|'+r.grp); W.base=JSON.stringify(b); } }
   if(writeWork!==W) return;
   if(W.base===undefined) W.base=mgrSig(W);
+  const others=Object.values(WD).filter(x=>x!==W);
   const rows=W.rows||[], qas=W.qas||[], dirty=()=>mgrSig(W)!==W.base, n=W.sel.size;
   const g = v => LGet(v, EDL), ph = v => LOther(v, EDL);
   const inp = (f, label) => `<label class="wr-f"><span>${label}</span><input type="text" data-w="${f}" value="${esc(g(c[f]))}" placeholder="${esc(ph(c[f]))}"></label>`;
@@ -1250,13 +1258,15 @@ async function writeNpc(k, mode='n'){
       <span class="wr-tools"><button type="button" data-cgm="${gi}" data-d="-1" title="묶음 위로">↑</button><button type="button" data-cgm="${gi}" data-d="1" title="묶음 아래로">↓</button><button type="button" data-cgr="${gi}">이름 바꾸기</button></span></div>
       ${W.open.has(gn)?rs.map(r=>row(r, rows.indexOf(r))).join(''):''}`; };
   const qrow = (r, j) => `<div class="wr-li"><b>${qaId(j)}</b><input type="text" class="wr-grp" data-qg="${j}" value="${esc(r.grp)}" list="wrQGroups" aria-label="묶음">
-      <span style="min-width:0"><a href="#write/${k}/qa-${esc(r.id)}" class="wr-lt" data-wopen>${esc(String(L(r.body?.steps?.[0]?.q)||'').split('\n')[0]||'(질문 없음)')}</a> <span class="ev-tg">${esc(r.head?.date||'')}${(r.body?.steps||[]).some(s=>LGet(s.q,'ko')||LGet(s.a,'ko'))?' · KO':''}</span></span>
+      <span class="wr-q"><a href="#write/${k}/qa-${esc(r.id)}" class="wr-lt" data-wopen>${esc(String(L(r.body?.steps?.[0]?.q)||'').split('\n')[0]||'(질문 없음)')}</a> <span class="ev-tg">${esc(r.head?.date||'')}${(r.body?.steps||[]).some(s=>LGet(s.q,'ko')||LGet(s.a,'ko'))?' · KO':''}</span></span>
       <span class="wr-tools"><button type="button" data-qm="${j}" data-d="-1" title="위로">↑</button><button type="button" data-qm="${j}" data-d="1" title="아래로">↓</button><button type="button" data-qdel="${j}" title="삭제">✕</button></span></div>`;
+  const QP=50, qpn=Math.max(1,Math.ceil(qas.length/QP)), qp=W.qpg=Math.min(Math.max(0,W.qpg||0),qpn-1);
+  const qPager = qpn>1 ? `<div class="ct-pg"><button type="button" class="lk" data-qpg="-1" ${qp?'':'disabled'}>‹ 이전</button><span>${qp+1} / ${qpn}</span><button type="button" class="lk" data-qpg="1" ${qp<qpn-1?'':'disabled'}>다음 ›</button></div>` : '';
   const old = (e, j) => `<div class="wr-li old"><b>${evId(j)}</b><span>${esc(L(e.group))}</span><span class="wr-lt">${esc(L(e.title)||'(제목 없음)')}</span><span class="wr-tools"><button type="button" data-odel="${j}" title="삭제">✕</button></span></div>`;
   const f = mount('script','wr-page', `${header('script')}<main class="mainw">
     <div class="crumb"><span><a href="${back}" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}CONSOLE\\${({g:'GROUPS',q:'Q&A',n:'NPC'})[mode]}\\${isNew?'NEW':esc(String(L(c.name)||'').replace(/\s+/g,'-'))}\\</span>${mode==='n'?wrLang():''}</div>
     <div class="wr">
-      ${conTabs(mode,k)}${mgrNav(k,false,mode)}
+      ${conTabs(mode,k)}${mgrNav(k,false,mode,dirty())}
       ${mode!=='n'?'':`<details class="wr-info" open><summary class="wr-h">NPC 정보</summary>
       <p class="wr-help">지금 <b>${EDL==='ko'?'한국어':'English'}</b> 칸을 쓰고 있습니다. 흐린 글자는 다른 언어로 쓴 내용입니다.</p>
       <input type="text" class="wr-title" data-w="name" value="${esc(g(c.name))}" placeholder="${esc(ph(c.name)||'NPC NAME')}" aria-label="NPC 이름">
@@ -1267,14 +1277,14 @@ async function writeNpc(k, mode='n'){
       ${c.events.length?`<p class="wr-help">아래 ${c.events.length}편은 예전 형식입니다. 저장하면 한 편씩 따로 저장되고, 그다음부터 장면과 선택지를 나눠 쓸 수 있습니다.</p>${c.events.map(old).join('')}`:''}
       ${order.map(group).join('')}`}
       ${mode==='q'&&!c.id?'<p class="wr-help">NPC를 먼저 저장하면 Q&A를 추가할 수 있습니다.</p>':''}${c.id&&mode==='q'?`<div class="cs-h"><h3 class="wr-h">Q&A (${qas.length})</h3><a class="lk" href="#write/${k}/qa-new" data-wopen>+ 새 Q&A</a></div>
-      ${qas.map(qrow).join('')}
+      ${qPager}${qas.slice(qp*QP,(qp+1)*QP).map((r,i)=>qrow(r,qp*QP+i)).join('')}${qpn>1?qPager:''}
       <datalist id="wrQGroups">${[...new Set(qas.map(r=>r.grp).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`:''}`}
     </div>
     <div class="wr-bar">${n?`<span class="cs-sel">${n}편 선택</span>
       <select data-cmv aria-label="묶음 옮기기"><option value="">묶음 옮기기</option>${order.map((x,gi)=>`<option value="${gi}">${esc(x)}</option>`).join('')}<option value="+">+ 새 묶음</option></select>
       <button type="button" class="lk" data-cend="-1">맨 위로</button><button type="button" class="lk" data-cend="1">맨 아래로</button>
       <button type="button" class="lk cs-del" data-cdel>삭제</button><button type="button" class="lk" data-cclr>선택 해제</button>`:''}
-      <span class="wr-msg" role="status"></span>${mode==='n'&&!isNew?'<button type="button" class="lk" data-nmv="-1">앞으로</button><button type="button" class="lk" data-nmv="1">뒤로</button>':''}${isNew||n||mode!=='n'?'':'<button type="button" class="lk" data-wdel>이 NPC 삭제</button>'}<button type="button" class="btn ghost" data-wcancel>취소</button><button type="button" class="btn" data-wsave>저장</button></div>
+      <span class="wr-msg" role="status"></span>${mode==='n'&&!isNew?'<button type="button" class="lk" data-nmv="-1">앞으로</button><button type="button" class="lk" data-nmv="1">뒤로</button>':''}${isNew||n||mode!=='n'?'':'<button type="button" class="lk" data-wdel>이 NPC 삭제</button>'}${others.length?`<span class="wr-msg mute">저장 안 한 NPC: ${others.map(x=>esc(L(x.c.name)||'새 NPC')).join(', ')}</span>`:''}<button type="button" class="btn ghost" data-wcancel>취소</button><button type="button" class="btn" data-wsave>${others.length?'모두 저장':'저장'}</button></div>
     </main>`);
   const msg = t => writeMsg(f,t);
   const redraw = () => { const y=window.scrollY; writeNpc(k, mode).then(()=>window.scrollTo(0,y)); };
@@ -1287,7 +1297,8 @@ async function writeNpc(k, mode='n'){
     else if(d.qg!==undefined){ qas[+d.qg].grp=t.value.trim().toUpperCase(); }
     if(t.tagName==='TEXTAREA') growTA(t); });
   $$('[data-wl]',f).forEach(b=>b.onclick=()=>{ EDL=b.dataset.wl; redraw(); });
-  $$('[data-wopen]',f).forEach(a=>a.onclick=e=>{ if(dirty()){ e.preventDefault(); msg('먼저 저장하거나 취소하세요.'); } });
+  $$('[data-wopen]',f).forEach(a=>a.onclick=()=>wdStash());
+  $$('[data-qpg]',f).forEach(b=>b.onclick=()=>{ W.qpg=qp+(+b.dataset.qpg); redraw(); });
   /* 스크립트: 선택 */
   $$('[data-cc]',f).forEach(x=>x.onclick=e=>{ const id=x.dataset.cc, ids=byGroups(order,rows).map(r=>r.id);
     if(e.shiftKey && W.last && ids.includes(W.last)){ const a=ids.indexOf(W.last), b=ids.indexOf(id); ids.slice(Math.min(a,b),Math.max(a,b)+1).forEach(v=>W.sel.add(v)); }
@@ -1304,7 +1315,7 @@ async function writeNpc(k, mode='n'){
     const s=rows.filter(r=>W.sel.has(r.id)), o=rows.filter(r=>!W.sel.has(r.id)); s.forEach(r=>r.grp=to); W.open.add(to);
     const o2=grpOrder(o); if(!o2.includes(to)) o2.push(to); setRows(byGroups(o2,[...o,...s])); });
   /* NPC 순서 */
-  $$('[data-nmv]',f).forEach(b=>b.onclick=async()=>{ if(dirty()){ msg('먼저 저장하거나 취소하세요.'); return; } const t=k+(+b.dataset.nmv), l=clone(npcsRaw()); if(t<0||t>=l.length) return;
+  $$('[data-nmv]',f).forEach(b=>b.onclick=async()=>{ if(dirty()||others.length){ msg('먼저 저장하거나 취소하세요.'); return; } const t=k+(+b.dataset.nmv), l=clone(npcsRaw()); if(t<0||t>=l.length) return;
     [l[k],l[t]]=[l[t],l[k]]; const old=S.npcs; S.npcs=l; try { await saveSettings(); scriptSel=t; writeWork=null; location.hash='#write/n/'+t; } catch(x){ S.npcs=old; msg(x.message); } });
   /* 묶음 펼치기: 연 묶음만 목록을 그림 (스크롤 짧게) */
   $$('[data-cgo]',f).forEach(h=>h.onclick=()=>{ const g=order[+h.dataset.cgo]; W.open.has(g)?W.open.delete(g):W.open.add(g); redraw(); });
@@ -1328,28 +1339,31 @@ async function writeNpc(k, mode='n'){
     try { await api.deleteQa(auth.pw, r.id); qas.splice(+b.dataset.qdel,1); W.qorder=qas.map(r=>r.id+'|'+r.grp).join(','); qaDrop(c.id); redraw(); } catch(x){ msg(x.message); } });
   $$('[data-odel]',f).forEach(b=>b.onclick=()=>{ if(!twoClick(b,'한 번 더')) return; c.events.splice(+b.dataset.odel,1); redraw(); });
   const leave = to => { writeWork=null; location.hash=to; };
-  $('[data-wcancel]',f).onclick=()=>{ if(isNew){ leave(back); return; } writeWork=null; redraw(); };
-  $('[data-wback]',f).onclick=e=>{ e.preventDefault(); if(dirty() && !twoClick(e.currentTarget,'저장 안 한 변경 버리기')) return; leave(back); };
-  $('[data-wdel]',f)?.addEventListener('click',async e=>{ if(!twoClick(e.currentTarget,'한 번 더 누르면 NPC와 스크립트 모두 삭제')) return;
+  $('[data-wcancel]',f).onclick=()=>{ delete WD[key]; if(isNew){ leave(back); return; } writeWork=null; redraw(); };
+  $('[data-wback]',f).onclick=e=>{ e.preventDefault(); if((dirty()||others.length) && !twoClick(e.currentTarget,'저장 안 한 변경 모두 버리기')) return; Object.keys(WD).forEach(x=>delete WD[x]); leave(back); };
+  $('[data-wdel]',f)?.addEventListener('click',async e=>{ if(others.length){ msg('다른 NPC를 먼저 저장하거나 취소하세요.'); return; } if(!twoClick(e.currentTarget,'한 번 더 누르면 NPC와 스크립트 모두 삭제')) return;
     const l=clone(npcsRaw()); const gone=l.splice(k,1)[0]; const old=S.npcs; S.npcs=l;
     try { if(gone?.id) await api.deleteNpcScripts(auth.pw, gone.id); await saveSettings(); if(gone?.id){ scrDrop(gone.id); qaDrop(gone.id); } scriptSel=Math.max(0,k-1); leave('#write/n/'+(l.length?scriptSel:'new')); } catch(x){ S.npcs=old; msg(x.message); } });
-  $('[data-wsave]',f).onclick=async e=>{ if(!String(L(c.name)||'').trim()){ W.infoOpen=true; if(info) info.open=true; msg('NPC 이름을 입력하세요.'); return; }
+  $('[data-wsave]',f).onclick=async e=>{ const ws=[W, ...others];
+    const bad=ws.find(x=>!String(L(x.c.name)||'').trim()); if(bad){ if(bad!==W){ msg('이름 없는 NPC가 있습니다.'); return; } W.infoOpen=true; if(info) info.open=true; msg('NPC 이름을 입력하세요.'); return; }
     const btn=e.currentTarget; btn.disabled=true; msg('저장 중…');
     try {
-      if(!c.id) c.id=newNpcId();
-      const rows=W.rows||[];
-      /* 예전 형식 사건을 한 편씩 따로 저장 */
-      if(c.events.length){ const base=rows.length; for(let j=0;j<c.events.length;j++){ const r=legacyRow(c.id, c.events[j], base+j+1); r.find=findText(r, L(c.name)); r.id=await api.saveScript(auth.pw, r); const g=String(r.grp||'EVENTS').toUpperCase(); rows.push({id:r.id, _id:r.id, title:r.head?.title, base:g, grp:g, group:g, _ord:r.ord||0}); } c.events=[]; W.rows=rows; SCR.idx=null; }
-      /* 묶음·순서는 스크립트를 고치지 않고 이 NPC의 보기 설정으로 저장 (다른 NPC 쪽은 그대로) */
-      if(W.rows) npcView(c, rows);
-      const qo=qas.map(r=>r.id+'|'+r.grp).join(','); if(qo!==W.qorder && qas.length){ await api.orderQa(auth.pw, qas.map(r=>r.id), qas.map(r=>r.grp||'')); W.qorder=qo; qaDrop(c.id); }
-      const l=clone(npcsRaw()); let at=k; const save={...c}; delete save.events; if(isNew){ l.push(save); at=l.length-1; } else l[k]=save;
+      const l=clone(npcsRaw()); let at=k;
+      for(const x of ws){ const sv=await npcPrep(x); if(x.k<0){ l.push(sv); if(x===W) at=l.length-1; } else l[x.k]=sv; }
       const old=S.npcs; S.npcs=l; try { await saveSettings(); } catch(x){ S.npcs=old; throw x; }
-      scrDrop(c.id); scriptSel=at; scriptEv=0; W.base=mgrSig(W);
+      ws.forEach(x=>{ scrDrop(x.c.id); x.base=mgrSig(x); delete WD[x.key]; }); scriptSel=at; scriptEv=0;
       if(isNew){ writeWork=null; location.hash='#write/n/'+at; } else redraw();
-      setTimeout(()=>writeMsg(document,'저장했습니다.'),60);
+      setTimeout(()=>writeMsg(document,ws.length>1?`NPC ${ws.length}명 저장했습니다.`:'저장했습니다.'),60);
     } catch(x){ msg(x.message); } finally { btn.disabled=false; } };
 }
+/* NPC 하나 저장 준비: 예전 형식 사건 따로 저장, 묶음·순서 보기 설정, Q&A 순서. 설정에 넣을 NPC를 돌려줌 */
+async function npcPrep(W){ const c=W.c, qas=W.qas||[]; c.events=c.events||[];
+  if(!c.id) c.id=newNpcId();
+  const rows=W.rows||[];
+  if(c.events.length){ const base=rows.length; for(let j=0;j<c.events.length;j++){ const r=legacyRow(c.id, c.events[j], base+j+1); r.find=findText(r, L(c.name)); r.id=await api.saveScript(auth.pw, r); const g=String(r.grp||'EVENTS').toUpperCase(); rows.push({id:r.id, _id:r.id, title:r.head?.title, base:g, grp:g, group:g, _ord:r.ord||0}); } c.events=[]; W.rows=rows; SCR.idx=null; }
+  if(W.rows) npcView(c, rows);
+  const qo=qas.map(r=>r.id+'|'+r.grp).join(','); if(qo!==W.qorder && qas.length){ await api.orderQa(auth.pw, qas.map(r=>r.id), qas.map(r=>r.grp||'')); W.qorder=qo; qaDrop(c.id); }
+  const save={...c}; delete save.events; return save; }
 
 /* 콘솔 위 탭: 스크립트(전체 표) · 묶음 · Q&A · NPC */
 const conTabs = (t, k) => { const K=k>=0?k:(scriptSel>=0&&npcsRaw()[scriptSel]?scriptSel:0);
