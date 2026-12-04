@@ -1035,6 +1035,10 @@ const wdDirty = W => isNpcW(W) && mgrSig(W)!==W.base;
 const wdStash = () => { const W=writeWork; if(!isNpcW(W)) return; if(wdDirty(W)) WD[W.key]=W; else delete WD[W.key]; };
 const wdList = () => { wdStash(); return Object.values(WD); };
 window.addEventListener('beforeunload', e=>{ if(wdList().length){ e.preventDefault(); e.returnValue=''; } });
+/* 예전 버그로 한쪽 언어 칸에 첫 글자만 남은 값({en:'W', ko:'WINTER'}) 찾아 고치기 */
+const lvFix = v => { if(!isLV(v)||v.en==null||v.ko==null) return null; const e=String(v.en), k=String(v.ko), up=x=>x.toUpperCase();
+  if(e.length===1 && k.length>1 && up(k).startsWith(up(e))) return {ko:k}; if(k.length===1 && e.length>1 && up(e).startsWith(up(k))) return {en:e}; return null; };
+const npcFixes = () => { let n=0; const l=clone(npcsRaw()).map(c=>{ for(const f of Object.keys(c)){ const x=lvFix(c[f]); if(x){ c[f]=x; n++; } } return c; }); return {n, l}; };
 const blankNpc = () => ({name:'',role:'',place:'',edit:'',source:'',relations:'',profile:'',events:[]});
 const newNpcId = () => 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const writeMsg = (f, t) => { const m=$('.wr-msg',f); if(!m) return; m.textContent=t; clearTimeout(writeMsg.t); writeMsg.t=setTimeout(()=>{ m.textContent=''; },5000); };
@@ -1284,7 +1288,7 @@ async function writeNpc(k, mode='n'){
       <select data-cmv aria-label="묶음 옮기기"><option value="">묶음 옮기기</option>${order.map((x,gi)=>`<option value="${gi}">${esc(x)}</option>`).join('')}<option value="+">+ 새 묶음</option></select>
       <button type="button" class="lk" data-cend="-1">맨 위로</button><button type="button" class="lk" data-cend="1">맨 아래로</button>
       <button type="button" class="lk cs-del" data-cdel>삭제</button><button type="button" class="lk" data-cclr>선택 해제</button>`:''}
-      <span class="wr-msg" role="status"></span>${mode==='n'&&!isNew?'<button type="button" class="lk" data-nmv="-1">앞으로</button><button type="button" class="lk" data-nmv="1">뒤로</button>':''}${isNew||n||mode!=='n'?'':'<button type="button" class="lk" data-wdel>이 NPC 삭제</button>'}${others.length?`<span class="wr-msg mute">저장 안 한 NPC: ${others.map(x=>esc(L(x.c.name)||'새 NPC')).join(', ')}</span>`:''}<button type="button" class="btn ghost" data-wcancel>취소</button><button type="button" class="btn" data-wsave>${others.length?'모두 저장':'저장'}</button></div>
+      <span class="wr-msg" role="status"></span>${mode==='n'&&!isNew?'<button type="button" class="lk" data-nmv="-1">앞으로</button><button type="button" class="lk" data-nmv="1">뒤로</button>':''}${isNew||n||mode!=='n'?'':'<button type="button" class="lk" data-wdel>이 NPC 삭제</button>'}${mode==='n'&&!others.length&&!dirty()&&npcFixes().n?`<button type="button" class="lk" data-lvfix>첫 글자만 남은 칸 고치기 (${npcFixes().n})</button>`:''}${others.length?`<span class="wr-msg mute">저장 안 한 NPC: ${others.map(x=>esc(L(x.c.name)||'새 NPC')).join(', ')}</span>`:''}<button type="button" class="btn ghost" data-wcancel>취소</button><button type="button" class="btn" data-wsave>${others.length?'모두 저장':'저장'}</button></div>
     </main>`);
   const msg = t => writeMsg(f,t);
   const redraw = () => { const y=window.scrollY; writeNpc(k, mode).then(()=>window.scrollTo(0,y)); };
@@ -1298,6 +1302,8 @@ async function writeNpc(k, mode='n'){
     if(t.tagName==='TEXTAREA') growTA(t); });
   $$('[data-wl]',f).forEach(b=>b.onclick=()=>{ EDL=b.dataset.wl; redraw(); });
   $$('[data-wopen]',f).forEach(a=>a.onclick=()=>wdStash());
+  $('[data-lvfix]',f)?.addEventListener('click',async()=>{ const {n:cnt,l}=npcFixes(), old=S.npcs; S.npcs=l; msg('저장 중…');
+    try { await saveSettings(); writeWork=null; redraw(); setTimeout(()=>writeMsg(document,`${cnt}곳 고쳤습니다.`),60); } catch(x){ S.npcs=old; msg(x.message); } });
   $$('[data-qpg]',f).forEach(b=>b.onclick=()=>{ W.qpg=qp+(+b.dataset.qpg); redraw(); });
   /* 스크립트: 선택 */
   $$('[data-cc]',f).forEach(x=>x.onclick=e=>{ const id=x.dataset.cc, ids=byGroups(order,rows).map(r=>r.id);

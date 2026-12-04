@@ -353,9 +353,11 @@ const loc = o => isLV(o) ? L(o) : Array.isArray(o) ? o.map(loc) : (o && typeof o
 const LGet = (v, lang) => isLV(v) ? String(v[lang]??'') : (v==null||v==='' ? '' : ((hasKo(v)?'ko':'en')===lang || !otherLangOK(v) ? String(v) : ''));
 const otherLangOK = v => /[A-Za-z가-힣]/.test(String(v)); // 숫자·기호만 있는 값은 두 언어 공통
 const LOther = (v, lang) => { const o=lang==='ko'?'en':'ko'; if(isLV(v)) return String(v[o]??''); return LGet(v,lang)==='' ? String(v??'') : ''; };
+/* 글자만 보고 언어를 알 수 없는 값(한국어 칸에 영문, 영어 칸에 한글)은 {언어:값}으로 남김 — 안 그러면 다음 글자를 칠 때 첫 글자가 다른 언어 칸으로 넘어감 */
+const LOne = (lang, val) => (val!=='' && otherLangOK(val) && (hasKo(val)?'ko':'en')!==lang) ? {[lang]:val} : val;
 function LSet(old, lang, val){
-  if(!isLV(old)){ const s=old==null?'':String(old); if(s===''||!otherLangOK(s)) return val; const base=hasKo(s)?'ko':'en'; if(base===lang) return val; if(val==='') return s; return {[base]:s,[lang]:val}; }
-  const n={...old}; if(val==='') delete n[lang]; else n[lang]=val; const ks=Object.keys(n); return ks.length===0 ? '' : ks.length===1 ? n[ks[0]] : n;
+  if(!isLV(old)){ const s=old==null?'':String(old); if(s===''||!otherLangOK(s)) return LOne(lang,val); const base=hasKo(s)?'ko':'en'; if(base===lang) return LOne(lang,val); if(val==='') return s; return {[base]:s,[lang]:val}; }
+  const n={...old}; if(val==='') delete n[lang]; else n[lang]=val; const ks=Object.keys(n); return ks.length===0 ? '' : ks.length===1 ? LOne(ks[0], n[ks[0]]) : n;
 }
 
 /* ================= 화면 글자 (en / ko) =================
