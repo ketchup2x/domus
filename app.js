@@ -408,11 +408,11 @@ const UI_TEXT = [
   ['script','no Q&A yet'],['script','{n} linked'],['script','Q&A · {n} entries'],['script','npc Q&A · {n} data sets'],['script','RCS Q&A EXPLORER'],['script','RCS Q&A EXPLORER — SEARCH'],
   ['script','Q&A LIBRARY · VOL DOM002'],['script','One data set per NPC. Each member is one question with its follow-ups.'],['script','END OF QUESTION {id}'],
   ['script','filter'],['script','FILTER'],['script','SEARCH IN'],['script','titles and text'],['script','titles only'],['script','any of them'],['script','all of them'],['script','reset'],['script','close'],
-  ['script','in: all text'],['script','in: titles'],['script','show NPCs'],['script','SHOW NPCS'],['script','show all']
+  ['script','show NPCs'],['script','SHOW NPCS'],['script','show all']
 ];
 /* 한국어 기본값 (화면 글자에서 고치면 그 값이 우선) */
 const UI_KO = {'filter':'필터','FILTER':'필터','SEARCH IN':'검색 범위','titles and text':'제목 + 본문','titles only':'제목','any of them':'하나라도 포함','all of them':'모두 포함','reset':'초기화','close':'닫기',
-  'in: all text':'범위: 제목 + 본문','in: titles':'범위: 제목','show NPCs':'NPC 고르기','SHOW NPCS':'NPC 고르기','show all':'전체 보기'};
+  'show NPCs':'NPC 고르기','SHOW NPCS':'NPC 고르기','show all':'전체 보기'};
 const uiEdits = () => S.design?.ui || {};
 /* 영어 원문 하나를 지금 언어로 */
 /* 한국어는 관리자가 직접 넣은 것만. 비어 있으면 영어 그대로 */
@@ -1482,7 +1482,6 @@ const evLines = e => e._id ? playLines(e) : textLines(e.text);
 const SQ = {open:false, scope:'all', npcs:new Set(), all:false};
 const LENS = '<svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><circle cx="5" cy="5" r="3.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M7.7 7.7L11 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
 const sqN = () => SQ.npcs.size + (SQ.scope==='title'?1:0);
-const sqInfo = () => `${T(SQ.scope==='title'?'in: titles':'in: all text')}${SQ.npcs.size?` · NPC ${SQ.npcs.size}`:''}`;
 const sqBtn = () => `<button type="button" class="lk sf-btn${sqN()?' on':''}" data-sqo aria-expanded="${SQ.open}" title="${esc(T('filter'))}" aria-label="${esc(T('filter'))}">${FUNNEL}<span>${esc(T('filter'))}${sqN()?` ${sqN()}`:''}</span></button>`;
 const sqPop = () => !SQ.open ? '' : `<div class="sf-pop sq-pop" role="dialog" aria-label="${esc(T('filter'))}"><div class="sf-top"><span>${esc(T('FILTER'))}</span><span>${sqN()?`<button type="button" class="lk" data-sqclr>${esc(T('reset'))}</button> `:''}<button type="button" class="lk b-x" data-sqx2 aria-label="close">${esc(T('close'))} ✕</button></span></div>
   <div class="sf-body"><h6>${esc(T('SEARCH IN'))}</h6>${[['all','titles and text'],['title','titles only']].map(([v,t])=>`<label><input type="radio" name="sqscope" data-sqs value="${v}" ${SQ.scope===v?'checked':''}> <span>${esc(T(t))}</span></label>`).join('')}
@@ -1701,7 +1700,7 @@ function scriptB(list){
     results=`<div class="b-head"><span>${r.loading&&!r.hits.length?esc(T('loading…')):TT('{n} HITS',{n:r.hits.length})}</span><span><button class="lk" data-clear style="text-decoration:underline">close search</button></span></div><div class="b-scroll" style="max-height:640px">${r.hits.map(h=>`<button class="b-res" ${h.sid?`data-gos="${esc(h.sid)}"`:`data-hit="${h.k}:${h.j}"`}><span style="font-weight:600">${esc(String(h.group||'').toUpperCase())}</span><span class="b-hide" style="color:var(--muted)">${pad(h.k+1,3)} ${esc(h.name)}</span><span>${fmt(h.title)}${h.summary?` <span style="color:var(--muted)">${esc(h.summary)}</span>`:''}</span></button>`).join('')}</div>`; }
   return { path:`\\\\DOMUS\\RECORDS\\SCRIPTS\\${esc(String(c.name).replace(/\s+/g,'-'))}\\${cur?esc(curG.name.replace(/\s+/g,'-')):'PROFILE'}\\`, note:TT('explorer · {n} entries',{n:pad(list.length)}), html:`<div style="padding-top:clamp(48px,7vw,96px)"><section class="b-win" data-img="s-panel" aria-label="Script explorer">
     <div class="b-bar"><span>${esc(T(scriptQ?'RCS SCRIPT EXPLORER — SEARCH':'RCS SCRIPT EXPLORER'))}</span><span>${esc(c.name)} › ${where}</span><span>${scrEdOpen()?'EDITING':'READ ONLY'}</span></div>
-    <form class="b-tool sq-wrap" id="bFind"><label style="display:flex;align-items:center;gap:8px;flex:1 1 260px"><span>${LENS} find:</span><input type="search" class="b-in" id="bQ" value="${esc(scriptQ)}" aria-label="Search all entries"></label>${sqBtn()}<span class="mute">${esc(sqInfo())} ↵</span>${sqPop()}</form>
+    <form class="b-tool sq-wrap" id="bFind"><label style="display:flex;align-items:center;gap:8px;flex:1 1 260px"><span>${LENS} find:</span><input type="search" class="b-in" id="bQ" value="${esc(scriptQ)}" aria-label="Search all entries"></label>${sqBtn()}<span class="mute">in: all entries ↵</span>${sqPop()}</form>
     <div class="b-tool b-opt">${scrOpts()}</div>
     ${scriptQ?results:`<div class="b-panes">
       <div class="b-pane sf-wrap"><div class="b-head"><span>ENTRIES</span><span>${sfBtn()} ${canEd?(scrRen!==null?'<button type="button" class="lk" data-sgok>save</button> <button type="button" class="lk b-x" data-sgno title="닫기" aria-label="닫기">close ✕</button> ':'<button type="button" class="lk" data-sgren>edit</button> '):''}${scrRen!==null?'':pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div>${sfPop(list)}</div>

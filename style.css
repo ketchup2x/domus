@@ -802,5 +802,5 @@ a.wr-lt:hover{text-decoration:underline}
 .cx-ed .wr-h{margin:18px 0 0;font:600 11px var(--f-mono);letter-spacing:.08em;text-transform:uppercase}
 .cx-ed .wr-ta{font-size:12.5px;line-height:1.6}
 /* 아이콘: 대문자 높이만큼, 글자 바닥선에 맞춤 */
-.ic{width:.8em;height:.8em;vertical-align:baseline;top:0}
-.sf-btn,#bFind label>span:first-child{align-items:baseline}
+.ic{width:.8em;height:.8em;vertical-align:middle;top:0}
+.sf-btn,#bFind label>span:first-child{align-items:center}
