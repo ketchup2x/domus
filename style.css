@@ -676,3 +676,13 @@ a.wr-lt:hover{text-decoration:underline}
 
 /* 탐색기 편집 창 닫기 */
 .b-x{margin-left:6px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+
+/* 올리기: 같은/비슷한 제목 확인 */
+.bk-sum{border:1px solid var(--ink);padding:10px 12px;margin:10px 0}
+.bk-sum p{margin:0 0 6px}.bk-all{display:block;margin-top:4px}
+.bk-hit{grid-column:1/-1;padding:4px 0 8px 5ch;border-bottom:1px dotted var(--line);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.bk-hit select{font:inherit}
+.bk-open .bk-k{color:var(--accent);font-weight:600}
+.bk-hit>[data-bdf]{flex-basis:100%}
+.bk-df{max-height:320px;overflow:auto;border:1px solid var(--line);padding:6px 8px;white-space:pre-wrap;font-size:12px;background:var(--paper,#f6f6f3)}
+.bk-o{color:#9b2c2c;background:#fbeaea}.bk-n{color:#1d5f2a;background:#e6f4e8}.bk-s{color:var(--muted)}

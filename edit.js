@@ -1066,7 +1066,7 @@ pages.write = async (id, sub) => {
 /* 여러 편 한 번에: ===== 로 나눈 블록마다 스크립트(# 장면) 또는 Q&A(Q:). NPC: 줄은 다음 블록에도 이어짐 */
 
 /* 붙여넣기 업로드 본체: 붙여넣기 화면과 탐색기 + 가 같이 씀 */
-async function bulkRun(W, items, newN, msg){ const todo=items.filter(x=>x.ok&&(x.npc||x.place||x.kind==='qa')); let firstSid=null, done=0; const fail=[];
+async function bulkRun(W, items, newN, msg){ const todo=items.filter(x=>x.ok&&(x.npc||x.place||x.kind==='qa')&&x.act!=='skip'); let firstSid=null, done=0; const fail=[];
       { const strip=({events, ...y})=>y, used=[...new Set(todo.map(x=>x.npc))];
         if(newN.length || npcsRaw().some(x=>!x.id && used.some(nm=>sameName(x,nm)))){ const l=npcsRaw().map(x=>(!x.id && used.some(nm=>sameName(x,nm)))?{...x, id:newNpcId()}:x).map(strip); newN.forEach(nm=>l.push(strip({...blankNpc(), id:newNpcId(), name:LSet('',EDL,nm)}))); const old=S.npcs; S.npcs=l; try { await saveSettings(); } catch(x){ S.npcs=old; throw x; } } }
       const list=npcsRaw(), npcOf=nm=>list.find(x=>sameName(x,nm));
@@ -1081,7 +1081,7 @@ async function bulkRun(W, items, newN, msg){ const todo=items.filter(x=>x.ok&&(x
             for(const kk of ['title','summary','where','when','needs','passage']) if(p.head[kk]!==undefined) h[kk]=LSet('',EDL,p.head[kk]);
             if(p.head.chars) h.chars=p.head.chars;
             if(it.place){ h.place=it.place; if(p.head.lead) h.lead=p.head.lead; if(p.head.ment) h.ment=p.head.ment; if(p.head.ev) h.ev=String(p.head.ev); if(p.head.gord!==undefined && p.head.gord!=='') h.gord=/=/.test(String(p.head.gord))?String(p.head.gord):+p.head.gord; }
-            const same=W.over?(rows.find(r=>p.head.passage && low(L(r.head?.passage,'en'))===low(p.head.passage)) || rows.find(r=>low(L(r.head?.title,'en'))===low(p.head.title) || low(L(r.head?.title,'ko'))===low(p.head.title))):null;
+            const same=it.act==='new'?null:it.act==='over'?(rows.find(r=>r.id===it.target)||null):W.over?(rows.find(r=>p.head.passage && low(L(r.head?.passage,'en'))===low(p.head.passage)) || rows.find(r=>low(L(r.head?.title,'en'))===low(p.head.title) || low(L(r.head?.title,'ko'))===low(p.head.title))):null;
             let merged=false, body={scenes:p.scenes.map(x=>({...x, title:x.title?LSet('',EDL,x.title):'', text:LSet('',EDL,x.text), choices:x.choices.map(c=>({...c, text:LSet('',EDL,c.text)}))}))};
             if(same){ /* 같은 스크립트를 다른 언어로 올리면 그 언어 칸만 채우고 나머지 언어는 그대로 둠 */
               const old=(await api.scriptGet(same.id).catch(()=>null))||{}, os=old.body?.scenes||[], ns=p.scenes;
@@ -1095,7 +1095,7 @@ async function bulkRun(W, items, newN, msg){ const todo=items.filter(x=>x.ok&&(x
             row.body.scenes.forEach(x=>[...(x.choices||[]),...(x.outs||[])].forEach(c=>{ (c.cond||[]).forEach(z=>addT(t.cond,z.n)); (c.res||[]).forEach(z=>addT(t.res,z.n)); })); (h.chars||[]).forEach(z=>addT(t.cast,z));
             if(!same) rows.push(row); const id=await api.saveScript(auth.pw, row); row.id=id; scrDrop(n.id); firstSid=firstSid||id; }
           else { const p=it.p, lg=it.lang||EDL, h={tags:p.head.tags||[]}; for(const kk of ['date','credit','ref']) if(p.head[kk]) h[kk]=p.head[kk];
-            const same=(W.over&&h.ref)?rows.find(r=>r.head?.ref===h.ref):null, os=same?.body?.steps||[], keep=os.length===p.steps.length;
+            const same=it.act==='new'?null:it.act==='over'?(rows.find(r=>r.id===it.target)||null):(W.over&&h.ref)?rows.find(r=>r.head?.ref===h.ref):null, os=same?.body?.steps||[], keep=os.length===p.steps.length;
             const row={id:same?same.id:null, npc:n.id, grp:(p.head.grp||same?.grp||last?.grp||'').toUpperCase(), ord:same?same.ord:(last?last.ord:0)+1, head:same?{...same.head, ...h}:h,
               body:{steps:p.steps.map((x,i)=>{ let q=LSet(keep?os[i].q||'':'',lg,x.q), a=LSet(keep?os[i].a||'':'',lg,x.a); if(x.kq) q=LSet(q,'ko',x.kq); if(x.ka) a=LSet(a,'ko',x.ka); return {q,a}; })}};
             row.find=qaFindText(row, n.name); (row.head.tags||[]).forEach(v=>addT(t.qa,v));
@@ -1108,6 +1108,43 @@ async function bulkRun(W, items, newN, msg){ const todo=items.filter(x=>x.ok&&(x
       if(dirty){ const old=S.scriptTags; S.scriptTags=t; try { await saveSettings(); } catch(x){ S.scriptTags=old; console.warn(x); } }
       return {done, fail, shapeFail, firstSid}; }
 
+/* 올리기 전 확인: 같은 NPC에 같은 제목 · 비슷한 제목(띄어쓰기·기호·철자 조금 다름)이 있는지, 올리는 글끼리 겹치는지.
+   찾은 글마다 it.hit = {kind:'same'|'like', rows:[{id,title,grp}], dup}, it.act = 'over'|'new'|'skip' (고르기 전 null), it.target = 덮어쓸 id */
+const tNorm = v => String(v||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+const tGrams = s => { const g=new Map(); for(let i=0;i<s.length-1;i++){ const k=s.slice(i,i+2); g.set(k,(g.get(k)||0)+1); } return g; };
+const tSim = (a, b) => { if(!a||!b) return 0; if(a===b) return 1; if(a.length<2||b.length<2) return 0; const A=tGrams(a), B=tGrams(b); let n=0; A.forEach((v,k)=>{ n+=Math.min(v,B.get(k)||0); }); return 2*n/(a.length+b.length-2); };
+const itTitle = it => it.kind==='qa' ? String(it.p.steps[0]?.q||'').split('\n')[0] : String(it.p.head.title||'');
+async function bulkCheck(items){
+  const list=npcsRaw(), cache={}, low=v=>String(v||'').trim().toLowerCase();
+  const rowsOf=(id,kind)=>{ const key=kind+':'+id; if(!cache[key]) cache[key]=(kind==='qa'?api.qaList(id):api.scriptList(id)).catch(()=>[]); return cache[key]; };
+  const seen={};
+  for(const it of items){ it.hit=null; it.act=null; it.target=null; if(!it.ok || !(it.npc||it.place)) continue;
+    const n=it.place?{id:'place:'+it.place}:list.find(x=>sameName(x,it.npc)), t=itTitle(it), nt=tNorm(t), key=(n?.id||it.npc||it.place)+'|'+it.kind+'|'+nt;
+    const dup=seen[key]; seen[key]=seen[key]||it.n;
+    const rows=n?.id ? await rowsOf(n.id, it.kind) : [];
+    const rt=r=>it.kind==='qa'?String(L(r.body?.steps?.[0]?.q,'en')||'').split('\n')[0]:String(L(r.head?.title,'en')||''), rtk=r=>it.kind==='qa'?LGet(r.body?.steps?.[0]?.q,'ko'):LGet(r.head?.title,'ko');
+    const same=rows.filter(r=>(it.kind==='script' && it.p.head.passage && low(L(r.head?.passage,'en'))===low(it.p.head.passage)) || low(rt(r))===low(t) || (rtk(r) && low(rtk(r))===low(t)));
+    const like=same.length?[]:rows.filter(r=>{ const a=tNorm(rt(r)); return a===nt || tSim(a,nt)>=0.85; });
+    const pick=same.length?same:like;
+    if(pick.length || dup) it.hit={kind:same.length?'same':pick.length?'like':'dup', dup, rows:pick.slice(0,5).map(r=>({id:r.id, title:rt(r), grp:r.grp||'', row:r}))};
+  }
+  return items.filter(x=>x.hit);
+}
+/* 비교: 지금 있는 글과 올릴 글을 줄 단위로 (같은 줄은 흐리게, 빠진 줄 / 새 줄 표시) */
+const itLines = it => it.kind==='qa' ? it.p.steps.flatMap(x=>['Q: '+x.q, 'A: '+x.a]).join('\n').split('\n')
+  : [it.p.head.summary?'Summary: '+it.p.head.summary:'', ...it.p.scenes.flatMap(x=>['# '+x.id, ...String(x.text||'').split('\n'), ...(x.choices||[]).map(c=>'> '+c.text)])].filter(Boolean);
+const rowLines = (r, kind, lg) => kind==='qa' ? (r.body?.steps||[]).flatMap(x=>['Q: '+LGet(x.q,lg), 'A: '+LGet(x.a,lg)]).join('\n').split('\n')
+  : [LGet(r.head?.summary,lg)?'Summary: '+LGet(r.head?.summary,lg):'', ...(r.body?.scenes||[]).flatMap(x=>['# '+x.id, ...String(LGet(x.text,lg)||'').split('\n'), ...(x.choices||[]).map(c=>'> '+LGet(c.text,lg))])].filter(Boolean);
+function lineDiff(a, b){ const n=a.length, m=b.length; if(n*m>400000) return null; const d=Array.from({length:n+1},()=>new Uint16Array(m+1));
+  for(let i=n-1;i>=0;i--) for(let j=m-1;j>=0;j--) d[i][j]=a[i].trim()===b[j].trim()?d[i+1][j+1]+1:Math.max(d[i+1][j],d[i][j+1]);
+  const out=[]; let i=0,j=0; while(i<n&&j<m){ if(a[i].trim()===b[j].trim()){ out.push([0,a[i]]); i++; j++; } else if(d[i+1][j]>=d[i][j+1]) out.push([-1,a[i++]]); else out.push([1,b[j++]]); }
+  while(i<n) out.push([-1,a[i++]]); while(j<m) out.push([1,b[j++]]); return out; }
+async function bulkDiffHTML(it, target, lg){ let r=it.hit.rows.find(x=>x.id===target)?.row; if(!r) return '';
+  if(it.kind==='script'){ r=(await api.scriptGet(target).catch(()=>null))||r; }
+  const a=rowLines(r, it.kind, lg), b=itLines(it), df=lineDiff(a,b);
+  if(!df) return '<p class="mute">글이 길어 줄 비교는 생략합니다.</p>';
+  const ch=df.filter(x=>x[0]).length;
+  return `<div class="bk-df"><p class="mute">${ch?`다른 줄 ${ch}개 · <span class="bk-o">− 지금 있는 글에만</span> · <span class="bk-n">+ 올릴 글에만</span>`:'내용이 같습니다.'}</p>${df.map(([k,s])=>`<div class="${k<0?'bk-o':k>0?'bk-n':'bk-s'}">${k<0?'−':k>0?'+':'&nbsp;'} ${esc(s)||'&nbsp;'}</div>`).join('')}</div>`; }
 /* 탐색기 + : TEXT 칸에서 바로 쓰거나 파일로 올림 (붙여넣기 양식 그대로, NPC·묶음은 보던 것으로 채움) */
 const scrNewForm = (npcName, grp, qa) => `<div class="si-ed"><span class="si-msg mute" role="status"></span>
   <div class="mute" style="margin-bottom:6px">NPC ${esc(npcName)}${grp?' · 묶음 '+esc(grp):''}</div>
@@ -1123,7 +1160,11 @@ function scrNewBind(f, npcName, grp, close){
     if(!/^\s*(NPC|Place)\s*:/mi.test(txt)) txt='NPC: '+npcName+'\n'+txt;
     const items=bulkParse(txt); items.forEach(it=>{ if(it.p && grp && !it.p.head.grp) it.p.head.grp=grp; });
     if(!items.some(x=>x.ok&&(x.npc||x.place))){ say('읽을 수 있는 글이 없습니다. 스크립트는 제목과 장면, Q&A는 Q:와 A: 줄이 있는지 확인하세요.'); return; }
-    b.disabled=true; say('업로드 중…');
+    b.disabled=true; say('제목 확인 중…');
+    const hits=await bulkCheck(items).catch(()=>[]);
+    if(hits.length){ b.disabled=false; if(m){ m.innerHTML=`같거나 비슷한 제목이 있어 올리지 않았습니다: ${hits.slice(0,5).map(x=>'‘'+esc(itTitle(x))+'’').join(', ')}${hits.length>5?' …':''} <button type="button" class="lk" data-sngo>올리기 화면에서 비교하고 고르기</button>`;
+        $('[data-sngo]',m).onclick=()=>{ scrClose(); writeWork={key:'bulk', txt, items:null, over:true, busy:false, needRead:true}; location.hash='#write/bulk'; }; } return; }
+    say('업로드 중…');
     try { const r=await bulkRun({over:true}, items, [], say);
       const t=`${r.done}편 업로드했습니다.${r.fail.length?` 실패 ${r.fail.length}편`:''}${r.shapeFail.length?` 영문과 구조가 달라 저장하지 않은 것 ${r.shapeFail.length}편`:''}`;
       if(!r.fail.length && !r.shapeFail.length){ close(true); if(r.firstSid) await goScript(r.firstSid); setTimeout(()=>toast(t),300); } else { b.disabled=false; say(t); } }
@@ -1156,6 +1197,12 @@ function writeBulk(){
   const npcs=npcsRaw();
   const items=W.items||[], bad=items.filter(x=>!x.ok||(!x.npc&&!x.place)), newN=[...new Set(items.filter(x=>x.npc&&!x.place&&!npcs.some(n=>sameName(n,x.npc))).map(x=>x.npc))];
   const big=W.txt.length>1500000;
+  const hits=items.filter(x=>x.hit), open=hits.filter(x=>!x.act), nSame=hits.filter(x=>x.hit.kind==='same').length, nLike=hits.filter(x=>x.hit.kind==='like').length, nDup=hits.filter(x=>x.hit.dup).length;
+  const KIND={same:'같은 제목 있음', like:'비슷한 제목 있음', dup:'올리는 글끼리 제목 겹침'};
+  const hitRow = (x, i) => !x.hit ? '' : `<div class="bk-hit${x.act?'':' bk-open'}"><span class="bk-k">${KIND[x.hit.kind]}</span>${x.hit.rows.map(r=>` ‘${esc(r.title)}’${r.grp?` <span class="mute">${esc(r.grp)}</span>`:''}`).join(',')}${x.hit.dup?` <span class="mute">· ${x.hit.dup}번과 같은 제목</span>`:''}
+      <select data-bact="${i}" aria-label="처리"><option value="">고르기</option>${x.hit.rows.map(r=>`<option value="over:${esc(r.id)}" ${x.act==='over'&&x.target===r.id?'selected':''}>덮어쓰기${x.hit.rows.length>1?': '+esc(r.title):''}</option>`).join('')}<option value="new" ${x.act==='new'?'selected':''}>따로 추가</option><option value="skip" ${x.act==='skip'?'selected':''}>건너뛰기</option></select>
+      ${x.hit.rows.length?`<button type="button" class="lk" data-bdiff="${i}">비교</button>`:''}<div data-bdf="${i}"></div></div>`;
+  const allBtns = (k, lab) => `<span class="bk-all">${lab} 모두: ${k!=='dup'?`<button type="button" class="lk" data-ball="${k}|over">덮어쓰기</button> · `:''}<button type="button" class="lk" data-ball="${k}|new">따로 추가</button> · <button type="button" class="lk" data-ball="${k}|skip">건너뛰기</button></span>`;
   const f = mount('script','wr-page', `${header('script')}<main class="mainw">
     <div class="crumb"><span><a href="#${viewNow}" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}UPLOAD\\</span>${wrLang()}</div>
     <div class="wr">
@@ -1164,13 +1211,13 @@ function writeBulk(){
       <label class="wr-help"><input type="file" data-bfile accept=".md,.txt,.json,text/plain,application/json" multiple> 파일에서 불러오기 (여러 개 가능, Q&amp;A 보관소 .json도 가능)</label>
       ${W.dq?`<div class="wr-help">Q&amp;A 보관소 파일: 글 ${W.dq.length}개 <button type="button" class="btn ghost" data-dqclr>비우기</button><p class="wr-help">글마다 한 번만 저장하고, 태그에 있는 NPC의 Q&amp;A에 모두 보입니다. 아직 없는 NPC는 나중에 그 NPC를 만들면 보입니다. 같은 글을 다시 올리면 덮어씁니다.</p><p><b>넣을 Q&amp;A ${W.dq.length}편</b> <span class="mute">아래 [모두 업로드]로 올라갑니다.</span></p></div>`:''}
       ${big?`<p class="wr-help">불러온 글: ${(W.txt.length/1e6).toFixed(1)}MB (너무 길어 화면에는 안 띄움) <button type="button" class="btn ghost" data-bclr>비우기</button></p>`:`<textarea class="wr-ta" data-btxt rows="14" style="overflow:auto;max-height:50vh" placeholder="NPC: Bailey&#10;Title: …&#10;# 1&#10;…&#10;=====&#10;Title: …">${esc(W.txt)}</textarea>`}
-      <label class="wr-help"><input type="checkbox" data-bover ${W.over?'checked':''}> 같은 NPC에 제목이 같은 스크립트가 있으면 덮어쓰기 (끄면 새로 추가)</label>
       ${W.items?`<h3 class="wr-h">읽은 결과: 스크립트 ${items.filter(x=>x.kind==='script').length}편, Q&amp;A ${items.filter(x=>x.kind==='qa').length}편</h3>
         ${newN.length?`<p class="wr-help">없는 NPC라 새로 만듭니다: ${newN.map(esc).join(', ')}</p>`:''}
+        ${W.checking?'<p class="wr-help">같은 제목이 있는지 확인 중…</p>':hits.length?`<div class="bk-sum"><p><b>먼저 고를 것 ${open.length}편</b> <span class="mute">같은 제목 ${nSame} · 비슷한 제목 ${nLike}${nDup?` · 올리는 글끼리 겹침 ${nDup}`:''}</span></p><p class="wr-help">글마다 덮어쓰기 / 따로 추가 / 건너뛰기를 고릅니다. [비교]로 지금 있는 글과 무엇이 다른지 볼 수 있습니다. 덮어쓰기는 지금 쓰는 언어(${EDL==='ko'?'한국어':'English'}) 칸만 바꿉니다.</p>${nSame?allBtns('same','같은 제목'):''}${nLike?allBtns('like','비슷한 제목'):''}${hits.some(x=>x.hit.kind==='dup')?allBtns('dup','겹치는 제목'):''}</div>`:''}
         ${bad.length?`<p class="wr-help" style="color:var(--accent)">저장하지 않는 블록 ${bad.length}개: ${bad.slice(0,30).map(x=>`${x.n}번(${!x.npc&&!x.place?'NPC·장소 없음':x.kind==='qa'?'질문 없음':'제목이나 # 장면 없음'})`).join(', ')}${bad.length>30?' …':''}</p>`:''}
-        <div class="wr-help" style="max-height:40vh;overflow:auto;border-top:1px solid var(--line)">${items.map(x=>`<div style="display:grid;grid-template-columns:5ch 14ch 5ch minmax(0,1fr) auto;gap:8px;padding:3px 0;border-bottom:1px dotted var(--line)${x.ok&&(x.npc||x.place)?'':';opacity:.5'}"><span>${x.n}</span><span>${esc(x.place?'@'+x.place:(x.npc||'—'))}</span><span>${x.kind==='qa'?'Q&amp;A':''}</span><span>${esc(x.title||'(제목 없음)')}</span><span>${x.kind==='script'?x.p.scenes.length+'장면':x.p.steps.length+'문답'}</span></div>`).join('')}</div>`:''}
+        <div class="wr-help" style="max-height:40vh;overflow:auto;border-top:1px solid var(--line)">${items.map(x=>`<div style="display:grid;grid-template-columns:5ch 14ch 5ch minmax(0,1fr) auto;gap:8px;padding:3px 0;border-bottom:1px dotted var(--line)${x.ok&&(x.npc||x.place)?'':';opacity:.5'}"><span>${x.n}</span><span>${esc(x.place?'@'+x.place:(x.npc||'—'))}</span><span>${x.kind==='qa'?'Q&amp;A':''}</span><span>${esc(x.title||'(제목 없음)')}</span><span>${x.kind==='script'?x.p.scenes.length+'장면':x.p.steps.length+'문답'}</span></div>${hitRow(x, items.indexOf(x))}`).join('')}</div>`:''}
     </div>
-    <div class="wr-bar"><span class="wr-msg" role="status"></span><button type="button" class="btn ghost" data-bread>읽어 보기</button><button type="button" class="btn" data-bsave ${((W.items&&items.length>bad.length)||(W.dq||[]).length)&&!W.busy?'':'disabled'}>모두 업로드</button></div></main>`);
+    <div class="wr-bar"><span class="wr-msg" role="status"></span><button type="button" class="btn ghost" data-bread>읽어 보기</button><button type="button" class="btn" data-bsave ${((W.items&&items.length>bad.length)||(W.dq||[]).length)&&!W.busy&&!W.checking&&!open.length?'':'disabled'} ${open.length?`title="같거나 비슷한 제목 ${open.length}편을 먼저 고르세요"`:''}>모두 업로드</button></div></main>`);
   const msg = t => writeMsg(f,t);
   mgrNavBind(f, ()=>!!W.txt.trim());
   $('[data-wback]',f).onclick=e=>{ e.preventDefault(); writeWork=null; location.hash='#'+viewNow; };
@@ -1178,19 +1225,28 @@ function writeBulk(){
   $('[data-bclr]',f)?.addEventListener('click',()=>{ W.txt=''; W.items=null; writeBulk(); });
   $('[data-dqclr]',f)?.addEventListener('click',()=>{ W.dq=null; W.dqPick=null; writeBulk(); });
   $$('[data-dqt]',f).forEach(b=>b.onchange=()=>{ const t=b.dataset.dqt; W.dqPick=b.checked?[...W.dqPick,t]:W.dqPick.filter(x=>x!==t); writeBulk(); });
-  $('[data-bover]',f).onchange=e=>{ W.over=e.target.checked; };
+  /* 같은/비슷한 제목: 하나씩 또는 한꺼번에 고르기, 비교 */
+  const readCheck = async () => { W.checking=true; writeBulk(); try { await bulkCheck(W.items||[]); } catch(x){ console.warn(x); } W.checking=false; if(writeWork===W) writeBulk(); };
+  const setAct = (x, v) => { if(!v){ x.act=null; x.target=null; } else if(v.startsWith('over:')){ x.act='over'; x.target=v.slice(5); } else { x.act=v; x.target=null; } };
+  $$('[data-bact]',f).forEach(sl=>sl.onchange=()=>{ const x=items[+sl.dataset.bact]; setAct(x, sl.value); sl.closest('.bk-hit').classList.toggle('bk-open', !x.act);
+    const left=items.filter(y=>y.hit&&!y.act).length, sb=$('[data-bsave]',f), sm=$('.bk-sum b',f); if(sm) sm.textContent=`먼저 고를 것 ${left}편`; if(sb){ sb.disabled=!!left||W.busy; sb.title=left?`같거나 비슷한 제목 ${left}편을 먼저 고르세요`:''; } });
+  $$('[data-ball]',f).forEach(b=>b.onclick=()=>{ const [k,v]=b.dataset.ball.split('|'); items.filter(x=>x.hit&&x.hit.kind===k).forEach(x=>setAct(x, v==='over'?(x.hit.rows.length===1?'over:'+x.hit.rows[0].id:x.act==='over'?'over:'+x.target:''):v)); writeBulk(); });
+  $$('[data-bdiff]',f).forEach(b=>b.onclick=async()=>{ const i=+b.dataset.bdiff, x=items[i], box=$(`[data-bdf="${i}"]`,f); if(box.innerHTML){ box.innerHTML=''; return; }
+    box.innerHTML='<p class="mute">불러오는 중…</p>'; box.innerHTML=await bulkDiffHTML(x, x.act==='over'?x.target:x.hit.rows[0].id, EDL); });
+  if(W.needRead && W.txt.trim()){ W.needRead=false; W.items=bulkAll(W); readCheck(); return; }
   $$('[data-wl]',f).forEach(b=>b.onclick=()=>{ EDL=b.dataset.wl; writeBulk(); });
   $('[data-bfile]',f).onchange=async e=>{ const fs=[...e.target.files]; let ts=await Promise.all(fs.map(x=>x.text()));
     const js=ts.map(t=>{ if(!/^\s*\[/.test(t)) return null; try { const d=dqPosts(JSON.parse(t)); return d.length?d:null; } catch(x){ return null; } });
     if(js.some(Boolean)){ W.dq=(W.dq||[]).concat(...js.filter(Boolean)); if(!W.dqPick) W.dqPick=dqCover(W.dq, t=>npcs.some(n=>sameName(n,t))); ts=ts.filter((t,i)=>!js[i]); }
-    if(!ts.length){ writeBulk(); return; } W.txt=(W.txt.trim()?W.txt.replace(/\s+$/,'')+'\n=====\n':'')+ts.map(t=>t.trim()).join('\n=====\n'); W.items=bulkAll(W); writeBulk(); };
-  $('[data-bread]',f).onclick=()=>{ if($('[data-btxt]',f)) W.txt=$('[data-btxt]',f).value; if(!W.txt.trim()&&!W.dq){ msg('붙여넣을 글이 없습니다.'); return; } W.items=bulkAll(W); writeBulk(); };
+    if(!ts.length){ writeBulk(); return; } W.txt=(W.txt.trim()?W.txt.replace(/\s+$/,'')+'\n=====\n':'')+ts.map(t=>t.trim()).join('\n=====\n'); W.items=bulkAll(W); readCheck(); };
+  $('[data-bread]',f).onclick=()=>{ if($('[data-btxt]',f)) W.txt=$('[data-btxt]',f).value; if(!W.txt.trim()&&!W.dq){ msg('붙여넣을 글이 없습니다.'); return; } W.items=bulkAll(W); readCheck(); };
   /* 모두 업로드: 붙여넣은 스크립트와 체크한 Q&A 보관소 글을 한 번에 */
-  $('[data-bsave]',f).onclick=async e=>{ const btn=e.currentTarget, qi=dqItems(W.dq||[]), all=[...items.filter(x=>x.ok&&(x.npc||x.place)), ...qi]; if(!all.length){ msg('올릴 글이 없습니다.'); return; }
+  $('[data-bsave]',f).onclick=async e=>{ const btn=e.currentTarget, qi=dqItems(W.dq||[]), all=[...items.filter(x=>x.ok&&(x.npc||x.place)&&x.act!=='skip'), ...qi]; if(items.some(x=>x.hit&&!x.act)){ msg('같거나 비슷한 제목을 먼저 고르세요.'); return; } if(!all.length){ msg('올릴 글이 없습니다.'); return; }
+    const nSkip=items.filter(x=>x.act==='skip').length, nOver=items.filter(x=>x.act==='over').length;
     const nn=newN; /* Q&A 태그로는 NPC를 새로 만들지 않음 */
     W.busy=true; btn.disabled=true; msg(`업로드 중… 0 / ${all.length}`);
     try { const {done, fail, shapeFail, firstSid}=await bulkRun(W, all, nn, msg); if(qi.length){ Object.keys(QA.list).forEach(x=>delete QA.list[x]); QA.counts=null; QA.find={}; }
-      const upMsg=`${done}편 업로드했습니다.${fail.length?` 실패 ${fail.length}편: ${fail.slice(0,20).join(', ')}번`:''}${shapeFail.length?` 장면이나 선택지 수가 영문과 달라 저장하지 않은 것 ${shapeFail.length}편: ${shapeFail.slice(0,10).join(', ')}`:''}`;
+      const upMsg=`${done}편 업로드했습니다.${nOver?` (덮어쓴 것 ${nOver}편)`:''}${nSkip?` 건너뛴 것 ${nSkip}편.`:''}${fail.length?` 실패 ${fail.length}편: ${fail.slice(0,20).join(', ')}번`:''}${shapeFail.length?` 장면이나 선택지 수가 영문과 달라 저장하지 않은 것 ${shapeFail.length}편: ${shapeFail.slice(0,10).join(', ')}`:''}`;
       msg(upMsg); if(!fail.length && !shapeFail.length){ if(firstSid){ writeWork=null; await goScript(firstSid); setTimeout(()=>toast(upMsg),300); }
         else if(qi.length){ const j=npcsRaw().findIndex(n=>sameName(n,qi[0].npc)); writeWork=null; if(qaDrop && npcsRaw()[j]?.id) qaDrop(npcsRaw()[j].id); location.hash='#qa/'+Math.max(0,j); setTimeout(()=>toast(upMsg),300); } }
     } catch(x){ msg(x.message); } finally { W.busy=false; btn.disabled=false; } };
