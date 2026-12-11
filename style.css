@@ -804,3 +804,26 @@ a.wr-lt:hover{text-decoration:underline}
 /* 아이콘: 대문자 높이만큼, 글자 바닥선에 맞춤 */
 .ic{width:.8em;height:.8em;vertical-align:middle;top:0}
 .sf-btn,#bFind label>span:first-child{align-items:center}
+/* 콘솔 수정 화면: 시안 A·B·C와 같은 모양 */
+.cx-ed .wr{gap:14px;padding-bottom:0}
+.cx-ed .wr-f,.cx-ed .wr-lab,.cx-ed .wr-h,.cx-ed .wr-n{font:400 11px var(--f-mono);letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.cx-ed .wr-h{margin:10px 0 0}
+.cx-ed .wr input[type=text],.cx-ed .wr select{border-bottom-color:var(--ink);font-size:13px}
+.cx-ed .wr .wr-tin,.cx-ed .wr-ch input[type=text]{border-bottom-color:var(--line)}
+.cx-ed .wr-title{font:700 26px/1.15 var(--f-narrow)!important;letter-spacing:.02em;padding:4px 0!important;border-bottom:0!important}
+.cx-ed .wr-ta{background:transparent;border-color:var(--line);font:12.5px/1.6 var(--f-mono);padding:8px 10px}
+.cx-ed .wr-drop{border:0;border-bottom:1px dotted var(--line);padding:0 0 8px}
+.cx-ed .wr-sc,.cx-ed .wr-ev{border:1px solid var(--line);padding:0 10px 10px;gap:8px;margin-top:8px}
+.cx-ed .wr-sc>.wr-evh,.cx-ed .wr-ev>.wr-evh{background:color-mix(in srgb,var(--ink) 5%,transparent);border-bottom:1px solid var(--line);padding:6px 10px;margin:0 -10px 2px}
+.cx-ed .wr-evh b{font:600 12px var(--f-mono);letter-spacing:.06em}
+.cx-ed .wr-chs{border-left:0;padding-left:0;border-top:1px solid var(--line);margin-top:8px}
+.cx-ed .wr-tools button{border-color:var(--line);font-size:11px}
+.cx-ed .wr-bar{position:sticky;left:auto;right:auto;bottom:0;margin:10px -16px -12px;padding:8px 16px;border-top:1px solid var(--ink);background:var(--paper,#f4f4f2);gap:16px}
+.cx-b.cx-ed .wr-bar,.cx-c.cx-ed .wr-bar{margin:10px 0 0;padding:10px 0;background:var(--bg)}
+.cx-ed .wr-bar .btn{padding:4px 16px}.cx-ed .wr-bar .btn.ghost{border:0;text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+.cx-c.cx-ed>.cx-pad{background:#fff;border:1px solid var(--line);box-shadow:0 12px 30px -18px rgba(0,0,0,.25);padding:14px 16px}
+.cx-c.cx-ed .wr-bar{margin:10px -16px -14px;padding:10px 16px;background:#fff}
+.cx-tabs>.edl{align-self:center;margin:0 12px;font-size:12px}.cx-tabs>.edl>span{color:var(--muted);margin-right:6px}
+.cx-tabs>.edl button{border:0;background:none;padding:0 4px;color:var(--muted);font:inherit}
+.cx-tabs>.edl button[aria-pressed=true]{background:none;color:var(--ink);font-weight:400;text-decoration:underline;text-underline-offset:3px}
+.cx-tabs>.edl button+button::before{content:'/';margin-right:8px;color:var(--muted);text-decoration:none;display:inline-block}

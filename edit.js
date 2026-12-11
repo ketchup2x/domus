@@ -1646,7 +1646,7 @@ function conHeadBind(f, redraw){
 }
 /* 수정·올리기 화면도 콘솔 틀(A·B·C) 안에: 그린 뒤 .wr 를 콘솔 창으로 감쌈 */
 const wrMount = (t, ...a) => { const f=mount(...a); const w=f&&$('.wr',f); if(w && !w.closest('.cx')){ const box=document.createElement('div'); box.className=`cx cx-${CV} cx-ed`;
-  box.innerHTML=conHead(t, t==='up'?'UPLOAD':'EDIT', ''); w.parentNode.insertBefore(box,w); const pad=document.createElement('div'); pad.className='cx-pad'; box.appendChild(pad); pad.appendChild(w); conHeadBind(box); } return f; };
+  box.innerHTML=conHead(t, t==='up'?'UPLOAD':'EDIT', ''); w.parentNode.insertBefore(box,w); const pad=document.createElement('div'); pad.className='cx-pad'; box.appendChild(pad); pad.appendChild(w); conHeadBind(box); } const bx=f&&$('.cx-ed',f), el=f&&$('.edl',f); if(bx&&el&&!el.closest('.cx')){ const tb=$('.cx-tabs',bx), sp=tb&&$('.cx-sp',tb); if(sp) sp.after(el); } const bar=bx&&$('.wr-bar',f); if(bar&&!bar.closest('.cx')) $('.cx-pad',bx).appendChild(bar); return f; };
 /* 콘솔 위 탭: 스크립트(전체 표) · 묶음 · Q&A · NPC */
 const conTabs = (t, k) => conHead(t==='g'?'s':t, '', '');
 /* 콘솔 · 스크립트 탭: 전체 스크립트를 한 표로. 탐색기와 같은 제목 목록만 쓰고, 한 쪽(기본 50편)씩만 그림 */
