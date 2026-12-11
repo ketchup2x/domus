@@ -1295,8 +1295,8 @@ const scrRerender = () => { const r=location.hash.replace(/^#\/?/,'').split('/')
 function scrNeed(key, fn){ if(SCR.busy[key]) return; SCR.busy[key]=1; Promise.resolve().then(fn).catch(e=>console.error('scripts', e)).finally(()=>{ delete SCR.busy[key]; scrRerender(); }); }
 /* 탐색기 편집 창은 한 번에 하나. 고친 내용이 있으면 다른 곳으로 갈 때 물어봄 */
 const scrEdOpen = () => !!(scrEd || scrNew || scrRen!==null || qaEd || qaNew || prEd);
-const scrDirty = () => scrEdOpen() && (!!document.querySelector('.b-win[data-moved]') || $$('.b-win .b-panes input[type=text], .b-win .b-panes textarea').some(x=>x.value!==x.defaultValue));
-const scrClose = () => { scrEd=null; scrNew=null; scrRen=null; qaEd=null; qaNew=null; prEd=false; };
+const scrDirty = () => (scrEdOpen() && (!!document.querySelector('.b-win[data-moved]') || $$('.b-win .b-panes input[type=text], .b-win .b-panes textarea').some(x=>x.value!==x.defaultValue))) || (typeof conDirty==='function' && conDirty());
+const scrClose = () => { scrEd=null; scrNew=null; scrRen=null; qaEd=null; qaNew=null; prEd=false; if(typeof conDrop==='function') conDrop(); };
 const scrAsk = () => !scrDirty() || confirm('저장하지 않은 내용이 있습니다. 버릴까요?');
 const scrLeave = () => { if(!scrAsk()) return false; scrClose(); return true; };
 const scrG = fn => function(e){ if(!scrLeave()){ if(e?.target?.tagName==='SELECT'){ const o=[...e.target.options].findIndex(x=>x.defaultSelected); if(o>=0) e.target.selectedIndex=o; } return; } return fn.apply(this, arguments); };
