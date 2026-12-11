@@ -618,8 +618,11 @@ pages.access = () => {
   $('[data-go]',f)?.addEventListener('click', done);
   /* 게스트: 로그인 전용 화면(script·Q&A·콘솔)에서 왔으면 거기로 돌아가지 않고 목록으로 */
   const guest = () => { entered=true; saveAuth(); const r=takeReturn(); if(r && !/^#(script|qa|write)\b/.test(r)) location.hash=r; else showLoading(); };
-  $('[data-guest]',f)?.addEventListener('click', guest);
-  $('#pw',f)?.focus();
+  /* 비밀번호 칸에 글자가 있으면 손님 버튼은 흐리게, 눌러도 로그인으로 처리 */
+  const pwIn=$('#pw',f), gb=$('[data-guest]',f);
+  pwIn?.addEventListener('input', ()=>{ if(gb){ gb.style.opacity=pwIn.value?'.35':''; gb.title=pwIn.value?'비밀번호를 지우면 손님으로 입장':''; } });
+  gb?.addEventListener('click', ()=>{ if(pwIn?.value) $('#gform',f).requestSubmit(); else guest(); });
+  pwIn?.focus();
   $('#gform',f)?.addEventListener('submit', async e=>{ e.preventDefault(); const pw=$('#pw').value; if(!pw){ guest(); return; } const er=$('#gerr'); er.textContent='checking…';
     try { const r=await api.login(pw); if(!r){ er.textContent='access denied — check the password'; return; }
       auth={role:r.role, id:r.id, pw}; entered=true; saveAuth(); OWNERS=await api.owners(); done();
@@ -1290,6 +1293,13 @@ const placeList = () => { const m=new Map(); (SCR.idx||[]).forEach(r=>{ if(!plac
     return {name:placeName(k), id:k, role:'', place:'', profile:'', edit:'', events:evs, _loaded:true, _count:evs.length, _place:1}; }); };
 const scrRerender = () => { const r=location.hash.replace(/^#\/?/,'').split('/'); if(page==='script' && (r[0]==='script'||r[0]==='qa')){ const y=window.scrollY; pages[r[0]](r[1]); window.scrollTo(0,y); } };
 function scrNeed(key, fn){ if(SCR.busy[key]) return; SCR.busy[key]=1; Promise.resolve().then(fn).catch(e=>console.error('scripts', e)).finally(()=>{ delete SCR.busy[key]; scrRerender(); }); }
+/* 탐색기 편집 창은 한 번에 하나. 고친 내용이 있으면 다른 곳으로 갈 때 물어봄 */
+const scrEdOpen = () => !!(scrEd || scrNew || scrRen!==null || qaEd || qaNew || prEd);
+const scrDirty = () => scrEdOpen() && (!!document.querySelector('.b-win[data-moved]') || $$('.b-win .b-panes input[type=text], .b-win .b-panes textarea').some(x=>x.value!==x.defaultValue));
+const scrClose = () => { scrEd=null; scrNew=null; scrRen=null; qaEd=null; qaNew=null; prEd=false; };
+const scrAsk = () => !scrDirty() || confirm('저장하지 않은 내용이 있습니다. 버릴까요?');
+const scrLeave = () => { if(!scrAsk()) return false; scrClose(); return true; };
+const scrG = fn => function(e){ if(!scrLeave()){ if(e?.target?.tagName==='SELECT'){ const o=[...e.target.options].findIndex(x=>x.defaultSelected); if(o>=0) e.target.selectedIndex=o; } return; } return fn.apply(this, arguments); };
 const scrDrop = npc => { delete SCR.list[npc]; SCR.counts=null; SCR.idx=null; SCR.find={}; SCR.from={}; Object.keys(SCR.full).forEach(id=>{ if(SCR.full[id].npc===npc) delete SCR.full[id]; }); };
 const rowEv = r => ({...loc(r.head||{title:r.title, chars:r.chars||[], lead:r.lead, where:r.where}), ...(SCR.full[r.id]?loc(SCR.full[r.id].head||{}):{}), group:String(r.grp||(placeKey(r.npc)?OTHER_G:'EVENTS')).toUpperCase(), _id:r.id, _ord:r.ord, _gord:r.gord});
 const npcs = () => { const raw=npcsRaw(); return loc(raw).map((n,i)=>{ const id=raw[i].id||'', legacy=(n.events||[]).map(e=>({...e,_legacy:1})), rows=SCR.idx?foldGroups(idxForNpc(raw[i]), raw[i]):[];
@@ -1299,7 +1309,7 @@ const isWritten = n => !!(String(n.profile||'').trim() || (n.events||[]).length 
 const groupsOf = n => { const g=[]; (n.events||[]).forEach((e,k)=>{ const name=(e.group||'EVENTS').toUpperCase(); let x=g.find(y=>y.name===name); if(!x){ x={name,events:[]}; g.push(x); } x.events.push({...e, id:evId(k), k}); }); return g; };
 const meta = e => [e.where, e.when, e.needs&&TT('requires {x}',{x:e.needs},1), e.passage&&TT('passage {x}',{x:e.passage},1)].filter(x=>String(x||'').trim()).map(esc).join(' · ');
 let scriptSel = 0, scriptEv = 0, scriptQ = '';
-let scrEd = null, scrRen = null, scrNewGrp = null, scrNew = null; /* scrNew: + 로 연 새 스크립트 입력 {k, grp} */ /* 탐색기 안에서 고치는 스크립트 id, 묶음 이름을 고치는 NPC 번호 */
+let scrEd = null, scrRen = null, scrNewGrp = null, scrNew = null, qaEd = null, qaNew = null, prEd = false; /* scrNew: + 로 연 새 스크립트 입력 {k, grp} */ /* 탐색기 안에서 고치는 스크립트 id, 묶음 이름을 고치는 NPC 번호 */
 let scriptFmt = null;
 const fmtNow = () => 'explorer';   /* 이제 C(explorer)만 씀. D(terminal)는 A·B처럼 보관만(scriptC 함수) */
 const fmtNowOld = () => { if(!scriptFmt){ try { scriptFmt=localStorage.getItem('domus-script-format'); } catch(e){} } const f=scriptFmt||S.scriptFormat||'explorer'; return SCRIPT_FORMATS.some(x=>x[0]===f)?f:SCRIPT_FORMATS.some(x=>x[0]===S.scriptFormat)?S.scriptFormat:'explorer'; };
@@ -1523,27 +1533,28 @@ function scriptPage(mode, id){
   const f = mount('script','', `${header('script')}<main class="mainw">
     <div class="crumb"><span><a href="${scriptSel>=0&&f0==='terminal'?'#'+mode:'#'}">← back</a>&nbsp;&nbsp;&nbsp;${body.path.replace(P_SCRIPTS,()=>TT(P_SCRIPTS)).replace(P_QA,()=>TT(P_QA))}</span><span style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px">${ed}${f0==='terminal'?vw:''}<span>${body.note}</span></span></div>
     ${body.html}</main>${footer(txt('script-ft'), txt('office'))}`);
-  $('[data-fmtsel]',f)?.addEventListener('change',e=>{ scriptFmt=e.target.value; try { localStorage.setItem('domus-script-format',scriptFmt); } catch(e){} if(scriptSel<0) scriptSel=0; re(); });
-  $('[data-bysel]',f)?.addEventListener('change',e=>{ scriptBy=e.target.value; try { localStorage.setItem('domus-script-by',scriptBy); } catch(x){} scriptSel=0; scriptEv=0; if(location.hash==='#script/0'||location.hash==='#script') re(); else location.hash='#script/0'; });
-  $('[data-whosel]',f)?.addEventListener('change',e=>{ scriptWho=e.target.value; scriptEv=0; re(); });
-  $('[data-filsel]',f)?.addEventListener('change',e=>{ scriptFil=e.target.value; scriptEv=0; re(); });
-  $('[data-pronpc]',f)?.addEventListener('change',e=>{ pronSet('pc',e.target.value); re(); });
-  $('[data-pronnpc]',f)?.addEventListener('change',e=>{ pronSet('npc',e.target.value); re(); });
-  $('[data-viewsel]',f)?.addEventListener('change',e=>{ location.hash='#'+e.target.value+(scriptSel>=0?'/'+scriptSel:''); });
+  $('[data-fmtsel]',f)?.addEventListener('change',scrG(e=>{ scriptFmt=e.target.value; try { localStorage.setItem('domus-script-format',scriptFmt); } catch(e){} if(scriptSel<0) scriptSel=0; re(); }));
+  $('[data-bysel]',f)?.addEventListener('change',scrG(e=>{ scriptBy=e.target.value; try { localStorage.setItem('domus-script-by',scriptBy); } catch(x){} scriptSel=0; scriptEv=0; if(location.hash==='#script/0'||location.hash==='#script') re(); else location.hash='#script/0'; }));
+  $('[data-whosel]',f)?.addEventListener('change',scrG(e=>{ scriptWho=e.target.value; scriptEv=0; re(); }));
+  $('[data-filsel]',f)?.addEventListener('change',scrG(e=>{ scriptFil=e.target.value; scriptEv=0; re(); }));
+  $('[data-pronpc]',f)?.addEventListener('change',scrG(e=>{ pronSet('pc',e.target.value); re(); }));
+  $('[data-pronnpc]',f)?.addEventListener('change',scrG(e=>{ pronSet('npc',e.target.value); re(); }));
+  $('[data-viewsel]',f)?.addEventListener('change',scrG(e=>{ location.hash='#'+e.target.value+(scriptSel>=0?'/'+scriptSel:''); }));
   $('[data-act=edit-script]',f)?.addEventListener('click', ()=>editScriptSettings());
-  $$('[data-npc]',f).forEach(b=>b.onclick=()=>{ const k=+b.dataset.npc; scriptSel=k; scriptEv=0; qaEv=0; scriptFil=''; if(location.hash==='#'+mode+'/'+k) pages[mode](k); else location.hash='#'+mode+'/'+k; });
-  $$('[data-ev]',f).forEach(b=>b.onclick=()=>{ scriptEv=+b.dataset.ev; scriptQ=''; pages.script(scriptSel); });
-  $$('[data-qe]',f).forEach(b=>b.onclick=()=>{ qaEv=+b.dataset.qe; qaQ=''; pages.qa(scriptSel); });
-  $$('[data-goto]',f).forEach(b=>b.onclick=()=>{ const k=+b.dataset.goto.slice(1)-1; scriptEv=k+1; pages.script(scriptSel); });
+  $$('[data-npc]',f).forEach(b=>b.onclick=scrG(()=>{ const k=+b.dataset.npc; scriptSel=k; scriptEv=0; qaEv=0; scriptFil=''; if(location.hash==='#'+mode+'/'+k) pages[mode](k); else location.hash='#'+mode+'/'+k; }));
+  $$('[data-ev]',f).forEach(b=>b.onclick=scrG(()=>{ scriptEv=+b.dataset.ev; scriptQ=''; pages.script(scriptSel); }));
+  $$('[data-qe]',f).forEach(b=>b.onclick=scrG(()=>{ qaEv=+b.dataset.qe; qaQ=''; pages.qa(scriptSel); }));
+  $$('[data-goto]',f).forEach(b=>b.onclick=scrG(()=>{ const k=+b.dataset.goto.slice(1)-1; scriptEv=k+1; pages.script(scriptSel); }));
   $$('[data-jump]',f).forEach(b=>b.onclick=()=>document.getElementById(b.dataset.jump)?.scrollIntoView({behavior:'smooth'}));
   $$('[data-pl]',f).forEach(b=>b.onclick=()=>{ const [K,a,i]=b.dataset.pl.split('|'); playAct(K,a,i); });
-  $$('[data-gos]',f).forEach(b=>b.onclick=()=>goScript(b.dataset.gos));
-  $$('[data-goq]',f).forEach(b=>b.onclick=()=>goQa(b.dataset.goq));
-  $$('[data-qtag]',f).forEach(b=>b.onclick=()=>{ qaQ=b.dataset.qtag; re(); });
+  $$('[data-gos]',f).forEach(b=>b.onclick=scrG(()=>goScript(b.dataset.gos)));
+  $$('[data-goq]',f).forEach(b=>b.onclick=scrG(()=>goQa(b.dataset.goq)));
+  $$('[data-qtag]',f).forEach(b=>b.onclick=scrG(()=>{ qaQ=b.dataset.qtag; re(); }));
   $$('[data-sqf]',f).forEach(fm=>fm.onsubmit=e=>{ e.preventDefault(); const v=fm.querySelector('[data-sq]').value.trim(); if(qa) qaQ=v; else scriptQ=v; re(); });
   $$('[data-sqx]',f).forEach(b=>b.onclick=()=>{ if(qa) qaQ=''; else scriptQ=''; re(); });
   $$('.s-hit[data-hit]',f).forEach(b=>b.onclick=()=>{ const [k,j]=b.dataset.hit.split(':').map(Number); scriptQ=''; scriptSel=k; scriptEv=j+1; location.hash='#script/'+k; pages.script(k); requestAnimationFrame(()=>document.getElementById('ev-'+j)?.scrollIntoView({block:'start'})); });
   body.bind && body.bind(f);
+  if(scrEdOpen()) f.addEventListener('keydown', e=>{ if(e.key==='Escape' && !e.defaultPrevented && scrLeave()) re(); });
 }
 
 /* find 옆 filter 칸: 지금 NPC의 스크립트에 나오는 등장인물 · 장소 · event */
@@ -1619,7 +1630,7 @@ function scriptB(list){
   const curG = scriptEv===0 ? null : gs.find(g=>g.events.some(e=>e.k===scriptEv-1));
   const cur = scriptEv===0 ? null : {...evs[scriptEv-1], id:evId(scriptEv-1), k:scriptEv-1};
   const canEd = isAdmin() && byNow()==='npc' && typeof scrGroupRename==='function';
-  if(scrNew && scrNew.k!==scriptSel) scrNew=null; if(scrNew || !cur || cur._id!==scrEd) scrEd=null; if(scrRen!==scriptSel || !canEd) scrRen=null;
+  if(scrNew && scrNew.k!==scriptSel) scrNew=null; if(scrNew || !cur || cur._id!==scrEd) scrEd=null; if(scrRen!==scriptSel || !canEd) scrRen=null; if(cur || !canEd) prEd=false;
   const edRow = scrEd && SCR.full[scrEd];
   const tree = list.map((n,k)=>{ const on=k===scriptSel; const head=`<button type="button" class="b-item" data-npc="${k}" style="grid-template-columns:2ch minmax(0,1fr) auto;${on?'font-weight:600':isWritten(n)?'':'color:var(--muted)'}"><span>${on?'▾':'▸'}</span><span style="color:var(--ink)">${pad(k+1,3)} ${esc(n.name)}</span><span style="font-weight:400;color:var(--muted)">${n._count}</span></button>`;
     if(!on) return head;
@@ -1633,37 +1644,39 @@ function scriptB(list){
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 16px;padding:10px 0 16px;color:var(--muted)">${[['WHERE',cur.where],['WHEN',cur.when],['PASSAGE',cur.passage],['NEEDS',cur.needs]].filter(x=>String(x[1]||'').trim()).map(([k,v])=>k==='NEEDS'?`<div class="nd-w"><span>${esc(T(k))}</span>${needsHTML(v)}</div>`:`<span>${esc(T(k))} ${esc(v)}</span>`).join('')}</div>
       ${evDoc(cur,'b')}${from.length||leads.length?`<div style="margin-top:18px;color:var(--muted)">${from.length?'LINKED FROM '+from.join(', '):''}${from.length&&leads.length?' · ':''}${leads.length?'LEADS TO '+leads.join(', '):''}</div>`:''}`; }
   else { nlines=String(c.profile||'').split('\n').length; text=`<div style="padding-bottom:10px;border-bottom:1px solid var(--ink);font-family:var(--f-narrow);font-weight:700;font-size:20px">PROFILE</div><div style="padding:10px 0 16px;color:var(--muted)">${esc(T('ROLE'))} ${esc(c.role)} · ${esc(T('LOCATION'))} ${esc(c.place)}</div>${String(c.profile||'').trim()?blocksHTML(c.profile,'b'):'<p class="ph-t">[not written]</p>'}${relHTML(c)?`<div style="margin-top:18px"><span class="mute">RELATIONS</span><br>${relHTML(c)}</div>`:''}`; }
-  if(scrNew) text = scrNewForm(c.name, scrNew.grp); else if(edRow) text = scrInlineForm(edRow);
+  if(scrNew) text = scrNewForm(c.name, scrNew.grp); else if(edRow) text = scrInlineForm(edRow); else if(prEd) text = prInlineForm(npcsRaw()[scriptSel]);
   const where = cur ? `${esc(curG.name)} › ${cur.id}` : 'PROFILE';
   let results='';
   if(scriptQ){ const r=findHits(scriptQ)||{hits:[]};
     results=`<div class="b-head"><span>${r.loading&&!r.hits.length?esc(T('loading…')):TT('{n} HITS',{n:r.hits.length})}</span><span><button class="lk" data-clear style="text-decoration:underline">close search</button></span></div><div class="b-scroll" style="max-height:640px">${r.hits.map(h=>`<button class="b-res" ${h.sid?`data-gos="${esc(h.sid)}"`:`data-hit="${h.k}:${h.j}"`}><span style="font-weight:600">${esc(String(h.group||'').toUpperCase())}</span><span class="b-hide" style="color:var(--muted)">${pad(h.k+1,3)} ${esc(h.name)}</span><span>${fmt(h.title)}${h.summary?` <span style="color:var(--muted)">${esc(h.summary)}</span>`:''}</span></button>`).join('')}</div>`; }
   return { path:`\\\\DOMUS\\RECORDS\\SCRIPTS\\${esc(String(c.name).replace(/\s+/g,'-'))}\\${cur?esc(curG.name.replace(/\s+/g,'-')):'PROFILE'}\\`, note:TT('explorer · {n} entries',{n:pad(list.length)}), html:`<div style="padding-top:clamp(48px,7vw,96px)"><section class="b-win" data-img="s-panel" aria-label="Script explorer">
-    <div class="b-bar"><span>${esc(T(scriptQ?'RCS SCRIPT EXPLORER — SEARCH':'RCS SCRIPT EXPLORER'))}</span><span>${esc(c.name)} › ${where}</span><span>READ ONLY</span></div>
+    <div class="b-bar"><span>${esc(T(scriptQ?'RCS SCRIPT EXPLORER — SEARCH':'RCS SCRIPT EXPLORER'))}</span><span>${esc(c.name)} › ${where}</span><span>${scrEdOpen()?'EDITING':'READ ONLY'}</span></div>
     <form class="b-tool" id="bFind"><label style="display:flex;align-items:center;gap:8px;flex:1 1 260px"><span>find:</span><input type="search" class="b-in" id="bQ" value="${esc(scriptQ)}" aria-label="Search all entries"></label>${filSel()}<span class="mute">in: all entries ↵</span></form>
     <div class="b-tool b-opt">${scrOpts()}</div>
     ${scriptQ?results:`<div class="b-panes">
-      <div class="b-pane"><div class="b-head"><span>ENTRIES</span><span>${canEd?(scrRen!==null?'<button type="button" class="lk" data-sgok>save</button> <button type="button" class="lk" data-sgno>cancel</button> ':'<button type="button" class="lk" data-sgren>edit</button> '):''}${pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div></div>
+      <div class="b-pane"><div class="b-head"><span>ENTRIES</span><span>${canEd?(scrRen!==null?'<button type="button" class="lk" data-sgok>save</button> <button type="button" class="lk b-x" data-sgno title="닫기" aria-label="닫기">close ✕</button> ':'<button type="button" class="lk" data-sgren>edit</button> '):''}${scrRen!==null?'':pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div></div>
       <div class="b-pane"><div class="b-head"><span>${cur?esc(curG.name):'PROFILE'}</span><span>${canEd?'<button type="button" class="lk" data-snew title="새 스크립트">+</button> ':''}${cur?TT('{n} events',{n:pad(curG.events.length)}):''}</span></div><div class="b-scroll">${evList}</div></div>
-      <div class="b-pane"><div class="b-head"><span>${scrNew?'TEXT · NEW':TT('TEXT · {id}',{id:cur?cur.id:esc(T('PROFILE'))})}</span><span>${scrNew?'<button type="button" class="lk" data-snup>upload</button> <button type="button" class="lk" data-sncancel>cancel</button> ':edRow?'<button type="button" class="lk" data-sisave>save</button> <button type="button" class="lk" data-sicancel>cancel</button> ':canEd&&cur&&cur._id&&SCR.full[cur._id]?'<button type="button" class="lk" data-sedit>edit</button> ':''}${TT('{n} lines',{n:pad(nlines)})}</span></div><div class="b-scroll"><div class="b-text">${text}</div></div></div></div>`}
-    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:5px 12px;border-top:1px solid var(--ink);color:var(--muted)"><span>${no} ${esc(c.name)} › ${where}</span><span>read only</span></div></section></div>`,
-    bind:f=>{ $('#bFind',f).onsubmit=e=>{ e.preventDefault(); scriptQ=$('#bQ',f).value.trim(); pages.script(scriptSel); };
+      <div class="b-pane"><div class="b-head"><span>${scrNew?'TEXT · NEW':TT('TEXT · {id}',{id:cur?cur.id:esc(T('PROFILE'))})}</span><span>${scrNew?'<button type="button" class="lk" data-snup>upload</button> <button type="button" class="lk b-x" data-sncancel title="닫기" aria-label="닫기">close ✕</button>':edRow?'<button type="button" class="lk" data-sisave>save</button> <button type="button" class="lk b-x" data-sicancel title="닫기" aria-label="닫기">close ✕</button>':prEd?'<button type="button" class="lk" data-prsave>save</button> <button type="button" class="lk b-x" data-prcancel title="닫기" aria-label="닫기">close ✕</button>':(canEd&&cur&&cur._id&&SCR.full[cur._id]?'<button type="button" class="lk" data-sedit>edit</button> ':canEd&&!cur?'<button type="button" class="lk" data-predit>edit</button> ':'')+TT('{n} lines',{n:pad(nlines)})}</span></div><div class="b-scroll"><div class="b-text">${text}</div></div></div></div>`}
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:5px 12px;border-top:1px solid var(--ink);color:var(--muted)"><span>${no} ${esc(c.name)} › ${where}</span><span>${scrEdOpen()?'editing':'read only'}</span></div></section></div>`,
+    bind:f=>{ $('#bFind',f).onsubmit=e=>{ e.preventDefault(); if(!scrLeave()) return; scriptQ=$('#bQ',f).value.trim(); pages.script(scriptSel); };
       $('[data-clear]',f)?.addEventListener('click',()=>{ scriptQ=''; pages.script(scriptSel); });
       $$('[data-hit]',f).forEach(b=>b.onclick=()=>{ const [k,j]=b.dataset.hit.split(':').map(Number); scriptQ=''; scriptSel=k; scriptEv=j+1; location.hash='#script/'+k; pages.script(k); });
       /* 관리자: 묶음 이름 바꾸기, 본문 고치기 (탐색기 안에서) */
       const again=()=>pages.script(scriptSel);
-      $('[data-sgren]',f)?.addEventListener('click',()=>{ scrRen=scriptSel; again(); setTimeout(()=>{ const x=$('[data-sgn]'); if(x){ x.focus(); x.select(); } },0); });
-      $('[data-sgno]',f)?.addEventListener('click',()=>{ scrRen=null; again(); });
-      $$('[data-sgm]',f).forEach(b=>b.onclick=()=>{ const it=b.closest('.b-item'), d=+b.dataset.d, sib=d<0?it.previousElementSibling:it.nextElementSibling; if(!sib||!sib.querySelector('[data-sgn]')) return; d<0?sib.before(it):sib.after(it); b.focus(); });
+      $('[data-sgren]',f)?.addEventListener('click',()=>{ if(!scrLeave()) return; scrRen=scriptSel; again(); setTimeout(()=>{ const x=$('[data-sgn]'); if(x){ x.focus(); x.select(); } },0); });
+      $('[data-sgno]',f)?.addEventListener('click',()=>{ if(scrLeave()) again(); });
+      $$('[data-sgm]',f).forEach(b=>b.onclick=()=>{ const it=b.closest('.b-item'), d=+b.dataset.d, sib=d<0?it.previousElementSibling:it.nextElementSibling; if(!sib||!sib.querySelector('[data-sgn]')) return; d<0?sib.before(it):sib.after(it); it.closest('.b-win').dataset.moved='1'; b.focus(); });
       const ren=async()=>{ const b=$('[data-sgok]',f), m={}, ins=$$('[data-sgn]',f), ord=ins.map(x=>x.dataset.sgn); ins.forEach(x=>{ const v=String(x.value||'').trim().toUpperCase(); if(v && v!==x.dataset.sgn) m[x.dataset.sgn]=v; });
         if(!Object.keys(m).length && ord.join('|')===gs.map(g=>g.name).join('|')){ scrRen=null; again(); return; }
         b.disabled=true; b.textContent='saving…'; try { await scrGroupRename(scriptSel, m, ord); scrRen=null; again(); } catch(x){ b.disabled=false; b.textContent=x.message||'failed'; } };
       $('[data-sgok]',f)?.addEventListener('click',ren);
-      $$('[data-sgn]',f).forEach(x=>x.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); ren(); } if(e.key==='Escape'){ scrRen=null; again(); } }));
-      $('[data-sedit]',f)?.addEventListener('click',()=>{ scrEd=cur._id; again(); });
-      $('[data-snew]',f)?.addEventListener('click',()=>{ scrNew={k:scriptSel, grp:curG?curG.name:''}; scrEd=null; again(); setTimeout(()=>$('[data-sntxt]')?.focus(),0); });
+      $$('[data-sgn]',f).forEach(x=>x.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); ren(); } if(e.key==='Escape'){ e.preventDefault(); if(scrLeave()) again(); } }));
+      $('[data-sedit]',f)?.addEventListener('click',()=>{ if(!scrLeave()) return; scrEd=cur._id; again(); });
+      $('[data-predit]',f)?.addEventListener('click',()=>{ if(!scrLeave()) return; prEd=true; again(); });
+      $('[data-snew]',f)?.addEventListener('click',()=>{ if(!scrLeave()) return; scrNew={k:scriptSel, grp:curG?curG.name:''}; again(); setTimeout(()=>$('[data-sntxt]')?.focus(),0); });
       if(scrNew) scrNewBind(f, c.name, scrNew.grp, ()=>{ scrNew=null; again(); });
-      if(edRow) scrInlineBind(f, scrEd, c.name, ()=>{ scrEd=null; again(); }); } };
+      if(edRow) scrInlineBind(f, scrEd, c.name, ()=>{ scrEd=null; again(); });
+      if(prEd) prInlineBind(f, scriptSel, ()=>{ prEd=false; again(); }); } };
 }
 
 /* Q&A · C explorer: 목록 · 질문 · 본문 세 칸 (스크립트 explorer와 같은 틀) */
@@ -1674,27 +1687,36 @@ function qaB(list){
   const cur = qaEv ? {...qs[qaEv-1], id:qaId(qaEv-1), k:qaEv-1} : null;
   const curG = cur ? gs.find(g=>g.items.some(e=>e.k===cur.k)) : null;
   const none = esc(T(c._loaded?'no Q&A yet':'loading…'));
+  const canEd = isAdmin() && !!c.id && c._loaded && typeof qaInlineForm==='function';
+  if(qaNew && qaNew.k!==scriptSel) qaNew=null; if(qaNew || !cur || cur._id!==qaEd) qaEd=null; if(!canEd){ qaNew=null; qaEd=null; }
+  const edQ = qaEd && (QA.list[c.id]||[]).find(r=>r.id===qaEd);
   const tree = list.map((n,k)=>{ const on=k===scriptSel; const head=`<button type="button" class="b-item" data-npc="${k}" style="grid-template-columns:2ch minmax(0,1fr) auto;${on?'font-weight:600':n._count?'':'color:var(--muted)'}"><span>${on?'▾':'▸'}</span><span style="color:var(--ink)">${pad(k+1,3)} ${esc(n.name)}</span><span style="font-weight:400;color:var(--muted)">${n._count}</span></button>`;
     if(!on) return head;
     return head + gs.map(g=>{ const o=curG===g; return `<button type="button" class="b-item" data-qe="${g.items[0].k+1}" aria-pressed="${o}" style="grid-template-columns:2ch minmax(0,1fr) auto;padding-left:28px"><span>${o?'▾':'▸'}</span><span>${esc(g.name)}</span><span>${g.items.length}</span></button>`; }).join(''); }).join('');
   const qList = curG ? curG.items.map(e=>`<button type="button" class="b-item" data-qe="${e.k+1}" aria-pressed="${e.k===cur.k}" style="grid-template-columns:4ch minmax(0,1fr) auto;column-gap:12px;min-height:40px"><span>${e.id}</span><span>${fmt(qaFirst(e))}</span><span style="opacity:.75">${e.steps.length>1?TT('{n} linked',{n:e.steps.length-1}):''}</span></button>`).join('') : `<div style="padding:12px;color:var(--muted)">${none}</div>`;
   const nlines = cur ? cur.steps.reduce((a,x)=>a+String(x.q||'').split('\n').length+String(x.a||'').split('\n').length,0) : 0;
-  const text = cur ? `<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding-bottom:10px;border-bottom:1px solid var(--ink)"><span style="font-weight:600">${cur.id}</span><span style="color:var(--muted)">${esc(curG.name)}</span></div><div style="padding-top:16px">${qaDoc(cur)}</div>` : `<p class="ph-t">[${none}]</p>`;
+  const text = qaNew ? scrNewForm(c.name, qaNew.grp, true) : edQ ? qaInlineForm(edQ) : cur ? `<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding-bottom:10px;border-bottom:1px solid var(--ink)"><span style="font-weight:600">${cur.id}</span><span style="color:var(--muted)">${esc(curG.name)}</span></div><div style="padding-top:16px">${qaDoc(cur)}</div>` : `<p class="ph-t">[${none}]</p>`;
   const where = cur ? `${esc(curG.name)} › ${cur.id}` : '—';
   let results='';
   if(qaQ){ const r=qaHits(qaQ)||{hits:[]};
     results=`<div class="b-head"><span>${r.loading?esc(T('loading…')):TT('{n} HITS',{n:r.hits.length})}</span><span><button class="lk" data-clear style="text-decoration:underline">close search</button></span></div><div class="b-scroll" style="max-height:640px">${r.hits.map(h=>`<button class="b-res" data-goq="${esc(h.qid)}"><span style="font-weight:600">${esc(h.group)}</span><span class="b-hide" style="color:var(--muted)">${pad(h.k+1,3)} ${esc(h.name)}</span><span>${fmt(h.title)}${h.summary?` <span style="color:var(--muted)">${esc(h.summary)}</span>`:''}</span></button>`).join('')}</div>`; }
   return { path:`${P_QA}${esc(String(c.name).replace(/\s+/g,'-'))}\\${cur?esc(curG.name.replace(/\s+/g,'-'))+'\\':''}`, note:TT('Q&A · {n} entries',{n:pad(list.length)}), html:`<div style="padding-top:clamp(48px,7vw,96px)"><section class="b-win" data-img="s-panel" aria-label="Q&amp;A explorer">
-    <div class="b-bar"><span>${esc(T(qaQ?'RCS Q&A EXPLORER — SEARCH':'RCS Q&A EXPLORER'))}</span><span>${esc(c.name)} › ${where}</span><span>READ ONLY</span></div>
+    <div class="b-bar"><span>${esc(T(qaQ?'RCS Q&A EXPLORER — SEARCH':'RCS Q&A EXPLORER'))}</span><span>${esc(c.name)} › ${where}</span><span>${scrEdOpen()?'EDITING':'READ ONLY'}</span></div>
     <form class="b-tool" id="bFind"><label style="display:flex;align-items:center;gap:8px;flex:1 1 260px"><span>find:</span><input type="search" class="b-in" id="bQ" value="${esc(qaQ)}" aria-label="${esc(T('find in all Q&A'))}"></label><span class="mute">in: all entries ↵</span></form>
     <div class="b-tool b-opt">${scrOpts(true)}</div>
     ${qaQ?results:`<div class="b-panes">
       <div class="b-pane"><div class="b-head"><span>ENTRIES</span><span>${pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div></div>
-      <div class="b-pane"><div class="b-head"><span>${cur?esc(curG.name):''}</span><span>${cur?pad(curG.items.length):''}</span></div><div class="b-scroll">${qList}</div></div>
-      <div class="b-pane"><div class="b-head"><span>${TT('TEXT · {id}',{id:cur?cur.id:'—'})}</span><span>${TT('{n} lines',{n:pad(nlines)})}</span></div><div class="b-scroll"><div class="b-text">${text}</div></div></div></div>`}
-    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:5px 12px;border-top:1px solid var(--ink);color:var(--muted)"><span>${no} ${esc(c.name)} › ${where}</span><span>read only</span></div></section></div>`,
-    bind:f=>{ $('#bFind',f).onsubmit=e=>{ e.preventDefault(); qaQ=$('#bQ',f).value.trim(); pages.qa(scriptSel); };
-      $('[data-clear]',f)?.addEventListener('click',()=>{ qaQ=''; pages.qa(scriptSel); }); } };
+      <div class="b-pane"><div class="b-head"><span>${cur?esc(curG.name):''}</span><span>${canEd?'<button type="button" class="lk" data-qnew title="새 Q&amp;A">+</button> ':''}${cur?pad(curG.items.length):''}</span></div><div class="b-scroll">${qList}</div></div>
+      <div class="b-pane"><div class="b-head"><span>${qaNew?'TEXT · NEW':TT('TEXT · {id}',{id:cur?cur.id:'—'})}</span><span>${qaNew?'<button type="button" class="lk" data-snup>upload</button> <button type="button" class="lk b-x" data-sncancel title="닫기" aria-label="닫기">close ✕</button>':edQ?'<button type="button" class="lk" data-qsave>save</button> <button type="button" class="lk b-x" data-qcancel title="닫기" aria-label="닫기">close ✕</button>':(canEd&&cur?'<button type="button" class="lk" data-qedit>edit</button> ':'')+TT('{n} lines',{n:pad(nlines)})}</span></div><div class="b-scroll"><div class="b-text">${text}</div></div></div></div>`}
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:5px 12px;border-top:1px solid var(--ink);color:var(--muted)"><span>${no} ${esc(c.name)} › ${where}</span><span>${scrEdOpen()?'editing':'read only'}</span></div></section></div>`,
+    bind:f=>{ $('#bFind',f).onsubmit=e=>{ e.preventDefault(); if(!scrLeave()) return; qaQ=$('#bQ',f).value.trim(); pages.qa(scriptSel); };
+      $('[data-clear]',f)?.addEventListener('click',()=>{ qaQ=''; pages.qa(scriptSel); });
+      /* 관리자: Q&A 고치기 · 새 Q&A (탐색기 안에서) */
+      const again=()=>pages.qa(scriptSel);
+      $('[data-qedit]',f)?.addEventListener('click',()=>{ if(!scrLeave()) return; qaEd=cur._id; again(); });
+      $('[data-qnew]',f)?.addEventListener('click',()=>{ if(!scrLeave()) return; qaNew={k:scriptSel, grp:curG?curG.name:''}; again(); setTimeout(()=>$('[data-sntxt]')?.focus(),0); });
+      if(qaNew) scrNewBind(f, c.name, qaNew.grp, ok=>{ qaNew=null; if(ok){ Object.keys(QA.list).forEach(qaDrop); qaEv=0; } again(); });
+      if(edQ) qaInlineBind(f, edQ, c.name, ()=>{ qaEd=null; again(); }); } };
 }
 
 /* C · terminal: 데이터셋 목록(C1) → 한 사건씩 읽는 BROWSE(C2). qa=true면 같은 틀로 Q&A */
@@ -1800,7 +1822,9 @@ async function route(keepPanel){
     else pages.gate();
   } catch(err){ console.error(err); app.innerHTML=`<div class="frame"><main class="mainw"><p>불러오지 못했습니다: ${esc(err.message)}</p><p><a href="#">← back</a></p></main></div>`; }
 }
-window.addEventListener('hashchange', ()=>route());
+let prevHash = location.hash, hashBack = false;
+window.addEventListener('hashchange', ()=>{ if(hashBack){ hashBack=false; return; }
+  if(!scrLeave()){ hashBack=true; location.hash=prevHash; return; } prevHash=location.hash; route(); });
 /* 시작: edit.js까지 읽힌 뒤에 */
 window.addEventListener('DOMContentLoaded', async () => {
   try { const s=await api.settings(); S = s && typeof s==='object' ? s : {}; } catch(e){ console.error(e); S={}; }
