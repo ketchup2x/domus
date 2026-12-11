@@ -768,3 +768,12 @@ a.wr-lt:hover{text-decoration:underline}
 .cx-set select,.cx-set input[type=text]{font:inherit;background:transparent;border:0;border-bottom:1px solid currentColor;padding:4px 0;width:100%;color:inherit}
 .cx-set .var{display:grid;grid-template-columns:1fr 0 auto;gap:10px;align-items:center;max-width:420px;margin:2px 0}
 .cx-foot .btn{font:inherit;background:var(--ink);color:var(--bg);border:1px solid var(--ink);padding:4px 16px;cursor:pointer}
+
+/* ENTRIES 필터 (보일 NPC) */
+.sf-wrap{position:relative}
+.sf-btn{text-decoration:none!important;padding:0 2px}.sf-btn.on{--sf-fill:1;font-weight:600}
+.sf-pop{position:absolute;left:calc(100% - 1px);top:0;z-index:30;width:min(280px,80vw);max-height:min(70vh,560px);display:flex;flex-direction:column;background:var(--paper,#f3f3f1);border:1px solid var(--ink);box-shadow:0 6px 18px rgba(0,0,0,.12);font-size:12px}
+.sf-top{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:var(--ink);color:var(--bg)}.sf-top .lk{color:inherit}
+.sf-body{overflow:auto;padding:6px 10px 10px}
+.sf-body label{display:flex;gap:6px;align-items:center;cursor:pointer;padding:2px 0}.sf-body input{margin:0}.sf-body .mute{margin-left:auto}
+@media (max-width:760px){ .sf-pop{left:0;top:28px} }

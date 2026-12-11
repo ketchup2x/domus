@@ -1286,6 +1286,26 @@ const idxForNpc = n => { const ks=nameKeys(n), out=[];
     if(scriptFil){ const t=scriptFil[0], v=scriptFil.slice(2); if(t==='c' && !(r.chars||[]).some(x=>low(x)===v)) return; if(t==='p' && r.npc!==v) return; if(t==='e' && !r.ev) return; }
     const ev=rowEv(r); if(men) ev._ment=1; if(r.ev) ev._ev=1; if(!r.grp && r.lead && !ks.includes(low(r.lead))) ev._lead=String(r.lead).toUpperCase(); out.push(ev); });
   return out; };
+/* ===== ENTRIES 필터: 목록에 보일 NPC만 체크 (이 브라우저에 기억). 아무것도 안 고르면 모두 보임 ===== */
+const sfKey = n => n.id || 'n:'+low(L(n.name,'en'));
+const SF = {open:false, set:new Set((()=>{ try { return JSON.parse(localStorage.getItem('domus-entries-npc')||'[]'); } catch(e){ return []; } })())};
+const sfSave = () => { try { localStorage.setItem('domus-entries-npc', JSON.stringify([...SF.set])); } catch(e){} };
+const sfOn = () => byNow()==='npc' && SF.set.size>0;
+const sfShow = n => !sfOn() || SF.set.has(sfKey(n));
+const FUNNEL = '<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true" style="vertical-align:-1px"><path d="M1 1.5h10L7.2 6.3V10.5L4.8 9.3V6.3Z" fill="currentColor" fill-opacity="var(--sf-fill,0)" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>';
+const sfBtn = () => byNow()==='npc' ? `<button type="button" class="lk sf-btn${sfOn()?' on':''}" data-sf aria-expanded="${SF.open}" title="보일 NPC 고르기" aria-label="보일 NPC 고르기">${FUNNEL}${sfOn()?` ${SF.set.size}`:''}</button>` : '';
+const sfPop = list => !SF.open || byNow()!=='npc' ? '' : `<div class="sf-pop" role="dialog" aria-label="보일 NPC"><div class="sf-top"><span>NPC${sfOn()?` · ${SF.set.size}`:''}</span><span>${sfOn()?'<button type="button" class="lk" data-sfclr>모두 보기</button> ':''}<button type="button" class="lk b-x" data-sfx aria-label="닫기">close ✕</button></span></div>
+  <div class="sf-body">${list.map((n,k)=>`<label><input type="checkbox" data-sfk="${esc(sfKey(n))}" ${SF.set.has(sfKey(n))?'checked':''}> <span>${pad(k+1,3)} ${esc(n.name)}</span> <span class="mute">${n._count}</span></label>`).join('')}</div></div>`;
+const sfRe = () => { const b=document.querySelector('.sf-body'), y=b?b.scrollTop:0; const list=npcs();
+  if(sfOn() && list[scriptSel] && !sfShow(list[scriptSel])){ const k=list.findIndex(sfShow); if(k>=0){ scriptSel=k; scriptEv=0; if(location.hash!=='#script/'+k){ location.hash='#script/'+k; return; } } }
+  scrRerender(); const b2=document.querySelector('.sf-body'); if(b2) b2.scrollTop=y; };
+document.addEventListener('click', e=>{ const t=e.target; if(!t.closest) return;
+  if(t.closest('[data-sf]')){ SF.open=!SF.open; sfRe(); return; }
+  if(t.closest('[data-sfclr]')){ SF.set.clear(); sfSave(); sfRe(); return; }
+  if(t.closest('[data-sfx]')){ SF.open=false; sfRe(); return; }
+  if(SF.open && !t.closest('.sf-pop')){ SF.open=false; sfRe(); } });
+document.addEventListener('change', e=>{ const x=e.target; if(!x.matches || !x.matches('[data-sfk]')) return; if(x.checked) SF.set.add(x.dataset.sfk); else SF.set.delete(x.dataset.sfk); sfSave(); sfRe(); });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && SF.open){ SF.open=false; sfRe(); } });
 /* 목록에 붙는 작은 표시: (주요 NPC) · mentioned */
 const evTags = e => `${e._lead?` <span class="ev-tg">(${esc(e._lead)})</span>`:''}${e._ment?` <span class="ev-tg ev-m">mentioned</span>`:''}${e._ev?` <span class="ev-tg ev-e">event</span>`:''}`;
 const placeList = () => { const m=new Map(); (SCR.idx||[]).forEach(r=>{ if(!placeKey(r.npc)) return; if(!m.has(r.npc)) m.set(r.npc,[]); m.get(r.npc).push(r); });
@@ -1632,7 +1652,7 @@ function scriptB(list){
   const canEd = isAdmin() && byNow()==='npc' && typeof scrGroupRename==='function';
   if(scrNew && scrNew.k!==scriptSel) scrNew=null; if(scrNew || !cur || cur._id!==scrEd) scrEd=null; if(scrRen!==scriptSel || !canEd) scrRen=null; if(cur || !canEd) prEd=false;
   const edRow = scrEd && SCR.full[scrEd];
-  const tree = list.map((n,k)=>{ const on=k===scriptSel; const head=`<button type="button" class="b-item" data-npc="${k}" style="grid-template-columns:2ch minmax(0,1fr) auto;${on?'font-weight:600':isWritten(n)?'':'color:var(--muted)'}"><span>${on?'▾':'▸'}</span><span style="color:var(--ink)">${pad(k+1,3)} ${esc(n.name)}</span><span style="font-weight:400;color:var(--muted)">${n._count}</span></button>`;
+  const tree = list.map((n,k)=>{ const on=k===scriptSel; if(!sfShow(n)) return ''; const head=`<button type="button" class="b-item" data-npc="${k}" style="grid-template-columns:2ch minmax(0,1fr) auto;${on?'font-weight:600':isWritten(n)?'':'color:var(--muted)'}"><span>${on?'▾':'▸'}</span><span style="color:var(--ink)">${pad(k+1,3)} ${esc(n.name)}</span><span style="font-weight:400;color:var(--muted)">${n._count}</span></button>`;
     if(!on) return head;
     return head + `<button type="button" class="b-item" data-ev="0" aria-pressed="${scriptEv===0}" style="grid-template-columns:2ch minmax(0,1fr) auto;padding-left:28px"><span>${scriptEv===0?'▾':'▸'}</span><span>PROFILE</span><span>0</span></button>`
       + gs.map(g=>{ const o=curG===g; if(scrRen!==null) return `<div class="b-item" style="grid-template-columns:2ch minmax(0,1fr) auto auto;column-gap:6px;padding-left:28px"><span>▸</span><input type="text" class="b-in" data-sgn="${esc(g.name)}" value="${esc(g.name)}" aria-label="group name"><span class="wr-tools"><button type="button" data-sgm data-d="-1" title="up">↑</button><button type="button" data-sgm data-d="1" title="down">↓</button></span><span>${g.events.length}</span></div>`; return `<button type="button" class="b-item" data-ev="${g.events[0].k+1}" aria-pressed="${o}" style="grid-template-columns:2ch minmax(0,1fr) auto;padding-left:28px"><span>${o?'▾':'▸'}</span><span>${esc(g.name)}</span><span>${g.events.length}</span></button>`; }).join(''); }).join('');
@@ -1654,7 +1674,7 @@ function scriptB(list){
     <form class="b-tool" id="bFind"><label style="display:flex;align-items:center;gap:8px;flex:1 1 260px"><span>find:</span><input type="search" class="b-in" id="bQ" value="${esc(scriptQ)}" aria-label="Search all entries"></label>${filSel()}<span class="mute">in: all entries ↵</span></form>
     <div class="b-tool b-opt">${scrOpts()}</div>
     ${scriptQ?results:`<div class="b-panes">
-      <div class="b-pane"><div class="b-head"><span>ENTRIES</span><span>${canEd?(scrRen!==null?'<button type="button" class="lk" data-sgok>save</button> <button type="button" class="lk b-x" data-sgno title="닫기" aria-label="닫기">close ✕</button> ':'<button type="button" class="lk" data-sgren>edit</button> '):''}${scrRen!==null?'':pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div></div>
+      <div class="b-pane sf-wrap"><div class="b-head"><span>ENTRIES</span><span>${sfBtn()} ${canEd?(scrRen!==null?'<button type="button" class="lk" data-sgok>save</button> <button type="button" class="lk b-x" data-sgno title="닫기" aria-label="닫기">close ✕</button> ':'<button type="button" class="lk" data-sgren>edit</button> '):''}${scrRen!==null?'':pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div>${sfPop(list)}</div>
       <div class="b-pane"><div class="b-head"><span>${cur?esc(curG.name):'PROFILE'}</span><span>${canEd?'<button type="button" class="lk" data-snew title="새 스크립트">+</button> ':''}${cur?TT('{n} events',{n:pad(curG.events.length)}):''}</span></div><div class="b-scroll">${evList}</div></div>
       <div class="b-pane"><div class="b-head"><span>${scrNew?'TEXT · NEW':TT('TEXT · {id}',{id:cur?cur.id:esc(T('PROFILE'))})}</span><span>${scrNew?'<button type="button" class="lk" data-snup>upload</button> <button type="button" class="lk b-x" data-sncancel title="닫기" aria-label="닫기">close ✕</button>':edRow?'<button type="button" class="lk" data-sisave>save</button> <button type="button" class="lk b-x" data-sicancel title="닫기" aria-label="닫기">close ✕</button>':prEd?'<button type="button" class="lk" data-prsave>save</button> <button type="button" class="lk b-x" data-prcancel title="닫기" aria-label="닫기">close ✕</button>':(canEd&&cur&&cur._id&&SCR.full[cur._id]?'<button type="button" class="lk" data-sedit>edit</button> ':canEd&&!cur?'<button type="button" class="lk" data-predit>edit</button> ':'')+TT('{n} lines',{n:pad(nlines)})}</span></div><div class="b-scroll"><div class="b-text">${text}</div></div></div></div>`}
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:5px 12px;border-top:1px solid var(--ink);color:var(--muted)"><span>${no} ${esc(c.name)} › ${where}</span><span>${scrEdOpen()?'editing':'read only'}</span></div></section></div>`,
