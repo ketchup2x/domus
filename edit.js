@@ -1952,16 +1952,16 @@ async function writeQa(k, qid){
 }
 
 /* 스크립트 형식 설정만 (사이드바) */
-function scrSetDef(after){
+function scrSetDef(after, live){ const was=[S.scriptFormat,S.scriptSwitch];
   let fmtDef=SCRIPT_FORMATS.some(x=>x[0]===S.scriptFormat)?S.scriptFormat:'explorer', swOn=S.scriptSwitch!==false; const tg=scrTags();
   const TL=[['cond','조건'],['res','결과'],['cast','등장인물'],['qa','Q&A 태그']];
   const tagList = ([k,n]) => `<h5>${n} (${tg[k].length})</h5>${tg[k].length?tg[k].map((x,i)=>`<div class="var"><input type="text" data-tg="${k}:${i}" value="${esc(x)}" aria-label="${n} 이름"><span></span><button class="lk" data-tgdel="${k}:${i}">지우기</button></div>`).join(''):`<p class="help">아직 없습니다. ${k==='qa'?'Q&A':'스크립트'}를 쓰면서 입력하면 추가됩니다.</p>`}
     <div class="var"><input type="text" data-tgnew="${k}" placeholder="새 ${n}" aria-label="새 ${n}"><span></span><button class="lk" data-tgadd="${k}">추가</button></div>`;
-  return {title:'스크립트 설정', sub:'관리자', draw:()=>`<h5>형식</h5><p class="help">기본 형식과 형식 선택 칸 표시 여부를 정합니다(관리자에게는 항상 표시).</p>
+  return {title:'스크립트 설정', sub:'관리자', onCancel:()=>{ if(live){ [S.scriptFormat,S.scriptSwitch]=was; pages[viewNow](scriptSel); } }, draw:()=>`<h5>형식</h5><p class="help">기본 형식과 형식 선택 칸 표시 여부를 정합니다(관리자에게는 항상 표시).</p>
     <div class="r2"><div><label>기본 형식</label><select data-set="fmt">${SCRIPT_FORMATS.map(([k])=>`<option value="${k}" ${k===fmtDef?'selected':''}>${esc(fmtLabel(k))}</option>`).join('')}</select></div><div><label>형식 선택 칸</label><select data-set="sw"><option value="1" ${swOn?'selected':''}>모두에게 표시</option><option value="0" ${swOn?'':'selected'}>숨김 (관리자만 표시)</option></select></div></div>
     <p class="help" style="margin-top:18px">스크립트와 Q&A를 쓸 때 고르는 목록입니다. 여기서 고친 이름은 앞으로 고를 때 쓰이고, 이미 저장한 글에는 반영되지 않습니다.</p>
     ${TL.map(tagList).join('')}`,
-    bind:(b,P)=>{ b.onchange=e=>{ const t=e.target; if(t.dataset.set==='fmt') fmtDef=t.value; else if(t.dataset.set==='sw') swOn=t.value==='1'; else if(t.dataset.tg){ const [k,i]=t.dataset.tg.split(':'); const v=t.value.trim(); if(v) tg[k][+i]=v; else { tg[k].splice(+i,1); P.redraw(); } } };
+    bind:(b,P)=>{ b.onchange=e=>{ const t=e.target; if(t.dataset.set==='fmt'){ fmtDef=t.value; if(live){ S.scriptFormat=fmtDef; pages[viewNow](scriptSel); } } else if(t.dataset.set==='sw'){ swOn=t.value==='1'; if(live){ S.scriptSwitch=swOn; pages[viewNow](scriptSel); } } else if(t.dataset.tg){ const [k,i]=t.dataset.tg.split(':'); const v=t.value.trim(); if(v) tg[k][+i]=v; else { tg[k].splice(+i,1); P.redraw(); } } };
       $$('[data-tgdel]',b).forEach(x=>x.onclick=()=>{ const [k,i]=x.dataset.tgdel.split(':'); tg[k].splice(+i,1); P.redraw(); });
       const add = k => { const inp=$(`[data-tgnew="${k}"]`,b); const v=inp.value.trim(); if(v && !tg[k].some(x=>x.toLowerCase()===v.toLowerCase())) tg[k].push(v); P.redraw(); $(`[data-tgnew="${k}"]`,b)?.focus(); };
       $$('[data-tgadd]',b).forEach(x=>x.onclick=()=>add(x.dataset.tgadd));
@@ -1969,7 +1969,7 @@ function scrSetDef(after){
     onSave:async()=>{ const old=[S.scriptFormat,S.scriptSwitch,S.scriptTags]; S.scriptFormat=fmtDef; S.scriptSwitch=swOn; S.scriptTags={cond:[...new Set(tg.cond)], res:[...new Set(tg.res)], cast:[...new Set(tg.cast)], qa:[...new Set(tg.qa)]};
       try { await saveSettings(); } catch(e){ [S.scriptFormat,S.scriptSwitch,S.scriptTags]=old; throw e; } (after||(()=>pages[viewNow](scriptSel)))(); }};
 }
-function editScriptSettings(){ panel(scrSetDef()); }
+function editScriptSettings(){ panel(scrSetDef(null, true)); }
 
 
 /* 콘솔 · SETTINGS 탭: 옆 패널과 같은 내용을 콘솔 안에서. 고친 뒤 [저장] 한 번 */

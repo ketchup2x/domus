@@ -1527,7 +1527,7 @@ function scriptPage(mode, id){
   const whoSw = qa || by!=='npc' ? '' : `<label class="fmt-sw"><span>show:</span><span class="fmt-sel"><select data-whosel aria-label="Show"><option value="all" ${scriptWho==='all'?'selected':''}>all</option><option value="app" ${scriptWho==='app'?'selected':''}>appears</option><option value="ment" ${scriptWho==='ment'?'selected':''}>mentioned</option></select></span></label>`;
   const vw = `<label class="fmt-sw"><span>view:</span><span class="fmt-sel"><select data-viewsel aria-label="View"><option value="script" ${qa?'':'selected'}>${esc(T('scripts'))}</option><option value="qa" ${qa?'selected':''}>${esc(T('Q&A'))}</option></select></span></label>`;
   const nidSel = scriptSel>=0 && npcsRaw()[scriptSel]?.id;
-  const ed = isAdmin() ? `<a class="mk" href="#write/s">[console]</a>` : '';
+  const ed = isAdmin() ? `<span style="display:inline-flex;gap:12px"><a class="mk" href="#write/s">[console]</a><button class="mk" data-act="edit-script">[settings]</button></span>` : '';
   const body = qa ? (f0==='terminal' ? scriptC(list,true) : qaB(list)) : f0==='terminal' ? scriptC(list) : scriptB(list);
   const re = () => pages[mode](location.hash.split('/')[1]);
   const f = mount('script','', `${header('script')}<main class="mainw">
