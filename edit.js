@@ -1027,6 +1027,36 @@ function scenesToText(row, lang){ const g=v=>isLV(v)?String(v[lang]??''):String(
     if((end==='next'||end==='all') && sc.next) out.push(`→ ${tg(sc.next,sc.nextName)}`); });
   return out.join('\n').trim(); }
 
+/* ===== 스크립트 내보내기: 저장된 글 → 붙여넣기 양식(올릴 때와 같은 글). 번역해서 그대로 올리면 한국어 칸만 채워짐 ===== */
+function scrExportText(rows, lang='en'){ const g=v=>isLV(v)?String(v[lang]??v.en??''):String(v??''); let lastNpc=null;
+  return rows.map(r=>{ const h=r.head||{}, out=[];
+    if(!h.place){ const n=npcsRaw().find(x=>x.id===r.npc), nm=n?String(L(n.name,'en')||''):''; if(nm && nm!==lastNpc){ out.push('NPC: '+nm); lastNpc=nm; } }
+    [['Title',g(h.title)],['Place',h.place||''],['Group',r.grp||''],['Order',h.gord!=null?String(h.gord):''],['Summary',g(h.summary)],['Cast',(h.chars||[]).join(', ')],['Lead',h.lead||''],['Mentioned',(h.ment||[]).join(', ')],['Event',h.ev||''],['Where',g(h.where)],['When',g(h.when)],['Needs',g(h.needs)],['Passage',g(h.passage)]]
+      .forEach(([k,v])=>{ if(String(v).trim()) out.push(`${k}: ${v}`); });
+    return out.join('\n')+'\n\n'+scenesToText({...r, grp:'', head:{}}, lang); }).join('\n\n=====\n\n')+'\n'; }
+const hasKoText = r => (r.body?.scenes||[]).some(x=>String(LGet(x.text,'ko')||'').trim());
+async function scrExport(ids, name){ ids=[...new Set(ids)]; if(!ids.length){ toast('내보낼 스크립트가 없습니다.'); return; }
+  let koOnly=false, rows=null, busy=false;
+  const fname = () => `${String(name||'scripts').replace(/[^\w가-힣-]+/g,'_')}_en_${new Date().toISOString().slice(0,10)}.md`;
+  panel({title:'스크립트 내보내기', sub:`${ids.length}편`, draw:()=>{ const list=rows?rows.filter(r=>!koOnly||!hasKoText(r)):null;
+      return `<p class="help">올릴 때 쓰는 붙여넣기 양식(영어)입니다. 번역해서 업로드하면 같은 스크립트의 한국어 칸만 채워집니다. 제목(Title)과 Passage 줄은 영어로 두세요.</p>
+      <label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input type="checkbox" data-xko ${koOnly?'checked':''}> 한국어가 없는 것만</label>
+      ${!rows?`<p class="help">불러오는 중… <span data-xn>0</span> / ${ids.length}</p>`:`<p class="help">${list.length}편</p>
+      <div style="display:flex;gap:14px;margin:6px 0"><button type="button" class="lk" data-xdl>파일로 받기</button><button type="button" class="lk" data-xcp>모두 복사</button></div>
+      <textarea readonly rows="14" style="width:100%;font-size:11px" data-xt>${esc(list.length>300?scrExportText(list.slice(0,300))+'\n…(나머지는 파일로 받기)':scrExportText(list))}</textarea>`}`; },
+    bind:(b,P)=>{
+      $('[data-xko]',b).onchange=e=>{ koOnly=e.target.checked; P.redraw(); };
+      if(!rows && !busy){ busy=true; const got={}; let i=0;
+        pool(ids, 6, async id=>{ const r=SCR.full[id]||await api.scriptGet(id); if(r){ got[id]=r; SCR.full[id]=r; } i++; const x=document.querySelector('[data-xn]'); if(x) x.textContent=i; })
+          .then(()=>{ rows=ids.map(id=>got[id]).filter(Boolean); P.redraw(); }); }
+      const txt=()=>scrExportText(rows.filter(r=>!koOnly||!hasKoText(r)));
+      $('[data-xdl]',b)?.addEventListener('click',()=>{ try { const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt()],{type:'text/markdown'})); a.download=fname(); document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); P.msg('파일을 받았습니다. 안 받아졌으면 [모두 복사]를 쓰세요.'); } catch(e){ P.msg('파일로 받지 못했습니다. [모두 복사]를 쓰세요.'); } });
+      $('[data-xcp]',b)?.addEventListener('click',async()=>{ try { await navigator.clipboard.writeText(txt()); P.msg('복사했습니다.'); } catch(e){ const t=$('[data-xt]',b); t.select(); try { document.execCommand('copy'); P.msg('복사했습니다.'); } catch(x){ P.msg('복사하지 못했습니다.'); } } }); }});
+}
+document.addEventListener('click', e=>{ const t=e.target; if(!t.closest) return; let x;
+  if((x=t.closest('[data-sexp]'))){ const r=SCR.full[x.dataset.sexp]; scrExport([x.dataset.sexp], r?L(r.head?.title,'en'):'script'); return; }
+  if((x=t.closest('[data-sexpn]'))){ const raw=npcsRaw()[+x.dataset.sexpn]; if(!raw) return; scrExport(idxForNpc(raw).map(e=>e._id).filter(Boolean), L(raw.name,'en')); } });
+
 let writeWork = null; // NPC: {key, k, c, rows, order}  스크립트: {key, k, row}
 /* NPC 여러 명을 고친 뒤 한 번에 저장: 저장 안 한 NPC 작업을 번호별로 보관 */
 const WD = {};
@@ -1665,7 +1695,7 @@ async function writeTable(){
     ${nc?`<input type="text" class="b-in" data-tmv list="ctG" placeholder="묶음 이름" aria-label="옮길 묶음" style="width:14ch;flex:0 0 auto"><datalist id="ctG">${grps.map(g=>`<option value="${esc(g)}">`).join('')}</datalist><button type="button" class="lk" data-tmvok>묶음 옮기기</button>`:'<span class="mute">묶음은 NPC를 고르면 옮길 수 있습니다.</span>'}
     <select data-tcast aria-label="NPC 붙이기, 빼기"><option value="">NPC 붙이기, 빼기</option>${npcL.map((m,j)=>`<option value="+${j}">+ ${esc(L(m.name)||'—')}</option><option value="-${j}">− ${esc(L(m.name)||'—')}</option>`).join('')}</select>
     ${places.length?`<select data-tplace aria-label="장소 옮기기"><option value="">장소 옮기기</option>${places.map(p=>`<option value="${esc(p)}">${esc(placeName(p))}</option>`).join('')}</select>`:''}
-    ${n<all.length?`<button type="button" class="lk" data-tallres>${all.length}편 모두 선택</button>`:''}<button type="button" class="lk cs-del" data-tdelsel>삭제</button><button type="button" class="lk" data-tclr>선택 해제</button>`:'<span class="cx-state">체크해서 여러 편을 한꺼번에 옮기거나 지울 수 있습니다.</span>'}<span class="wr-msg" role="status"></span></div>`;
+    ${n<all.length?`<button type="button" class="lk" data-tallres>${all.length}편 모두 선택</button>`:''}<button type="button" class="lk cs-del" data-tdelsel>삭제</button><button type="button" class="lk" data-tclr>선택 해제</button>`:'<span class="cx-state">체크해서 여러 편을 한꺼번에 옮기거나 지울 수 있습니다.</span>'}<button type="button" class="lk" data-texp>${n?`${n}편 내보내기`:`${all.length}편 모두 내보내기`}</button><span class="wr-msg" role="status"></span></div>`;
   const f = mount('script','wr-page', `${header('script')}<main class="mainw">
     <div class="crumb"><span><a href="#${viewNow}">← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}CONSOLE\\SCRIPTS\\</span></div>
     <div class="cx cx-${CV}">${conHead('s', `SCRIPTS · ${all.length}`, n?`${n} selected`:'')}<div class="cx-pad">${bar}</div>
@@ -1673,6 +1703,7 @@ async function writeTable(){
         :`<div class="cx-tablewrap"><table class="cx-t">${head}${view.map(row).join('')}</table>${view.length?'':'<p class="wr-help cx-pad">해당하는 스크립트가 없습니다.</p>'}</div>${pn>1||all.length>20?`<div class="cx-pad">${pager}</div>`:''}`}
       ${bulk}</div></main>`);
   const msg = t => writeMsg(f,t), again = (top) => { const y=window.scrollY; writeTable().then(()=>window.scrollTo(0,top?0:y)); };
+  $('[data-texp]',f)?.addEventListener('click',()=>{ const ids=n?[...CT.sel]:all.map(x=>x.r.id); scrExport(ids, n?'selected':(nc?L(nc.name,'en'):'all')); });
   conHeadBind(f, again);
   $$('[data-tcur]',f).forEach(b=>b.onclick=e=>{ if(e.target.matches('input')) return; if(conDirty() && !confirm('저장하지 않은 내용이 있습니다. 버릴까요?')) return; CT.cur=b.dataset.tcur; again(); });
   if(curRow) scrInlineBind(f, curRow.id, curX.who||'', ()=>{ again(); });
