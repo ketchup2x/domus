@@ -408,11 +408,11 @@ const UI_TEXT = [
   ['script','no Q&A yet'],['script','{n} linked'],['script','Q&A · {n} entries'],['script','npc Q&A · {n} data sets'],['script','RCS Q&A EXPLORER'],['script','RCS Q&A EXPLORER — SEARCH'],
   ['script','Q&A LIBRARY · VOL DOM002'],['script','One data set per NPC. Each member is one question with its follow-ups.'],['script','END OF QUESTION {id}'],
   ['script','filter'],['script','FILTER'],['script','SEARCH IN'],['script','titles and text'],['script','titles only'],['script','any of them'],['script','all of them'],['script','reset'],['script','close'],
-  ['script','show NPCs'],['script','SHOW NPCS'],['script','show all']
+  ['script','ACCESS RESTRICTED'],['script','show NPCs'],['script','SHOW NPCS'],['script','show all']
 ];
 /* 한국어 기본값 (화면 글자에서 고치면 그 값이 우선) */
 const UI_KO = {'filter':'필터','FILTER':'필터','SEARCH IN':'검색 범위','titles and text':'제목 + 본문','titles only':'제목','any of them':'하나라도 포함','all of them':'모두 포함','reset':'초기화','close':'닫기',
-  'show NPCs':'NPC 고르기','SHOW NPCS':'NPC 고르기','show all':'전체 보기'};
+  'ACCESS RESTRICTED':'열람 권한 없음','show NPCs':'NPC 고르기','SHOW NPCS':'NPC 고르기','show all':'전체 보기'};
 const uiEdits = () => S.design?.ui || {};
 /* 영어 원문 하나를 지금 언어로 */
 /* 한국어는 관리자가 직접 넣은 것만. 비어 있으면 영어 그대로 */
@@ -563,7 +563,7 @@ const sealSVG = id => `<svg class="deco" viewBox="0 0 60 60" role="img" aria-lab
 /* 헤더는 모든 페이지에서 같은 줄 구성 · 같은 위치. 네 번째 줄만 페이지에 따라 메뉴(nav) 또는 COPY */
 function header(nav){
   const lang = `<span class="lang" role="group" aria-label="Content language">${['en','ko'].map(l=>`<button type="button" data-lang="${l}" aria-pressed="${l===LANG}">${l===LANG?`[${l}]`:l}</button>`).join('')}</span>`;
-  const n = nav ? `<nav class="nav" aria-label="Primary">${[['wards','#wards'],['notices','#notices'],['script','#script']].map(([k,h])=>k===nav?`<a href="${h}" class="on">[${k}]</a>`:`<a href="${h}">${k}</a>`).join('')}${lang}</nav>`
+  const n = nav ? `<nav class="nav" aria-label="Primary">${[['wards','#wards'],['notices','#notices'],['script','#script']].filter(([k])=>k!=='script'||!auth||canScripts()).map(([k,h])=>k===nav?`<a href="${h}" class="on">[${k}]</a>`:`<a href="${h}">${k}</a>`).join('')}${lang}</nav>`
     : `<span class="mute mt6">COPY</span><span class="mt6">${txt('terminal')}</span><span></span><span class="mt6">${lang}</span>`;
   return `<div class="gl-v"></div><div class="gl-h"></div><div class="screw"></div>
 <header class="hd"><a class="hd-home" href="#" aria-label="Domus Orphanage — back to the gate"></a>
@@ -1555,8 +1555,11 @@ function relHTML(){ return ''; }
 const lineHTML = l => { const s=String(l.t); if(l.pl) return `<button type="button" class="pl-ln${l.seen?' seen':''}" data-pl="${esc(l.pl)}">${esc(s)}</button>`; if(l.gos) return `<button type="button" class="pl-ln" data-gos="${esc(l.gos)}">${esc(s)}</button>`; if(l.href) return `<a href="${esc(l.href)}" style="text-decoration:underline">${esc(s)}</a>`; if(l.link) return `<span style="text-decoration:underline">${esc(s)}</span>`;
   if(!s.trim()) return '&nbsp;'; const g=s.trim().startsWith('[')||l.g; return `<span style="white-space:pre-wrap;${l.b?'font-weight:600;letter-spacing:.1em;color:var(--ink);':g?'color:var(--muted);':''}">${g?esc(s):l.r?rich(s):fmt(s)}</span>`; };
 
-pages.script = id => auth ? scriptPage('script', id) : toLogin();
-pages.qa = id => auth ? scriptPage('qa', id) : toLogin();
+/* 스크립트·Q&A: 관리자, 그리고 관리자가 허용한 등록자 계정만 (캐릭터 관리 → 게스트가 등록한 계정) */
+const canScripts = () => !!auth && (auth.role==='admin' || (S.scriptAccess||[]).includes(auth.id));
+const noScripts = nav => mount(nav,'wr-page', `${header(nav)}<main class="mainw"><div class="crumb"><span><a href="#wards">${esc(T('← back'))}</a></span></div><p class="mute" style="margin:56px 0">${esc(T('ACCESS RESTRICTED'))}</p></main>`);
+pages.script = id => !auth ? toLogin() : canScripts() ? scriptPage('script', id) : noScripts('script');
+pages.qa = id => !auth ? toLogin() : canScripts() ? scriptPage('qa', id) : noScripts('script');
 /* 스크립트와 Q&A는 별개 페이지. 같은 형식(C·D)을 쓰고, view 선택으로 같은 NPC의 다른 쪽으로 넘어감 */
 function scriptPage(mode, id){
   const qa=mode==='qa'; viewNow=mode;

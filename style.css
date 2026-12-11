@@ -747,7 +747,7 @@ a.wr-lt:hover{text-decoration:underline}
 .cx-c .cx-t td,.cx-c .cx-t th{border-right:1px solid #e3e3df}
 .cx-c .cx-t tr.sel td{background:#eef1fb}
 @media (max-width:720px){ .cx-split{grid-template-columns:1fr}.cx-side{border-right:0;padding:0 0 12px;border-bottom:1px solid var(--ink)}.cx-detail{padding:14px 0 0}
-  .cx-t th:nth-child(6),.cx-t td:nth-child(6){display:none} .cx-tablewrap{overflow-x:auto} }
+  .cx-tablewrap{overflow-x:auto}.cx-t{min-width:620px} }
 
 .cx-pad{padding:0}.cx-a .cx-pad{padding:8px 12px}
 .cx .ct-bar{margin:0 0 10px}.cx-a .ct-bar{margin:0}
@@ -827,3 +827,12 @@ a.wr-lt:hover{text-decoration:underline}
 .cx-tabs>.edl button{border:0;background:none;padding:0 4px;color:var(--muted);font:inherit}
 .cx-tabs>.edl button[aria-pressed=true]{background:none;color:var(--ink);font-weight:400;text-decoration:underline;text-underline-offset:3px}
 .cx-tabs>.edl button+button::before{content:'/';margin-right:8px;color:var(--muted);text-decoration:none;display:inline-block}
+.cx-side .cx-list{overflow-x:hidden}.cx-li .cx-dr{display:inline-block;width:auto;margin-right:4px}
+/* 콘솔 다듬기 */
+.cx-tablewrap{overflow-x:auto}
+.cx-detail textarea,.cx-detail .cx-ta{font:12.5px/1.6 var(--f-mono)}
+.cx-b .cx-up.on,.cx-c .cx-up.on{padding:2px 10px}
+.cx-ed input[type=file]{font:12px var(--f-mono);color:var(--muted)}
+.cx-ed input[type=file]::file-selector-button{font:12px var(--f-mono);border:1px solid var(--ink);background:none;color:var(--ink);padding:3px 10px;margin-right:10px;cursor:pointer}
+@media (max-width:560px){ .cx-a .cx-tab{padding:8px 9px;font-size:12px}.cx-a .cx-views button{padding:0 9px}
+  .cx-tabs>.edl{order:10;width:100%;margin:0;padding:6px 12px;border-top:1px solid var(--line)} .cx-a .cx-up{border-left:1px solid var(--ink)} }

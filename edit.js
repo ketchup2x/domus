@@ -771,6 +771,7 @@ async function openManage(){
       <div class="r2"><div><label>이름</label><input type="text" id="nwName" autocomplete="off"></div><div><label>케이스 번호</label><input type="text" id="nwCase" autocomplete="off"></div></div><div class="r2"><div><label>공개 설정</label>${visSel('id="nwVis"', false)}</div><div></div></div><p style="margin-top:8px"><button class="btn" id="nwGo">추가</button></p>
       <h5>게스트가 등록한 계정 (${owners.length})</h5><p class="help">비밀번호는 확인할 수 없고 재설정만 가능합니다. 계정을 삭제하면 해당 캐릭터도 모두 삭제됩니다.</p>
       ${owners.map(o=>{ const ws=all.filter(p=>p.owner===o); return `<div class="item"><div class="item-h"><b>${esc(ownerLabel(o))}</b><span style="color:#8A8A8A">${esc(fmtDay(OWNERS[o].created_at))} 등록, 캐릭터 ${ws.length}</span></div>
+        <label style="display:flex;gap:6px;align-items:center;margin:4px 0"><input type="checkbox" data-osc="${esc(o)}" ${(S.scriptAccess||[]).includes(o)?'checked':''}> 스크립트·Q&amp;A 열람 허용</label>
         <div style="margin:4px 0 6px">${ws.map(p=>`<a href="#file/${esc(p.id)}" style="color:#161616;text-decoration:underline">${esc(nameOf(p))}</a>`).join(' · ')||'<span style="color:#8A8A8A">캐릭터 없음</span>'}</div>
         <div class="r2" style="align-items:end"><div><label>새 비밀번호</label><input type="password" data-opw="${esc(o)}" autocomplete="new-password"></div><div style="display:flex;gap:12px;padding-bottom:6px"><button class="lk" data-oset="${esc(o)}">비밀번호 재설정</button><button class="lk" data-odel="${esc(o)}">계정 삭제</button></div></div></div>`; }).join('')||'<p class="help">아직 없습니다.</p>'}
       <h5>관리자 비밀번호</h5><input type="password" id="adPw" autocomplete="new-password" placeholder="새 관리자 비밀번호"><p style="margin-top:8px"><button class="btn ghost" id="adGo">바꾸기</button></p>`; };
@@ -779,6 +780,8 @@ async function openManage(){
     const go = async (fn, ok) => { P.msg('처리 중…'); try { await fn(); await refreshData(); P.msg(ok); P.redraw(); } catch(e){ P.msg(e.message); } };
     $$('[data-sort]',b).forEach(x=>x.onclick=()=>{ const list=ordered(), i=+x.dataset.sort, j=i+(+x.dataset.d); if(j<0||j>=list.length) return;
       go(async()=>{ const a=list[i], c=list[j], sa=a.sort, sc=c.sort===sa?sa+(j>i?1:-1):c.sort; await api.setSort(auth.pw,a.id,sc); await api.setSort(auth.pw,c.id,sa); }, '순서를 바꿨습니다.'); });
+    $$('[data-osc]',b).forEach(x=>x.onchange=()=>{ const o=x.dataset.osc, old=S.scriptAccess; const l=new Set(old||[]); x.checked?l.add(o):l.delete(o); S.scriptAccess=[...l];
+      go(async()=>{ try { await saveSettings(); } catch(e){ S.scriptAccess=old; throw e; } }, x.checked?'스크립트·Q&A 열람을 허용했습니다.':'스크립트·Q&A 열람 허용을 해제했습니다.'); });
     $$('[data-oset]',b).forEach(x=>x.onclick=()=>{ const o=x.dataset.oset, np=$(`[data-opw="${o}"]`,b).value; if(!np){ P.msg('새 비밀번호를 입력하세요.'); return; } go(()=>api.setOwnerPw(auth.pw,o,np), '비밀번호를 재설정했습니다. 등록자에게 알려 주세요.'); });
     $$('[data-odel]',b).forEach(x=>x.onclick=()=>{ if(!twoClick(x,'한 번 더 누르면 계정과 캐릭터 모두 삭제')) return; go(()=>api.deleteOwner(auth.pw,x.dataset.odel).then(sweepLater), '계정을 삭제했습니다.'); });
     $('#adGo',b)?.addEventListener('click',()=>{ const np=$('#adPw',b).value; if(!np) return; go(async()=>{ await api.setAdminPw(auth.pw,np); auth.pw=np; saveAuth(); }, '관리자 비밀번호를 바꿨습니다.'); });
@@ -1087,13 +1090,16 @@ pages.write = async (id, sub) => {
   if(!isAdmin()){ toLogin(); return; }
   if(id==='bulk') return writeBulk();
   if(id==='npc') return writeNpcs();
-  if(id==='set') return writeSetTab();
+  if(id==='set'){ history.replaceState(null,'','#write/s'); return writeTable(); } /* 보기 설정은 스크립트 페이지 [settings]에서 (보면서 고침) */
   if(id==='qa') return writeQaTab();
   if(id==='s'||id==='console'||id===undefined||id==='') return writeTable();
   /* NPC 정보 수정은 콘솔 NPC 탭에서 (따로 있던 NPC 수정 화면 대신) */
   const toNpcTab = k => { if(!NW) nwStart(); const n=npcsRaw()[k], key=n&&(n.id||('r'+k)); if(key && NW.list.some(x=>x._k===key)){ NW.cur=key; NW.open.add(key); } history.replaceState(null,'','#write/npc'); return writeNpcs(); };
   if(id==='n') return toNpcTab(npcsRaw()[+sub]?+sub:(scriptSel>=0?scriptSel:0));
-  if(id==='g'||id==='q'){ const l=npcsRaw(); if(sub==='new' || !l.length) return writeNpc(-1,'n'); const kk=l[+sub]?+sub:(scriptSel>=0&&l[scriptSel]?scriptSel:0); return writeNpc(kk,id); }
+  /* 예전 묶음·Q&A 화면 주소는 콘솔 탭으로 */
+  if(id==='g'){ history.replaceState(null,'','#write/s'); return writeTable(); }
+  if(id==='q'){ history.replaceState(null,'','#write/qa'); return writeQaTab(); }
+  if(false){ const l=npcsRaw(); if(sub==='new' || !l.length) return writeNpc(-1,'n'); const kk=l[+sub]?+sub:(scriptSel>=0&&l[scriptSel]?scriptSel:0); return writeNpc(kk,id); }
   const list=npcsRaw(), k=(id==='new'||id===undefined||id===''||isNaN(+id)||!list[+id]) ? -1 : +id;
   if(k>=0 && sub && sub.startsWith('qa-')) return writeQa(k, sub.slice(3));
   if(k>=0 && sub) return writeScript(k, sub);
@@ -1502,11 +1508,14 @@ const NF = ['name','role','place','source','edit','profile'];
 const NF_LAB = {name:'NAME', role:'ROLE', place:'LOCATION', source:'SOURCE', edit:'LAST EDIT', profile:'PROFILE'};
 const nwKey = n => n._k;
 const nwBase = k => NW.base.find(b=>b._k===k);
-const nwChanged = n => { const b=nwBase(n._k); if(!b) return true; return NF.some(f=>JSON.stringify(n[f]??'')!==JSON.stringify(b[f]??'')); };
-const nwFieldChg = (n, f) => { const b=nwBase(n._k); return !b || JSON.stringify(n[f]??'')!==JSON.stringify(b[f]??''); };
+const nwSame = (a, b) => ['en','ko'].every(l=>String(LGet(a??'',l)??'').trim()===String(LGet(b??'',l)??'').trim());
+const nwChanged = n => { const b=nwBase(n._k); if(!b) return true; return NF.some(f=>!nwSame(n[f],b[f])); };
+const nwFieldChg = (n, f) => { const b=nwBase(n._k); return !b || !nwSame(n[f],b[f]); };
 const nwOrderChg = () => NW.list.filter(n=>!NW.del.has(n._k)).map(n=>n._k).join('|') !== NW.base.map(b=>b._k).join('|');
-function conDirty(){ return (!!SETD && SETD.dirty && location.hash==='#write/set') || (!!NW && (NW.del.size>0 || nwOrderChg() || NW.list.some(nwChanged))) || $$('.cx-detail [data-si], .cx-detail [data-qi], .cx-detail [data-qh]').some(x=>x.value!==x.defaultValue); }
-function conDrop(){ NW=null; SETD=null; }
+/* 콘솔 수정 화면(스크립트·Q&A)에서 저장 안 한 변경 */
+const wwDirty = () => !!(writeWork && writeWork.row && writeWork.saved!=null && JSON.stringify(writeWork.row)!==writeWork.saved);
+function conDirty(){ return wwDirty() || (!!SETD && SETD.dirty && location.hash==='#write/set') || (!!NW && (NW.del.size>0 || nwOrderChg() || NW.list.some(nwChanged))) || $$('.cx-detail [data-si], .cx-detail [data-qi], .cx-detail [data-qh]').some(x=>x.value!==x.defaultValue); }
+function conDrop(){ NW=null; SETD=null; if(writeWork && writeWork.row) writeWork=null; }
 const nwStart = () => { const l=clone(npcsRaw()).map((n,i)=>({...n, _k:n.id||('r'+i)})); NW={list:l, base:clone(l), del:new Set(), sel:new Set(), open:new Set(), cur:l[0]?._k||null}; };
 const conView = () => `<span class="cx-views" role="group" aria-label="보기">${[['a','A'],['b','B'],['c','C']].map(([v,t])=>`<button type="button" data-cv="${v}" aria-pressed="${v===CV}" title="${({a:'창',b:'목록 + 상세',c:'시트'})[v]}">${t}</button>`).join('')}</span>`;
 async function writeNpcs(){
@@ -1525,12 +1534,12 @@ async function writeNpcs(){
   let body='';
   if(CV==='b'){
     const cur=live.find(n=>n._k===W.cur)||live[0]; if(cur) W.cur=cur._k; const ci=cur?npcsRaw().findIndex(x=>x.id&&x.id===cur.id):-1;
-    body = `<div class="cx-split"><div class="cx-side"><h5>NPC · ${live.length}</h5><div class="cx-list">${live.map(n=>`<button type="button" class="cx-li${n._k===W.cur?' on':''}" data-ncur="${esc(n._k)}" data-drag="${esc(n._k)}"><span>${nm(n)}${nwChanged(n)?' <span class="mg-dot">•</span>':''}</span><span>${sc(n)}</span></button>`).join('')}</div>
+    body = `<div class="cx-split"><div class="cx-side"><h5>NPC · ${live.length}</h5><div class="cx-list">${live.map(n=>`<button type="button" class="cx-li${n._k===W.cur?' on':''}" data-ncur="${esc(n._k)}" data-drag="${esc(n._k)}"><span><span class="cx-dr" title="끌어서 순서 바꾸기">⋮⋮</span> ${nm(n)}${nwChanged(n)?' <span class="mg-dot">•</span>':''}</span><span>${sc(n)}</span></button>`).join('')}</div>
         <button type="button" class="lk cx-add" data-nadd>+ NPC</button>${dels.length?`<p class="cx-del">삭제 예정: ${dels.map(nm).join(', ')} <button type="button" class="lk" data-nundel>취소</button></p>`:''}</div>
       <div class="cx-detail">${cur?`<div class="cx-h1">${nm(cur)}</div><div class="cx-sub">${num(cur)} · 스크립트 ${sc(cur)} · Q&amp;A ${qc(cur)}${ci>=0?` · <a href="#script/${ci}" class="u">탐색기에서 보기</a>`:''}</div>
         <div class="cx-grid">${['name','role','place','source','edit'].map(f=>`<label class="cx-f"><span>${NF_LAB[f]}</span>${two(cur,f)}</label>`).join('')}</div>
         <label class="cx-f"><span>PROFILE · EN / KO</span>${two(cur,'profile',7)}</label>
-        <p>${ex(cur)} <button type="button" class="lk cs-del" data-ndel="${esc(cur._k)}">이 NPC 삭제</button> <span class="mute">스크립트와 Q&amp;A도 함께 지워집니다 (저장할 때).</span></p>`:'<p class="mute">NPC가 없습니다.</p>'}</div></div>`;
+        <p class="cx-dact">${ex(cur)}${ex(cur)?' · ':''}<button type="button" class="lk cs-del" data-ndel="${esc(cur._k)}">이 NPC 삭제</button> <span class="mute">스크립트와 Q&amp;A도 함께 지워집니다 (저장할 때).</span></p>`:'<p class="mute">NPC가 없습니다.</p>'}</div></div>`;
   } else {
     const isC=CV==='c';
     const head = `<tr>${isC?`<th class="cx-ck"><input type="checkbox" data-nall ${live.length&&live.every(n=>W.sel.has(n._k))?'checked':''} aria-label="모두 선택"></th>`:'<th class="cx-dr"></th>'}<th class="cx-n">#</th><th>NAME</th><th>ROLE</th><th>LOCATION</th>${isC?'<th>PROFILE</th>':'<th>SOURCE</th>'}<th class="cx-num">SCRIPTS</th><th class="cx-num">Q&amp;A</th>${isC?'':'<th></th>'}</tr>`;
@@ -1571,7 +1580,7 @@ async function writeNpcs(){
     idx.forEach(i=>{ const j=i+d; if(j<0||j>=l.length||W.sel.has(l[j]._k)) return; [l[i],l[j]]=[l[j],l[i]]; }); redraw(); });
   /* 끌어서 순서 바꾸기 (A 표 · B 목록) */
   if(CV!=='c'){ let from=null; const move=(a,b)=>{ const l=W.list, i=l.findIndex(x=>x._k===a), j=l.findIndex(x=>x._k===b); if(i<0||j<0||i===j) return; const [m]=l.splice(i,1); l.splice(j,0,m); redraw(); };
-    $$('[data-drag]',f).forEach(r=>{ const h=CV==='b'?r:$('.cx-dr',r); if(!h) return; h.draggable=true;
+    $$('[data-drag]',f).forEach(r=>{ const h=$('.cx-dr',r); if(!h) return; h.draggable=true;
       h.ondragstart=e=>{ from=r.dataset.drag; e.dataTransfer.effectAllowed='move'; try{ e.dataTransfer.setData('text/plain',''); }catch(_){} };
       r.ondragover=e=>{ if(from) e.preventDefault(); }; r.ondrop=e=>{ e.preventDefault(); if(from) move(from, r.dataset.drag); from=null; }; }); }
   $('[data-nrev]',f).onclick=e=>{ if(!twoClick(e.currentTarget,'한 번 더: 모두 되돌리기')) return; NW=null; writeNpcs(); };
@@ -1646,7 +1655,7 @@ async function writeQaTab(){
 /* 콘솔 머리: 제목줄 · 탭 · 보기 고르기 · 올리기 (세 보기 모두 같은 마크업, 모양은 .cx-a/.cx-b/.cx-c) */
 const conHead = (t, info, state) => { const K=scriptSel>=0&&npcsRaw()[scriptSel]?scriptSel:0;
   return `<div class="cx-bar"><span>RCS CONSOLE</span><span>${info}</span><span>${state}</span></div>
-  <div class="cx-tabs">${[['s','SCRIPTS','#write/s'],['q','Q&amp;A','#write/qa'],['n','NPC','#write/npc']].map(([x,lab,h])=>`<a class="cx-tab${x===t?' on':''}" href="${h}" data-mgo>${lab}</a>`).join('')}<a class="cx-tab${t==='set'?' on':''}" href="#write/set" data-mgo>SETTINGS</a><span class="cx-sp"></span>${conView()}<a class="cx-tab cx-up${t==='up'?' on':''}" href="#write/bulk" data-mgo>+ upload</a></div>`; };
+  <div class="cx-tabs">${[['s','SCRIPTS','#write/s'],['q','Q&amp;A','#write/qa'],['n','NPC','#write/npc']].map(([x,lab,h])=>`<a class="cx-tab${x===t?' on':''}" href="${h}" data-mgo>${lab}</a>`).join('')}<span class="cx-sp"></span>${conView()}<a class="cx-tab cx-up${t==='up'?' on':''}" href="#write/bulk" data-mgo>+ upload</a></div>`; };
 document.addEventListener('click', e=>{ const v=e.target.closest?.('.cx-tabs [data-cv]'); if(v){ CV=v.dataset.cv; try { localStorage.setItem('domus-console-view',CV); } catch(x){} const y=window.scrollY; Promise.resolve(route(true)).then(()=>window.scrollTo(0,y)); return; }
   if(e.target.closest?.('.cx-tabs [data-act=edit-script]')) editScriptSettings(); });
 function conHeadBind(f, redraw){
@@ -1705,7 +1714,7 @@ async function writeTable(){
     ${nc?`<input type="text" class="b-in" data-tmv list="ctG" placeholder="묶음 이름" aria-label="옮길 묶음" style="width:14ch;flex:0 0 auto"><datalist id="ctG">${grps.map(g=>`<option value="${esc(g)}">`).join('')}</datalist><button type="button" class="lk" data-tmvok>묶음 옮기기</button>`:'<span class="mute">묶음은 NPC를 고르면 옮길 수 있습니다.</span>'}
     <select data-tcast aria-label="NPC 붙이기, 빼기"><option value="">NPC 붙이기, 빼기</option>${npcL.map((m,j)=>`<option value="+${j}">+ ${esc(L(m.name)||'—')}</option><option value="-${j}">− ${esc(L(m.name)||'—')}</option>`).join('')}</select>
     ${places.length?`<select data-tplace aria-label="장소 옮기기"><option value="">장소 옮기기</option>${places.map(p=>`<option value="${esc(p)}">${esc(placeName(p))}</option>`).join('')}</select>`:''}
-    ${n<all.length?`<button type="button" class="lk" data-tallres>${all.length}편 모두 선택</button>`:''}<button type="button" class="lk cs-del" data-tdelsel>삭제</button><button type="button" class="lk" data-tclr>선택 해제</button>`:'<span class="cx-state">체크해서 여러 편을 한꺼번에 옮기거나 지울 수 있습니다.</span>'}<button type="button" class="lk" data-texp>${n?`${n}편 내보내기`:`${all.length}편 모두 내보내기`}</button><span class="wr-msg" role="status"></span></div>`;
+    ${n<all.length?`<button type="button" class="lk" data-tallres>${all.length}편 모두 선택</button>`:''}<button type="button" class="lk cs-del" data-tdelsel>삭제</button><button type="button" class="lk" data-tclr>선택 해제</button>`:'<span class="cx-state">체크해서 여러 편을 한꺼번에 옮기거나 지울 수 있습니다.</span>'}<button type="button" class="lk" data-texp>${n?`${n}편 내보내기`:`${all.length}편 모두 내보내기`}</button>${n?'':`<a class="lk" href="#write/${nk>=0?nk:Math.max(0,scriptSel)}/new">+ 새 스크립트</a>`}<span class="wr-msg" role="status"></span></div>`;
   const f = mount('script','wr-page', `${header('script')}<main class="mainw">
     <div class="crumb"><span><a href="#${viewNow}">← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}CONSOLE\\SCRIPTS\\</span></div>
     <div class="cx cx-${CV}">${conHead('s', `SCRIPTS · ${all.length}`, n?`${n} selected`:'')}<div class="cx-pad">${bar}</div>
@@ -1769,7 +1778,7 @@ async function writeScript(k, sid){
   const W=writeWork, row=W.row, h=row.head, sc=row.body.scenes, tags=scrTags();
   const g = v => LGet(v, EDL), ph = v => LOther(v, EDL);
   const inp = (f, label) => `<label class="wr-f"><span>${label}</span><input type="text" data-h="${f}" value="${esc(g(h[f]))}" placeholder="${esc(ph(h[f]))}"></label>`;
-  const back='#write/g/'+k;
+  const back='#write/s';
   const sceneName = (j) => `장면 ${pad(j+1)}${g(sc[j].title)?' · '+g(sc[j].title):''}`;
   const targetSel = (path, to, name) => { const known=!to || to[0]==='@' || to[0]==='!' || sc.some(x=>x.id===to);
     return `<select class="wr-to" data-to="${path}" aria-label="이어질 곳"><option value="" ${!to?'selected':''}>끝</option>${sc.map((x,j)=>`<option value="${esc(x.id)}" ${to===x.id?'selected':''}>${esc(sceneName(j))}</option>`).join('')}
@@ -1864,7 +1873,7 @@ async function writeScript(k, sid){
     W.pasteOpen=false; redraw(); setTimeout(()=>{ const m=$('.wr-msg'); if(m) m.textContent='칸을 채웠습니다. 확인 후 저장하세요.'; },30); };
   const leave = to => { writeWork=null; location.hash=to; };
   $('[data-wcancel]',f).onclick=()=>leave(back);
-  $('[data-wback]',f).onclick=e=>{ e.preventDefault(); leave(back); };
+  $('[data-wback]',f).onclick=e=>{ e.preventDefault(); if(wwDirty() && !confirm('저장하지 않은 내용이 있습니다. 버릴까요?')) return; leave(back); };
   $('[data-wdel]',f)?.addEventListener('click',async e=>{ if(!twoClick(e.currentTarget,'한 번 더 누르면 삭제')) return; try { await api.deleteScript(auth.pw,row.id); scrDrop(n.id); leave(back); } catch(x){ msg(x.message); } });
   $('[data-wsave]',f).onclick=async e=>{ const btn=e.currentTarget;
     if(!String(L(h.title)||'').trim()){ msg('제목을 입력하세요.'); return; }
@@ -1920,11 +1929,11 @@ async function writeQa(k, qid){
     if(qid==='new'){ const last=rows[rows.length-1]; row={id:null, npc:n.id, grp:last?last.grp:'', ord:(last?last.ord:0)+1, head:{tags:[]}, body:{steps:[{q:'',a:''}]}}; }
     else { row=rows.find(r=>r.id===qid); if(!row){ toast('Q&A를 찾지 못했습니다.'); location.hash='#write/'+k; return; } row=clone(row); }
     row.head=row.head||{}; row.head.tags=row.head.tags||[]; row.body=row.body||{}; row.body.steps=row.body.steps||[]; if(!row.body.steps.length) row.body.steps.push({q:'',a:''});
-    writeWork={key, k, row, groups:[...new Set(rows.map(r=>r.grp).filter(Boolean))]};
+    writeWork={key, k, row, saved:JSON.stringify(row), groups:[...new Set(rows.map(r=>r.grp).filter(Boolean))]};
   }
   const W=writeWork, row=W.row, h=row.head, st=row.body.steps, tags=scrTags();
   const g = v => LGet(v, EDL), ph = v => LOther(v, EDL);
-  const back='#write/q/'+k;
+  const back='#write/qa';
   const tagNames=[...new Set([...tags.qa, ...npcsRaw().map(x=>L(x.name,'en')).filter(Boolean)])];
   const stepHTML = (x, si) => `<section class="wr-sc" id="wqa-${si}"><div class="wr-evh wr-qh"><b>질문 ${pad(si+1)}</b><span></span>
       <span class="wr-tools"><button type="button" data-qsm="${si}" data-d="-1" title="위로">↑</button><button type="button" data-qsm="${si}" data-d="1" title="아래로">↓</button><button type="button" data-qsdel="${si}" title="삭제">✕</button></span></div>
@@ -1974,7 +1983,7 @@ async function writeQa(k, qid){
     W.pasteOpen=false; redraw(); setTimeout(()=>{ const m=$('.wr-msg'); if(m) m.textContent='칸을 채웠습니다. 확인 후 저장하세요.'; },30); };
   const leave = to => { writeWork=null; location.hash=to; };
   $('[data-wcancel]',f).onclick=()=>leave(back);
-  $('[data-wback]',f).onclick=e=>{ e.preventDefault(); leave(back); };
+  $('[data-wback]',f).onclick=e=>{ e.preventDefault(); if(wwDirty() && !confirm('저장하지 않은 내용이 있습니다. 버릴까요?')) return; leave(back); };
   $('[data-wdel]',f)?.addEventListener('click',async e=>{ if(!twoClick(e.currentTarget,'한 번 더 누르면 삭제')) return; try { await api.deleteQa(auth.pw,row.id); qaDrop(n.id); leave(back); } catch(x){ msg(x.message); } });
   $('[data-wsave]',f).onclick=async e=>{ const btn=e.currentTarget;
     const has = v => !!(LGet(v,'en').trim() || LGet(v,'ko').trim());
@@ -1984,7 +1993,7 @@ async function writeQa(k, qid){
     try {
       row.find=qaFindText(row, n.name);
       const t=scrTags(); let dirty=false; h.tags.forEach(v=>{ if(!t.qa.some(x=>x.toLowerCase()===v.toLowerCase())){ t.qa.push(v); dirty=true; } });
-      const newId=await api.saveQa(auth.pw, row); const wasNew=!row.id; row.id=newId;
+      const newId=await api.saveQa(auth.pw, row); const wasNew=!row.id; row.id=newId; W.saved=JSON.stringify(row);
       if(dirty){ const old=S.scriptTags; S.scriptTags=t; try { await saveSettings(); } catch(x){ S.scriptTags=old; console.warn(x); } }
       qaDrop(n.id); scriptSel=k;
       if(wasNew){ qid=newId; writeWork.key='qa/'+k+'/'+newId; history.replaceState(null,'','#write/'+k+'/qa-'+newId); }
