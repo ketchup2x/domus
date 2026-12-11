@@ -910,7 +910,7 @@ function openDesign(startTab){
         ${texts.length&&uis.length?'<div style="height:8px"></div>':''}
         ${tab==='common'?`<h5>설정 옮기기</h5><p class="help">디자인, 화면 글자, 공지, 스크립트를 파일로 내보내거나 가져옵니다. 캐릭터 기록은 포함되지 않으며, 가져오면 현재 설정을 덮어씁니다.</p>
         <div style="display:flex;gap:14px"><button class="lk" data-exp>내보내기</button><button class="lk" data-imp>가져오기</button></div><div data-xbox style="margin-top:8px"></div>`:''}
-        ${[uis,shared].map((g,j)=>g.length?`${j&&uis.length+texts.length?'<p class="help" style="margin-top:14px">공통 글자 (모든 페이지에 적용)</p>':''}${g.map(([,en])=>{ const o=D().ui[en]||{}; return `<div class="r2" style="margin:5px 0"><input type="text" data-ui="${esc(en)}" data-ul="en" value="${esc(o.en||'')}" placeholder="${esc(en)}"><input type="text" data-ui="${esc(en)}" data-ul="ko" value="${esc(o.ko||UI_KO[en]||'')}" placeholder="(비우면 영어)"></div>`; }).join('')}`:'').join('')}`:''}</div>`; };
+        ${[uis,shared].map((g,j)=>g.length?`${j&&uis.length+texts.length?'<p class="help" style="margin-top:14px">공통 글자 (모든 페이지에 적용)</p>':''}${g.map(([,en])=>{ const o=D().ui[en]||{}; return `<div class="r2" style="margin:5px 0"><input type="text" data-ui="${esc(en)}" data-ul="en" value="${esc(o.en||'')}" placeholder="${esc(en)}"><input type="text" data-ui="${esc(en)}" data-ul="ko" value="${esc(o.ko!=null?o.ko:(UI_KO[en]||''))}" placeholder="(비우면 영어)"></div>`; }).join('')}`:'').join('')}`:''}</div>`; };
   const liveUp=()=>{ dirty=true; loadFonts(); refreshFrame(); };
   panel({title:'페이지 디자인', sub:'관리자', draw, keep:true, clear:true, saveLabel:'디자인 저장',
     bind:(b,P)=>{
