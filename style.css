@@ -784,3 +784,7 @@ a.wr-lt:hover{text-decoration:underline}
 .sq-wrap{position:relative}.sq-pop{left:auto;right:12px;top:calc(100% - 1px)}
 .sf-body h6{margin:8px 0 3px;font:inherit;font-weight:600}.sf-body h6:first-child{margin-top:2px}
 .sf-sub{max-height:220px;overflow:auto;border-top:1px solid var(--line);margin-top:4px;padding-top:2px}
+
+/* 머리: 좁은 화면에서도 왼쪽(연락처)과 오른쪽(기록 정보)을 나란히. 폰처럼 아주 좁을 때만 쌓음 */
+@media (min-width:561px){.hd{flex-wrap:nowrap}.hd-l,.hd-r{white-space:nowrap}}
+@media (min-width:561px) and (max-width:760px){.hd{gap:12px 16px;padding-left:16px;padding-right:16px;font-size:10.5px}.hd-l{gap:10px}}
