@@ -748,3 +748,15 @@ a.wr-lt:hover{text-decoration:underline}
 .cx-c .cx-t tr.sel td{background:#eef1fb}
 @media (max-width:720px){ .cx-split{grid-template-columns:1fr}.cx-side{border-right:0;padding:0 0 12px;border-bottom:1px solid var(--ink)}.cx-detail{padding:14px 0 0}
   .cx-t th:nth-child(6),.cx-t td:nth-child(6){display:none} .cx-tablewrap{overflow-x:auto} }
+
+.cx-pad{padding:0}.cx-a .cx-pad{padding:8px 12px}
+.cx .ct-bar{margin:0 0 10px}.cx-a .ct-bar{margin:0}
+.cx-list .cx-li input{margin:0 4px 0 0;vertical-align:-2px}
+.cx-li .mute{font-size:.85em}.cx-li.on .mute{color:var(--bg);opacity:.7}
+.cx-side .cx-list{max-height:70vh;overflow:auto}
+.cx-dact{display:flex;gap:16px;align-items:center;margin-top:12px}
+.cx-dact .btn{font:inherit;background:var(--ink);color:var(--bg);border:1px solid var(--ink);padding:4px 16px;cursor:pointer}
+.cx-a .cx-split{padding:10px 12px}
+
+.cx-t .wr-lt{font:inherit;font-weight:600}
+.cx-li{padding-left:10px}

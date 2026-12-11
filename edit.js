@@ -1056,6 +1056,7 @@ pages.write = async (id, sub) => {
   if(!isAdmin()){ toLogin(); return; }
   if(id==='bulk') return writeBulk();
   if(id==='npc') return writeNpcs();
+  if(id==='qa') return writeQaTab();
   if(id==='s'||id==='console'||id===undefined||id==='') return writeTable();
   if(id==='g'||id==='q'||id==='n'){ const l=npcsRaw(); if(sub==='new' || !l.length) return writeNpc(-1,'n'); const kk=l[+sub]?+sub:(scriptSel>=0&&l[scriptSel]?scriptSel:0); return writeNpc(kk,id); }
   const list=npcsRaw(), k=(id==='new'||id===undefined||id===''||isNaN(+id)||!list[+id]) ? -1 : +id;
@@ -1467,7 +1468,7 @@ const nwBase = k => NW.base.find(b=>b._k===k);
 const nwChanged = n => { const b=nwBase(n._k); if(!b) return true; return NF.some(f=>JSON.stringify(n[f]??'')!==JSON.stringify(b[f]??'')); };
 const nwFieldChg = (n, f) => { const b=nwBase(n._k); return !b || JSON.stringify(n[f]??'')!==JSON.stringify(b[f]??''); };
 const nwOrderChg = () => NW.list.filter(n=>!NW.del.has(n._k)).map(n=>n._k).join('|') !== NW.base.map(b=>b._k).join('|');
-function conDirty(){ return !!NW && (NW.del.size>0 || nwOrderChg() || NW.list.some(nwChanged)); }
+function conDirty(){ return (!!NW && (NW.del.size>0 || nwOrderChg() || NW.list.some(nwChanged))) || $$('.cx-detail [data-si], .cx-detail [data-qi], .cx-detail [data-qh]').some(x=>x.value!==x.defaultValue); }
 function conDrop(){ NW=null; }
 const nwStart = () => { const l=clone(npcsRaw()).map((n,i)=>({...n, _k:n.id||('r'+i)})); NW={list:l, base:clone(l), del:new Set(), sel:new Set(), open:new Set(), cur:l[0]?._k||null}; };
 const conView = () => `<span class="cx-views" role="group" aria-label="보기">${[['a','A'],['b','B'],['c','C']].map(([v,t])=>`<button type="button" data-cv="${v}" aria-pressed="${v===CV}" title="${({a:'창',b:'목록 + 상세',c:'시트'})[v]}">${t}</button>`).join('')}</span>`;
@@ -1543,10 +1544,71 @@ async function writeNpcs(){
       Object.keys(WD).forEach(k=>delete WD[k]); writeWork=null; NW=null; await writeNpcs(); setTimeout(()=>writeMsg(document,'저장했습니다.'),60); }
     catch(x){ S.npcs=old; b.disabled=false; msg(x.message||'저장하지 못했습니다.'); } };
 }
+/* ===== 콘솔 Q&A 탭: NPC 하나씩 (그 NPC 주인 글 + 태그로 언급된 글). 보기 A 창 · B 목록+상세 · C 시트 =====
+   한 NPC 것만 받음(전체를 한꺼번에 받지 않음). 여러 개 골라 태그 붙이기/빼기 · 묶음 옮기기 · 삭제 */
+const CQ = {npc:'', q:'', grp:'', pg:0, per:50, sel:new Set(), cur:null};
+async function writeQaTab(){
+  const npcL=npcsRaw().map((m,j)=>({m,j})).filter(x=>x.m.id);
+  if(!npcL.length){ mount('script','wr-page', `${header('script')}<main class="mainw"><p class="wr-help">NPC를 먼저 저장하세요.</p></main>`); return; }
+  if(!npcL.some(x=>x.m.id===CQ.npc)) CQ.npc=(npcsRaw()[scriptSel]?.id && npcL.some(x=>x.m.id===npcsRaw()[scriptSel].id)) ? npcsRaw()[scriptSel].id : npcL[0].m.id;
+  const nObj=npcL.find(x=>x.m.id===CQ.npc), nk=nObj.j, nName=L(nObj.m.name)||'';
+  if(!QA.list[CQ.npc]){ mount('script','wr-page', `${header('script')}<main class="mainw"><div class="cx cx-${CV}">${conHead('q','Q&amp;A','')}<p class="wr-help cx-pad">불러오는 중…</p></div></main>`); try { QA.list[CQ.npc]=await api.qaList(CQ.npc); } catch(e){ QA.list[CQ.npc]=[]; } }
+  const rows=QA.list[CQ.npc]||[], low=v=>String(v||'').trim().toLowerCase(), q1=r=>String(L(r.body?.steps?.[0]?.q)||'').split('\n')[0];
+  const grps=[...new Set(rows.map(r=>r.grp||''))].filter(Boolean);
+  let all=rows; if(CQ.grp) all=all.filter(r=>(r.grp||'')===CQ.grp); if(CQ.q){ const k=low(CQ.q); all=all.filter(r=>(r.body?.steps||[]).some(s=>low(L(s.q)).includes(k)||low(L(s.a)).includes(k))||(r.head?.tags||[]).some(t=>low(t).includes(k))); }
+  const pn=Math.max(1,Math.ceil(all.length/CQ.per)); CQ.pg=Math.min(Math.max(0,CQ.pg),pn-1);
+  const view=all.slice(CQ.pg*CQ.per,(CQ.pg+1)*CQ.per), n=[...CQ.sel].filter(id=>rows.some(r=>r.id===id)).length;
+  const ko=r=>(r.body?.steps||[]).some(s=>LGet(s.q,'ko')||LGet(s.a,'ko'));
+  const allck=`<input type="checkbox" data-qall ${view.length&&view.every(r=>CQ.sel.has(r.id))?'checked':''} aria-label="이 쪽 전체 선택">`;
+  const row = (r, i) => { const on=CQ.sel.has(r.id), num=qaId(rows.indexOf(r)), tg=(r.head?.tags||[]).join(', ');
+    if(CV==='b') return `<button type="button" class="cx-li${CQ.cur===r.id?' on':''}" data-qcur="${esc(r.id)}"><span style="min-width:0"><input type="checkbox" data-qs="${esc(r.id)}" ${on?'checked':''} aria-label="선택"> ${esc(q1(r)||'(질문 없음)')}</span><span class="mute">${esc(r.grp||'')}</span></button>`;
+    return `<tr class="${on?'sel':''}"><td class="cx-ck"><input type="checkbox" data-qs="${esc(r.id)}" ${on?'checked':''} aria-label="선택"></td><td class="cx-n">${num}</td>
+      <td>${esc(q1(r)||'(질문 없음)')}${(r.body?.steps||[]).length>1?` <span class="mute">+${r.body.steps.length-1}</span>`:''}${r.npc!==CQ.npc?' <span class="ev-tg">tag</span>':''}</td><td>${esc(tg)}</td><td>${esc(r.grp||'')}</td><td class="mute">${esc(r.head?.date||'')}${ko(r)?' · KO':''}</td>
+      <td class="cx-act"><a class="lk" href="#write/${nk}/qa-${esc(r.id)}">수정</a> · <button type="button" class="lk" data-qgo="${esc(r.id)}">보기</button> · <button type="button" class="lk" data-qdel1="${esc(r.id)}">삭제</button></td></tr>`; };
+  if(CV==='b' && (!CQ.cur || !rows.some(r=>r.id===CQ.cur)) && view[0]) CQ.cur=view[0].id;
+  const cur = CV==='b' ? rows.find(r=>r.id===CQ.cur) : null;
+  const detail = !cur ? '<p class="mute">왼쪽에서 Q&amp;A를 고르세요.</p>' : `<div class="cx-h1">${esc(q1(cur)||'(질문 없음)')}</div><div class="cx-sub">${qaId(rows.indexOf(cur))} · ${cur.head?.date?esc(cur.head.date)+' · ':''}<button type="button" class="lk" data-qgo="${esc(cur.id)}">Q&amp;A 페이지에서 보기</button> · <a class="lk" href="#write/${nk}/qa-${esc(cur.id)}">질문 추가·순서 고치기</a></div>
+    ${qaInlineForm(cur)}<p class="cx-dact"><button type="button" class="btn" data-qsave>저장</button> <button type="button" class="lk" data-qcancel>되돌리기</button> <button type="button" class="lk cs-del" data-qdel1="${esc(cur.id)}">이 Q&amp;A 삭제</button></p>`;
+  const sel=(k,ph,opts,v)=>`<select data-cqf="${k}" aria-label="${ph}">${ph?`<option value="">${ph}</option>`:''}${opts.map(([x,t])=>`<option value="${esc(x)}" ${x===v?'selected':''}>${esc(t)}</option>`).join('')}</select>`;
+  const bar=`<div class="ct-bar"><input type="search" class="b-in" data-cqq value="${esc(CQ.q)}" placeholder="질문·답·태그 검색" aria-label="검색">${sel('npc','',npcL.map(x=>[x.m.id,L(x.m.name)||'—']),CQ.npc)}${sel('grp','묶음 전체',grps.map(g=>[g,g]),CQ.grp)}<span class="mute">${all.length}개</span></div>`;
+  const pager=pn>1?`<div class="ct-pg"><button type="button" class="lk" data-cqpg="-1" ${CQ.pg?'':'disabled'}>‹ 이전</button><span>${CQ.pg+1} / ${pn}</span><button type="button" class="lk" data-cqpg="1" ${CQ.pg<pn-1?'':'disabled'}>다음 ›</button></div>`:'';
+  const foot=`<div class="cx-foot">${n?`<span class="cs-sel">${n}개 선택</span>
+    <input type="text" class="b-in" data-cqtag list="cqTags" placeholder="태그" aria-label="태그" style="width:12ch;flex:0 0 auto"><datalist id="cqTags">${(scrTags().qa||[]).map(t=>`<option value="${esc(t)}">`).join('')}</datalist><button type="button" class="lk" data-cqt="+">태그 붙이기</button><button type="button" class="lk" data-cqt="-">태그 빼기</button>
+    <input type="text" class="b-in" data-cqmv list="cqG" placeholder="묶음" aria-label="묶음" style="width:10ch;flex:0 0 auto"><datalist id="cqG">${grps.map(g=>`<option value="${esc(g)}">`).join('')}</datalist><button type="button" class="lk" data-cqmvok>묶음 옮기기</button>
+    <button type="button" class="lk cs-del" data-cqdel>삭제</button><button type="button" class="lk" data-cqclr>선택 해제</button>`:'<span class="cx-state">체크해서 여러 개에 태그를 붙이거나 묶음을 옮길 수 있습니다.</span>'}<a class="lk" href="#write/${nk}/qa-new">+ 새 Q&amp;A</a><span class="wr-msg" role="status"></span></div>`;
+  const f = mount('script','wr-page', `${header('script')}<main class="mainw">
+    <div class="crumb"><span><a href="#qa/${nk}" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}CONSOLE\\Q&amp;A\\${esc(nName.replace(/\s+/g,'-'))}\\</span></div>
+    <div class="cx cx-${CV}">${conHead('q', `Q&amp;A · ${esc(nName)} · ${rows.length}`, n?`${n} selected`:'')}<div class="cx-pad">${bar}</div>
+      ${CV==='b'?`<div class="cx-split"><div class="cx-side"><h5>${allck} ${all.length}개</h5><div class="cx-list">${view.map(row).join('')||'<p class="mute">해당하는 Q&amp;A가 없습니다.</p>'}</div>${pager}</div><div class="cx-detail">${detail}</div></div>`
+        :`<div class="cx-tablewrap"><table class="cx-t"><tr><th class="cx-ck">${allck}</th><th class="cx-n">#</th><th>QUESTION</th><th>TAGS</th><th>GROUP</th><th>DATE</th><th></th></tr>${view.map(row).join('')}</table>${view.length?'':'<p class="wr-help cx-pad">해당하는 Q&amp;A가 없습니다.</p>'}</div>${pager?`<div class="cx-pad">${pager}</div>`:''}`}
+      ${foot}</div></main>`);
+  const msg=t=>writeMsg(f,t), again=()=>{ const y=window.scrollY; writeQaTab().then(()=>window.scrollTo(0,y)); };
+  conHeadBind(f, again);
+  let qT; $('[data-cqq]',f).addEventListener('input',e=>{ clearTimeout(qT); const v=e.target.value; qT=setTimeout(()=>{ CQ.q=v; CQ.pg=0; writeQaTab().then(()=>{ const x=$('[data-cqq]'); if(x){ x.focus(); x.setSelectionRange(x.value.length,x.value.length); } }); },300); });
+  $$('[data-cqf]',f).forEach(s=>s.onchange=()=>{ if(conDirty() && !confirm('저장하지 않은 내용이 있습니다. 버릴까요?')){ s.value=CQ[s.dataset.cqf]; return; } CQ[s.dataset.cqf]=s.value; if(s.dataset.cqf==='npc'){ CQ.grp=''; CQ.sel.clear(); CQ.cur=null; } CQ.pg=0; again(); });
+  $$('[data-cqpg]',f).forEach(b=>b.onclick=()=>{ CQ.pg+=+b.dataset.cqpg; again(); });
+  $$('[data-qs]',f).forEach(x=>x.onclick=e=>{ e.stopPropagation(); x.checked?CQ.sel.add(x.dataset.qs):CQ.sel.delete(x.dataset.qs); again(); });
+  $('[data-qall]',f)?.addEventListener('click',e=>{ view.forEach(r=>e.target.checked?CQ.sel.add(r.id):CQ.sel.delete(r.id)); again(); });
+  $('[data-cqclr]',f)?.addEventListener('click',()=>{ CQ.sel.clear(); again(); });
+  $$('[data-qcur]',f).forEach(b=>b.onclick=e=>{ if(e.target.matches('input')) return; if(conDirty() && !confirm('저장하지 않은 내용이 있습니다. 버릴까요?')) return; CQ.cur=b.dataset.qcur; again(); });
+  $$('[data-qgo]',f).forEach(b=>b.onclick=()=>{ if(!scrLeave()) return; goQa(b.dataset.qgo); });
+  if(cur) qaInlineBind(f, cur, nName, ()=>{ again(); });
+  const refresh = () => { Object.keys(QA.list).forEach(qaDrop); QA.counts=null; };
+  $$('[data-qdel1]',f).forEach(b=>b.onclick=async()=>{ if(!twoClick(b,'한 번 더 누르면 삭제')) return; try { await api.deleteQa(auth.pw,b.dataset.qdel1); CQ.sel.delete(b.dataset.qdel1); refresh(); again(); } catch(x){ msg(x.message); } });
+  $('[data-cqdel]',f)?.addEventListener('click',async e=>{ if(!twoClick(e.currentTarget,`한 번 더 누르면 ${n}개 삭제`)) return; const ids=[...CQ.sel]; msg('삭제 중…');
+    const done=await pool(ids, 8, async id=>{ await api.deleteQa(auth.pw,id); }); CQ.sel.clear(); refresh(); await writeQaTab(); writeMsg(document,`${done}개 삭제했습니다.`); });
+  const each = async (fn, label) => { const ids=[...CQ.sel], rs=rows.filter(r=>ids.includes(r.id)); let done=0; msg(label);
+    await pool(rs, 6, async r0=>{ const r=clone(r0); if(fn(r)===false) return; r.find=qaFindText(r, nName); await api.saveQa(auth.pw, r); done++; });
+    CQ.sel.clear(); refresh(); await writeQaTab(); writeMsg(document,`${done}개 바꿨습니다.`); };
+  $$('[data-cqt]',f).forEach(b=>b.onclick=async()=>{ const t=String($('[data-cqtag]',f).value||'').trim(); if(!t){ msg('태그를 입력하세요.'); return; } const add=b.dataset.cqt==='+';
+    if(add){ const T=S.scriptTags=S.scriptTags||{}; T.qa=T.qa||[]; if(!T.qa.some(x=>low(x)===low(t))){ T.qa.push(t); try { await saveSettings(); } catch(x){ console.warn(x); } } }
+    each(r=>{ const h=r.head=r.head||{}, tg=h.tags||[], has=tg.some(x=>low(x)===low(t)); if(add===has) return false; h.tags=add?[...tg,t]:tg.filter(x=>low(x)!==low(t)); }, add?'태그 붙이는 중…':'태그 빼는 중…'); });
+  $('[data-cqmvok]',f)?.addEventListener('click',()=>{ const g=String($('[data-cqmv]',f).value||'').trim().toUpperCase(); if(!g){ msg('묶음 이름을 입력하세요.'); return; } each(r=>{ if(r.grp===g) return false; r.grp=g; }, '옮기는 중…'); });
+}
 /* 콘솔 머리: 제목줄 · 탭 · 보기 고르기 · 올리기 (세 보기 모두 같은 마크업, 모양은 .cx-a/.cx-b/.cx-c) */
 const conHead = (t, info, state) => { const K=scriptSel>=0&&npcsRaw()[scriptSel]?scriptSel:0;
   return `<div class="cx-bar"><span>RCS CONSOLE</span><span>${info}</span><span>${state}</span></div>
-  <div class="cx-tabs">${[['s','SCRIPTS','#write/s'],['q','Q&amp;A','#write/q/'+K],['n','NPC','#write/npc']].map(([x,lab,h])=>`<a class="cx-tab${x===t?' on':''}" href="${h}" data-mgo>${lab}</a>`).join('')}<button type="button" class="cx-tab" data-act="edit-script">SETTINGS</button><span class="cx-sp"></span>${conView()}<a class="cx-tab cx-up" href="#write/bulk" data-mgo>+ upload</a></div>`; };
+  <div class="cx-tabs">${[['s','SCRIPTS','#write/s'],['q','Q&amp;A','#write/qa'],['n','NPC','#write/npc']].map(([x,lab,h])=>`<a class="cx-tab${x===t?' on':''}" href="${h}" data-mgo>${lab}</a>`).join('')}<button type="button" class="cx-tab" data-act="edit-script">SETTINGS</button><span class="cx-sp"></span>${conView()}<a class="cx-tab cx-up" href="#write/bulk" data-mgo>+ upload</a></div>`; };
 document.addEventListener('click', e=>{ const v=e.target.closest?.('.cx-tabs [data-cv]'); if(v){ CV=v.dataset.cv; try { localStorage.setItem('domus-console-view',CV); } catch(x){} const y=window.scrollY; Promise.resolve(route(true)).then(()=>window.scrollTo(0,y)); return; }
   if(e.target.closest?.('.cx-tabs [data-act=edit-script]')) editScriptSettings(); });
 function conHeadBind(f, redraw){
@@ -1578,28 +1640,41 @@ async function writeTable(){
   const pn=Math.max(1,Math.ceil(all.length/CT.per)); if(CT.pg>=pn) CT.pg=pn-1; if(CT.pg<0) CT.pg=0;
   const view=all.slice(CT.pg*CT.per,(CT.pg+1)*CT.per), n=CT.sel.size;
   const row = x => { const r=x.r, on=CT.sel.has(r.id), ow=owner(r), cast=[x.who,...(r.chars||[])].filter(Boolean).filter((v,i,a)=>a.findIndex(y=>String(y).trim().toLowerCase()===String(v).trim().toLowerCase())===i);
-    return `<div class="wr-li ct${on?' on':''}"><input type="checkbox" data-ts="${esc(r.id)}" ${on?'checked':''} aria-label="선택">
-      <span style="min-width:0"><span class="wr-lt">${esc(x.title||'(제목 없음)')}</span>${x.v&&x.v.ment?' <span class="ev-tg ev-m">mentioned</span>':''}${r.ev?' <span class="ev-tg ev-e">event</span>':''}</span>
-      <span class="ct-c">${esc(cast.slice(0,2).join(', '))}${cast.length>2?' +'+(cast.length-2):''}</span><span class="ct-c">${esc(x.pl)}</span><span class="ct-c">${esc(x.grp)}</span>
-      <span class="wr-tools">${ow>=0?`<a class="wr-ed" href="#write/${ow}/${esc(r.id)}">수정</a>`:''}<button type="button" data-tgo="${esc(r.id)}">보기</button><button type="button" data-tdel="${esc(r.id)}">삭제</button></span></div>`; };
+    const tg=`${x.v&&x.v.ment?' <span class="ev-tg ev-m">mentioned</span>':''}${r.ev?' <span class="ev-tg ev-e">event</span>':''}`, who=`${esc(cast.slice(0,2).join(', '))}${cast.length>2?' +'+(cast.length-2):''}`;
+    if(CV==='b') return `<button type="button" class="cx-li${CT.cur===r.id?' on':''}" data-tcur="${esc(r.id)}"><span style="min-width:0"><input type="checkbox" data-ts="${esc(r.id)}" ${on?'checked':''} aria-label="선택"> ${esc(x.title||'(제목 없음)')}${tg}</span><span class="mute">${esc(x.grp)}</span></button>`;
+    return `<tr class="${on?'sel':''}"><td class="cx-ck"><input type="checkbox" data-ts="${esc(r.id)}" ${on?'checked':''} aria-label="선택"></td>
+      <td><span class="wr-lt">${esc(x.title||'(제목 없음)')}</span>${tg}</td><td>${who}</td><td>${esc(x.pl)}</td><td>${esc(x.grp)}</td>
+      <td class="cx-act">${ow>=0?`<a class="lk" href="#write/${ow}/${esc(r.id)}">수정</a> · `:''}<button type="button" class="lk" data-tgo="${esc(r.id)}">보기</button> · <button type="button" class="lk" data-tdel="${esc(r.id)}">삭제</button></td></tr>`; };
   const sel = (f, ph, opts, cur) => `<select data-tf="${f}" aria-label="${ph}"><option value="">${ph}</option>${opts.map(([v,t])=>`<option value="${esc(v)}" ${String(v)===String(cur)?'selected':''}>${esc(t)}</option>`).join('')}</select>`;
   const bar = `<div class="ct-bar"><input type="search" class="b-in" data-tq value="${esc(CT.q)}" placeholder="제목 검색" aria-label="제목 검색">
     ${sel('npc','NPC 전체',npcL.map((m,j)=>[j,L(m.name)||'—']),CT.npc)}${sel('place','장소 전체',places.map(p=>[p,placeName(p)]),CT.place)}
     ${nc?sel('grp','묶음 전체',grps.map(g=>[g,g]),CT.grp):''}${sel('ev','표시 전체',[['ev','event'],...(nc?[['ment','mentioned']]:[])],CT.ev)}<span class="mute">${all.length}편</span></div>`;
-  const head = `<div class="wr-li ct ct-h"><input type="checkbox" data-tall ${view.length&&view.every(x=>CT.sel.has(x.r.id))?'checked':''} aria-label="이 쪽 전체 선택"><span>제목</span><span>NPC</span><span>장소</span><span>묶음</span><span></span></div>`;
+  const allck = `<input type="checkbox" data-tall ${view.length&&view.every(x=>CT.sel.has(x.r.id))?'checked':''} aria-label="이 쪽 전체 선택">`;
+  const head = `<tr><th class="cx-ck">${allck}</th><th>TITLE</th><th>NPC</th><th>LOCATION</th><th>GROUP</th><th></th></tr>`;
+  /* B: 왼쪽 목록 + 오른쪽에서 바로 고치기 (제목·장면 지문·선택지, 영어/한국어) */
+  if(CV==='b' && !CT.cur && view[0]) CT.cur=view[0].r.id;
+  const curRow = CV==='b' && CT.cur ? (SCR.full[CT.cur] || (await api.scriptGet(CT.cur).catch(()=>null))) : null; if(curRow) SCR.full[CT.cur]=curRow;
+  const curX = curRow ? all.find(x=>x.r.id===curRow.id) || {title:String(L(curRow.head?.title)||''), grp:curRow.grp, pl:'', who:''} : null, curOw = curRow ? owner(curRow) : -1;
+  const detail = !curRow ? '<p class="mute">왼쪽에서 스크립트를 고르세요.</p>' : `<div class="cx-h1">${esc(curX.title||'(제목 없음)')}</div>
+    <div class="cx-sub">${esc(curX.who||'')}${curX.pl?' · '+esc(curX.pl):''} · ${esc(curX.grp||'')} · <button type="button" class="lk" data-tgo="${esc(curRow.id)}">탐색기에서 보기</button>${curOw>=0?` · <a class="lk" href="#write/${curOw}/${esc(curRow.id)}">장면 구조 고치기</a>`:''}</div>
+    ${scrInlineForm(curRow)}<p class="cx-dact"><button type="button" class="btn" data-sisave>저장</button> <button type="button" class="lk" data-sicancel>되돌리기</button> <button type="button" class="lk cs-del" data-tdel="${esc(curRow.id)}">이 스크립트 삭제</button></p>`;
   const pager = `<div class="ct-pg"><button type="button" class="lk" data-tpg="-1" ${CT.pg?'':'disabled'}>‹ 이전</button><span>${CT.pg+1} / ${pn}</span><button type="button" class="lk" data-tpg="1" ${CT.pg<pn-1?'':'disabled'}>다음 ›</button>
     <select data-tper aria-label="한 쪽에 볼 편 수">${[20,50,100].map(v=>`<option value="${v}" ${v===CT.per?'selected':''}>${v}편씩</option>`).join('')}</select></div>`;
-  const bulk = `<div class="wr-bar">${n?`<span class="cs-sel">${n}편 선택</span>
+  const bulk = `<div class="cx-foot">${n?`<span class="cs-sel">${n}편 선택</span>
     ${nc?`<input type="text" class="b-in" data-tmv list="ctG" placeholder="묶음 이름" aria-label="옮길 묶음" style="width:14ch;flex:0 0 auto"><datalist id="ctG">${grps.map(g=>`<option value="${esc(g)}">`).join('')}</datalist><button type="button" class="lk" data-tmvok>묶음 옮기기</button>`:'<span class="mute">묶음은 NPC를 고르면 옮길 수 있습니다.</span>'}
     <select data-tcast aria-label="NPC 붙이기, 빼기"><option value="">NPC 붙이기, 빼기</option>${npcL.map((m,j)=>`<option value="+${j}">+ ${esc(L(m.name)||'—')}</option><option value="-${j}">− ${esc(L(m.name)||'—')}</option>`).join('')}</select>
     ${places.length?`<select data-tplace aria-label="장소 옮기기"><option value="">장소 옮기기</option>${places.map(p=>`<option value="${esc(p)}">${esc(placeName(p))}</option>`).join('')}</select>`:''}
-    ${n<all.length?`<button type="button" class="lk" data-tallres>${all.length}편 모두 선택</button>`:''}<button type="button" class="lk cs-del" data-tdelsel>삭제</button><button type="button" class="lk" data-tclr>선택 해제</button>`:''}<span class="wr-msg" role="status"></span></div>`;
+    ${n<all.length?`<button type="button" class="lk" data-tallres>${all.length}편 모두 선택</button>`:''}<button type="button" class="lk cs-del" data-tdelsel>삭제</button><button type="button" class="lk" data-tclr>선택 해제</button>`:'<span class="cx-state">체크해서 여러 편을 한꺼번에 옮기거나 지울 수 있습니다.</span>'}<span class="wr-msg" role="status"></span></div>`;
   const f = mount('script','wr-page', `${header('script')}<main class="mainw">
     <div class="crumb"><span><a href="#${viewNow}">← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}CONSOLE\\SCRIPTS\\</span></div>
-    <div class="wr">${conTabs('s',nk)}${bar}${head}${view.map(row).join('')||'<p class="wr-help">해당하는 스크립트가 없습니다.</p>'}${pn>1||all.length>20?pager:''}</div>
-    ${bulk}</main>`);
+    <div class="cx cx-${CV}">${conHead('s', `SCRIPTS · ${all.length}`, n?`${n} selected`:'')}<div class="cx-pad">${bar}</div>
+      ${CV==='b'?`<div class="cx-split"><div class="cx-side"><h5>${allck} ${all.length}편</h5><div class="cx-list">${view.map(row).join('')||'<p class="mute">해당하는 스크립트가 없습니다.</p>'}</div>${pn>1?pager:''}</div><div class="cx-detail">${detail}</div></div>`
+        :`<div class="cx-tablewrap"><table class="cx-t">${head}${view.map(row).join('')}</table>${view.length?'':'<p class="wr-help cx-pad">해당하는 스크립트가 없습니다.</p>'}</div>${pn>1||all.length>20?`<div class="cx-pad">${pager}</div>`:''}`}
+      ${bulk}</div></main>`);
   const msg = t => writeMsg(f,t), again = (top) => { const y=window.scrollY; writeTable().then(()=>window.scrollTo(0,top?0:y)); };
-  mgrNavBind(f, ()=>false);
+  conHeadBind(f, again);
+  $$('[data-tcur]',f).forEach(b=>b.onclick=e=>{ if(e.target.matches('input')) return; if(conDirty() && !confirm('저장하지 않은 내용이 있습니다. 버릴까요?')) return; CT.cur=b.dataset.tcur; again(); });
+  if(curRow) scrInlineBind(f, curRow.id, curX.who||'', ()=>{ again(); });
   let qT; $('[data-tq]',f).addEventListener('input',e=>{ clearTimeout(qT); const v=e.target.value; qT=setTimeout(()=>{ CT.q=v; CT.pg=0; writeTable().then(()=>{ const x=$('[data-tq]'); if(x){ x.focus(); x.setSelectionRange(x.value.length,x.value.length); } }); },300); });
   $$('[data-tf]',f).forEach(s=>s.onchange=()=>{ const k=s.dataset.tf; CT[k]=s.value; if(k==='npc'){ CT.grp=''; if(CT.ev==='ment') CT.ev=''; } CT.pg=0; CT.sel.clear(); again(); });
   $$('[data-tpg]',f).forEach(b=>b.onclick=()=>{ CT.pg+=+b.dataset.tpg; again(true); });
