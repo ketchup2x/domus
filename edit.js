@@ -1054,7 +1054,7 @@ async function scrExport(ids, name){ ids=[...new Set(ids)]; if(!ids.length){ toa
       $('[data-xcp]',b)?.addEventListener('click',async()=>{ try { await navigator.clipboard.writeText(txt()); P.msg('복사했습니다.'); } catch(e){ const t=$('[data-xt]',b); t.select(); try { document.execCommand('copy'); P.msg('복사했습니다.'); } catch(x){ P.msg('복사하지 못했습니다.'); } } }); }});
 }
 document.addEventListener('click', e=>{ const t=e.target; if(!t.closest) return; let x;
-  if((x=t.closest('[data-sexp]'))){ const r=SCR.full[x.dataset.sexp]; scrExport([x.dataset.sexp], r?L(r.head?.title,'en'):'script'); return; }
+  if((x=t.closest('[data-sexp]'))){ const id=x.dataset.sexp, r=SCR.full[id]||(SCR.idx||[]).find(y=>y.id===id); scrExport([id], r?L(r.head?.title??r.title,'en'):'script'); return; }
   if((x=t.closest('[data-sexpn]'))){ const raw=npcsRaw()[+x.dataset.sexpn]; if(!raw) return; scrExport(idxForNpc(raw).map(e=>e._id).filter(Boolean), L(raw.name,'en')); } });
 
 let writeWork = null; // NPC: {key, k, c, rows, order}  스크립트: {key, k, row}
@@ -1675,7 +1675,7 @@ async function writeTable(){
     if(CV==='b') return `<button type="button" class="cx-li${CT.cur===r.id?' on':''}" data-tcur="${esc(r.id)}"><span style="min-width:0"><input type="checkbox" data-ts="${esc(r.id)}" ${on?'checked':''} aria-label="선택"> ${esc(x.title||'(제목 없음)')}${tg}</span><span class="mute">${esc(x.grp)}</span></button>`;
     return `<tr class="${on?'sel':''}"><td class="cx-ck"><input type="checkbox" data-ts="${esc(r.id)}" ${on?'checked':''} aria-label="선택"></td>
       <td><span class="wr-lt">${esc(x.title||'(제목 없음)')}</span>${tg}</td><td>${who}</td><td>${esc(x.pl)}</td><td>${esc(x.grp)}</td>
-      <td class="cx-act">${ow>=0?`<a class="lk" href="#write/${ow}/${esc(r.id)}">수정</a> · `:''}<button type="button" class="lk" data-tgo="${esc(r.id)}">보기</button> · <button type="button" class="lk" data-tdel="${esc(r.id)}">삭제</button></td></tr>`; };
+      <td class="cx-act">${ow>=0?`<a class="lk" href="#write/${ow}/${esc(r.id)}">수정</a> · `:''}<button type="button" class="lk" data-tgo="${esc(r.id)}">보기</button> · <button type="button" class="lk" data-sexp="${esc(r.id)}">내보내기</button> · <button type="button" class="lk" data-tdel="${esc(r.id)}">삭제</button></td></tr>`; };
   const sel = (f, ph, opts, cur) => `<select data-tf="${f}" aria-label="${ph}"><option value="">${ph}</option>${opts.map(([v,t])=>`<option value="${esc(v)}" ${String(v)===String(cur)?'selected':''}>${esc(t)}</option>`).join('')}</select>`;
   const bar = `<div class="ct-bar"><input type="search" class="b-in" data-tq value="${esc(CT.q)}" placeholder="제목 검색" aria-label="제목 검색">
     ${sel('npc','NPC 전체',npcL.map((m,j)=>[j,L(m.name)||'—']),CT.npc)}${sel('place','장소 전체',places.map(p=>[p,placeName(p)]),CT.place)}
@@ -1688,7 +1688,7 @@ async function writeTable(){
   const curX = curRow ? all.find(x=>x.r.id===curRow.id) || {title:String(L(curRow.head?.title)||''), grp:curRow.grp, pl:'', who:''} : null, curOw = curRow ? owner(curRow) : -1;
   const detail = !curRow ? '<p class="mute">왼쪽에서 스크립트를 고르세요.</p>' : `<div class="cx-h1">${esc(curX.title||'(제목 없음)')}</div>
     <div class="cx-sub">${esc(curX.who||'')}${curX.pl?' · '+esc(curX.pl):''} · ${esc(curX.grp||'')} · <button type="button" class="lk" data-tgo="${esc(curRow.id)}">탐색기에서 보기</button>${curOw>=0?` · <a class="lk" href="#write/${curOw}/${esc(curRow.id)}">장면 구조 고치기</a>`:''}</div>
-    ${scrInlineForm(curRow)}<p class="cx-dact"><button type="button" class="btn" data-sisave>저장</button> <button type="button" class="lk" data-sicancel>되돌리기</button> <button type="button" class="lk cs-del" data-tdel="${esc(curRow.id)}">이 스크립트 삭제</button></p>`;
+    ${scrInlineForm(curRow)}<p class="cx-dact"><button type="button" class="btn" data-sisave>저장</button> <button type="button" class="lk" data-sicancel>되돌리기</button> <button type="button" class="lk" data-sexp="${esc(curRow.id)}">내보내기</button> <button type="button" class="lk cs-del" data-tdel="${esc(curRow.id)}">이 스크립트 삭제</button></p>`;
   const pager = `<div class="ct-pg"><button type="button" class="lk" data-tpg="-1" ${CT.pg?'':'disabled'}>‹ 이전</button><span>${CT.pg+1} / ${pn}</span><button type="button" class="lk" data-tpg="1" ${CT.pg<pn-1?'':'disabled'}>다음 ›</button>
     <select data-tper aria-label="한 쪽에 볼 편 수">${[20,50,100].map(v=>`<option value="${v}" ${v===CT.per?'selected':''}>${v}편씩</option>`).join('')}</select></div>`;
   const bulk = `<div class="cx-foot">${n?`<span class="cs-sel">${n}편 선택</span>

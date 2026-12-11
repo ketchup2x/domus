@@ -329,7 +329,7 @@ button.b-item[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 }
 .frame:has(.adm){padding-bottom:56px}
 /* 수정 창이 열려 있으면 넓은 화면에서는 페이지를 창 왼쪽으로 좁혀서 가려지지 않게 */
-@media (min-width:1100px){body:has(.ed) .frame{margin-right:min(440px,100vw)}}
+@media (min-width:1100px){body:has(.ed-back.clear) .frame{margin-right:min(440px,100vw)}}
 
 /* 스크립트 쓰기 페이지 (블로그 글쓰기처럼) */
 .wr{max-width:880px;margin:clamp(32px,5vw,64px) auto 0;padding-bottom:120px;display:flex;flex-direction:column;gap:10px}
@@ -777,3 +777,10 @@ a.wr-lt:hover{text-decoration:underline}
 .sf-body{overflow:auto;padding:6px 10px 10px}
 .sf-body label{display:flex;gap:6px;align-items:center;cursor:pointer;padding:2px 0}.sf-body input{margin:0}.sf-body .mute{margin-left:auto}
 @media (max-width:760px){ .sf-pop{left:0;top:28px} }
+
+/* 아이콘: 글자 크기에 맞춤 */
+.ic{width:.95em;height:.95em;vertical-align:-.1em;flex:none}
+.sf-lab{display:inline-flex;align-items:center;gap:6px}.sf-lab .sf-btn{font:inherit;letter-spacing:inherit;line-height:1}
+.sq-wrap{position:relative}.sq-pop{left:auto;right:12px;top:calc(100% - 1px)}
+.sf-body h6{margin:8px 0 3px;font:inherit;font-weight:600}.sf-body h6:first-child{margin-top:2px}
+.sf-sub{max-height:220px;overflow:auto;border-top:1px solid var(--line);margin-top:4px;padding-top:2px}

@@ -1292,7 +1292,7 @@ const SF = {open:false, set:new Set((()=>{ try { return JSON.parse(localStorage.
 const sfSave = () => { try { localStorage.setItem('domus-entries-npc', JSON.stringify([...SF.set])); } catch(e){} };
 const sfOn = () => byNow()==='npc' && SF.set.size>0;
 const sfShow = n => !sfOn() || SF.set.has(sfKey(n));
-const FUNNEL = '<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true" style="vertical-align:-1px"><path d="M1 1.5h10L7.2 6.3V10.5L4.8 9.3V6.3Z" fill="currentColor" fill-opacity="var(--sf-fill,0)" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>';
+const FUNNEL = '<svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1.5h10L7.2 6.3V10.5L4.8 9.3V6.3Z" fill="currentColor" fill-opacity="var(--sf-fill,0)" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>';
 const sfBtn = () => byNow()==='npc' ? `<button type="button" class="lk sf-btn${sfOn()?' on':''}" data-sf aria-expanded="${SF.open}" title="보일 NPC 고르기" aria-label="보일 NPC 고르기">${FUNNEL}${sfOn()?` ${SF.set.size}`:''}</button>` : '';
 const sfPop = list => !SF.open || byNow()!=='npc' ? '' : `<div class="sf-pop" role="dialog" aria-label="보일 NPC"><div class="sf-top"><span>NPC${sfOn()?` · ${SF.set.size}`:''}</span><span>${sfOn()?'<button type="button" class="lk" data-sfclr>모두 보기</button> ':''}<button type="button" class="lk b-x" data-sfx aria-label="닫기">close ✕</button></span></div>
   <div class="sf-body">${list.map((n,k)=>`<label><input type="checkbox" data-sfk="${esc(sfKey(n))}" ${SF.set.has(sfKey(n))?'checked':''}> <span>${pad(k+1,3)} ${esc(n.name)}</span> <span class="mute">${n._count}</span></label>`).join('')}</div></div>`;
@@ -1473,12 +1473,37 @@ function playLines(e){
 const evDoc = (e, pre) => e._id ? playDoc(e, pre) : blocksHTML(e.text, pre);
 const evLines = e => e._id ? playLines(e) : textLines(e.text);
 /* 검색: 예전 사건(설정 안)은 바로, 따로 저장한 스크립트는 서버에서 */
+/* find 조건: 찾는 곳(제목/본문), NPC 여러 명(하나라도/모두). 제목은 받아 둔 목록에서 찾으므로 서버에 묻지 않음 */
+const SQ = {open:false, scope:'all', npcs:new Set(), all:false};
+const LENS = '<svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><circle cx="5" cy="5" r="3.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M7.7 7.7L11 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+const sqN = () => SQ.npcs.size + (SQ.scope==='title'?1:0);
+const sqInfo = () => `in: ${SQ.scope==='title'?'titles':'all text'}${SQ.npcs.size?` · ${SQ.npcs.size} NPC${SQ.all?' (all)':''}`:''}`;
+const sqBtn = () => `<button type="button" class="lk sf-btn${sqN()?' on':''}" data-sqo aria-expanded="${SQ.open}" title="검색 조건" aria-label="검색 조건">${FUNNEL} filter${sqN()?` ${sqN()}`:''}</button>`;
+const sqPop = () => !SQ.open ? '' : `<div class="sf-pop sq-pop" role="dialog" aria-label="검색 조건"><div class="sf-top"><span>FIND</span><span>${sqN()?'<button type="button" class="lk" data-sqclr>초기화</button> ':''}<button type="button" class="lk b-x" data-sqx2 aria-label="닫기">close ✕</button></span></div>
+  <div class="sf-body"><h6>찾는 곳</h6>${[['all','제목과 본문'],['title','제목만']].map(([v,t])=>`<label><input type="radio" name="sqscope" data-sqs value="${v}" ${SQ.scope===v?'checked':''}> <span>${t}</span></label>`).join('')}
+  <h6>NPC</h6>${[['0','하나라도 나오면'],['1','모두 나와야']].map(([v,t])=>`<label><input type="radio" name="sqall" data-sqa value="${v}" ${(SQ.all?'1':'0')===v?'checked':''}> <span>${t}</span></label>`).join('')}
+  <div class="sf-sub">${npcsRaw().map(n=>{ const k=low(L(n.name,'en')); return `<label><input type="checkbox" data-sqn="${esc(k)}" ${SQ.npcs.has(k)?'checked':''}> <span>${esc(L(n.name))}</span></label>`; }).join('')}</div></div></div>`;
+const sqWho = r => { const o=npcsRaw().find(n=>n.id===r.npc); return [...(r.chars||r.head?.chars||[]), r.lead||r.head?.lead, o?L(o.name,'en'):''].map(low).filter(Boolean); };
+const sqKeep = r => { if(!SQ.npcs.size) return true; const w=sqWho(r); return SQ.all ? [...SQ.npcs].every(x=>w.includes(x)) : [...SQ.npcs].some(x=>w.includes(x)); };
+const sqRe = () => { const y=document.querySelector('.sq-pop .sf-body')?.scrollTop||0; scrRerender(); const b=document.querySelector('.sq-pop .sf-body'); if(b) b.scrollTop=y; };
+document.addEventListener('click', e=>{ const t=e.target; if(!t.closest) return;
+  if(t.closest('[data-sqo]')){ e.preventDefault(); SQ.open=!SQ.open; sqRe(); return; }
+  if(t.closest('[data-sqclr]')){ SQ.scope='all'; SQ.npcs.clear(); SQ.all=false; sqRe(); return; }
+  if(t.closest('[data-sqx2]')){ SQ.open=false; sqRe(); return; }
+  if(SQ.open && !t.closest('.sq-pop')){ SQ.open=false; sqRe(); } });
+document.addEventListener('change', e=>{ const x=e.target; if(!x.matches) return;
+  if(x.matches('[data-sqs]')) SQ.scope=x.value; else if(x.matches('[data-sqa]')) SQ.all=x.value==='1'; else if(x.matches('[data-sqn]')){ if(x.checked) SQ.npcs.add(x.dataset.sqn); else SQ.npcs.delete(x.dataset.sqn); } else return; sqRe(); });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && SQ.open){ SQ.open=false; sqRe(); } });
 function findHits(q){
   q=String(q||'').trim().toLowerCase(); if(q.length<2) return null;
   const list=npcs(), hits=[];
+  if(SQ.scope==='title'){ if(!SCR.idx) return {hits, loading:true};
+    SCR.idx.forEach(r=>{ if(!['en','ko'].some(l=>low(L(r.title,l)).includes(q)) || !sqKeep(r)) return; const k=npcsRaw().findIndex(n=>n.id===r.npc); if(k<0 && !placeKey(r.npc)) return;
+      hits.push({k:Math.max(0,k), sid:r.id, name:k<0?placeName(r.npc):L(npcsRaw()[k].name), title:L(r.title)||'', group:grpShow(r.grp), summary:''}); });
+    return {hits, loading:false}; }
   list.forEach((n,k)=>(n.events||[]).forEach((e,j)=>{ if(e._legacy && [e.title,e.where,e.when,e.needs,e.passage,e.text].join('\n').toLowerCase().includes(q)) hits.push({k,j,name:n.name,title:e.title,group:e.group}); }));
   if(!SCR.find[q]){ scrNeed('q:'+q, async()=>{ SCR.find[q]=await api.scriptFind(q).catch(()=>[]); }); return {hits, loading:true}; }
-  SCR.find[q].forEach(r=>{ const k=npcsRaw().findIndex(n=>n.id===r.npc); if(k<0 && !placeKey(r.npc)) return; hits.push({k:Math.max(0,k), sid:r.id, name:k<0?placeName(r.npc):L(npcsRaw()[k].name), title:L(r.head?.title)||'', group:grpShow(r.grp), summary:L(r.head?.summary)||''}); });
+  SCR.find[q].forEach(r=>{ const k=npcsRaw().findIndex(n=>n.id===r.npc); if(k<0 && !placeKey(r.npc)) return; if(!sqKeep(r)) return; hits.push({k:Math.max(0,k), sid:r.id, name:k<0?placeName(r.npc):L(npcsRaw()[k].name), title:L(r.head?.title)||'', group:grpShow(r.grp), summary:L(r.head?.summary)||''}); });
   return {hits, loading:false};
 }
 const findForm = (cls, qa) => { const q=qa?qaQ:scriptQ, ph=T(qa?'find in all Q&A':'find in all scripts'); return `<form class="s-find ${cls||''}" data-sqf><input type="search" data-sq value="${esc(q)}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">${q?`<button type="button" class="lk" data-sqx>×</button>`:''}</form>${q?hitsHTML(q,cls,qa):''}`; };
@@ -1671,10 +1696,10 @@ function scriptB(list){
     results=`<div class="b-head"><span>${r.loading&&!r.hits.length?esc(T('loading…')):TT('{n} HITS',{n:r.hits.length})}</span><span><button class="lk" data-clear style="text-decoration:underline">close search</button></span></div><div class="b-scroll" style="max-height:640px">${r.hits.map(h=>`<button class="b-res" ${h.sid?`data-gos="${esc(h.sid)}"`:`data-hit="${h.k}:${h.j}"`}><span style="font-weight:600">${esc(String(h.group||'').toUpperCase())}</span><span class="b-hide" style="color:var(--muted)">${pad(h.k+1,3)} ${esc(h.name)}</span><span>${fmt(h.title)}${h.summary?` <span style="color:var(--muted)">${esc(h.summary)}</span>`:''}</span></button>`).join('')}</div>`; }
   return { path:`\\\\DOMUS\\RECORDS\\SCRIPTS\\${esc(String(c.name).replace(/\s+/g,'-'))}\\${cur?esc(curG.name.replace(/\s+/g,'-')):'PROFILE'}\\`, note:TT('explorer · {n} entries',{n:pad(list.length)}), html:`<div style="padding-top:clamp(48px,7vw,96px)"><section class="b-win" data-img="s-panel" aria-label="Script explorer">
     <div class="b-bar"><span>${esc(T(scriptQ?'RCS SCRIPT EXPLORER — SEARCH':'RCS SCRIPT EXPLORER'))}</span><span>${esc(c.name)} › ${where}</span><span>${scrEdOpen()?'EDITING':'READ ONLY'}</span></div>
-    <form class="b-tool" id="bFind"><label style="display:flex;align-items:center;gap:8px;flex:1 1 260px"><span>find:</span><input type="search" class="b-in" id="bQ" value="${esc(scriptQ)}" aria-label="Search all entries"></label>${filSel()}<span class="mute">in: all entries ↵</span></form>
+    <form class="b-tool sq-wrap" id="bFind"><label style="display:flex;align-items:center;gap:8px;flex:1 1 260px"><span>${LENS} find:</span><input type="search" class="b-in" id="bQ" value="${esc(scriptQ)}" aria-label="Search all entries"></label>${sqBtn()}<span class="mute">${esc(sqInfo())} ↵</span>${sqPop()}</form>
     <div class="b-tool b-opt">${scrOpts()}</div>
     ${scriptQ?results:`<div class="b-panes">
-      <div class="b-pane sf-wrap"><div class="b-head"><span>ENTRIES</span><span>${sfBtn()} ${canEd?(scrRen!==null?'<button type="button" class="lk" data-sgok>save</button> <button type="button" class="lk b-x" data-sgno title="닫기" aria-label="닫기">close ✕</button> ':'<button type="button" class="lk" data-sgren>edit</button> '):''}${scrRen!==null?'':pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div>${sfPop(list)}</div>
+      <div class="b-pane sf-wrap"><div class="b-head"><span class="sf-lab">ENTRIES ${sfBtn()}</span><span>${canEd?(scrRen!==null?'<button type="button" class="lk" data-sgok>save</button> <button type="button" class="lk b-x" data-sgno title="닫기" aria-label="닫기">close ✕</button> ':'<button type="button" class="lk" data-sgren>edit</button> '):''}${scrRen!==null?'':pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div>${sfPop(list)}</div>
       <div class="b-pane"><div class="b-head"><span>${cur?esc(curG.name):'PROFILE'}</span><span>${canEd?'<button type="button" class="lk" data-snew title="새 스크립트">+</button> ':''}${cur?TT('{n} events',{n:pad(curG.events.length)}):''}</span></div><div class="b-scroll">${evList}</div></div>
       <div class="b-pane"><div class="b-head"><span>${scrNew?'TEXT · NEW':TT('TEXT · {id}',{id:cur?cur.id:esc(T('PROFILE'))})}</span><span>${scrNew?'<button type="button" class="lk" data-snup>upload</button> <button type="button" class="lk b-x" data-sncancel title="닫기" aria-label="닫기">close ✕</button>':edRow?'<button type="button" class="lk" data-sisave>save</button> <button type="button" class="lk b-x" data-sicancel title="닫기" aria-label="닫기">close ✕</button>':prEd?'<button type="button" class="lk" data-prsave>save</button> <button type="button" class="lk b-x" data-prcancel title="닫기" aria-label="닫기">close ✕</button>':(canEd&&cur&&cur._id&&SCR.full[cur._id]?`<button type="button" class="lk" data-sexp="${esc(cur._id)}">export</button> <button type="button" class="lk" data-sedit>edit</button> `:canEd&&!cur?`<button type="button" class="lk" data-sexpn="${scriptSel}">export</button> <button type="button" class="lk" data-predit>edit</button> `:'')+TT('{n} lines',{n:pad(nlines)})}</span></div><div class="b-scroll"><div class="b-text">${text}</div></div></div></div>`}
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:5px 12px;border-top:1px solid var(--ink);color:var(--muted)"><span>${no} ${esc(c.name)} › ${where}</span><span>${scrEdOpen()?'editing':'read only'}</span></div></section></div>`,
@@ -1722,7 +1747,7 @@ function qaB(list){
     results=`<div class="b-head"><span>${r.loading?esc(T('loading…')):TT('{n} HITS',{n:r.hits.length})}</span><span><button class="lk" data-clear style="text-decoration:underline">close search</button></span></div><div class="b-scroll" style="max-height:640px">${r.hits.map(h=>`<button class="b-res" data-goq="${esc(h.qid)}"><span style="font-weight:600">${esc(h.group)}</span><span class="b-hide" style="color:var(--muted)">${pad(h.k+1,3)} ${esc(h.name)}</span><span>${fmt(h.title)}${h.summary?` <span style="color:var(--muted)">${esc(h.summary)}</span>`:''}</span></button>`).join('')}</div>`; }
   return { path:`${P_QA}${esc(String(c.name).replace(/\s+/g,'-'))}\\${cur?esc(curG.name.replace(/\s+/g,'-'))+'\\':''}`, note:TT('Q&A · {n} entries',{n:pad(list.length)}), html:`<div style="padding-top:clamp(48px,7vw,96px)"><section class="b-win" data-img="s-panel" aria-label="Q&amp;A explorer">
     <div class="b-bar"><span>${esc(T(qaQ?'RCS Q&A EXPLORER — SEARCH':'RCS Q&A EXPLORER'))}</span><span>${esc(c.name)} › ${where}</span><span>${scrEdOpen()?'EDITING':'READ ONLY'}</span></div>
-    <form class="b-tool" id="bFind"><label style="display:flex;align-items:center;gap:8px;flex:1 1 260px"><span>find:</span><input type="search" class="b-in" id="bQ" value="${esc(qaQ)}" aria-label="${esc(T('find in all Q&A'))}"></label><span class="mute">in: all entries ↵</span></form>
+    <form class="b-tool" id="bFind"><label style="display:flex;align-items:center;gap:8px;flex:1 1 260px"><span>${LENS} find:</span><input type="search" class="b-in" id="bQ" value="${esc(qaQ)}" aria-label="${esc(T('find in all Q&A'))}"></label><span class="mute">in: all entries ↵</span></form>
     <div class="b-tool b-opt">${scrOpts(true)}</div>
     ${qaQ?results:`<div class="b-panes">
       <div class="b-pane"><div class="b-head"><span>ENTRIES</span><span>${pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div></div>
