@@ -760,3 +760,11 @@ a.wr-lt:hover{text-decoration:underline}
 
 .cx-t .wr-lt{font:inherit;font-weight:600}
 .cx-li{padding-left:10px}
+
+/* 콘솔 SETTINGS 탭 */
+.cx-set h5{margin:18px 0 6px}
+.cx-set .r2{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:560px}
+.cx-set label{display:block;font-size:.85em;opacity:.7;margin-bottom:2px}
+.cx-set select,.cx-set input[type=text]{font:inherit;background:transparent;border:0;border-bottom:1px solid currentColor;padding:4px 0;width:100%;color:inherit}
+.cx-set .var{display:grid;grid-template-columns:1fr 0 auto;gap:10px;align-items:center;max-width:420px;margin:2px 0}
+.cx-foot .btn{font:inherit;background:var(--ink);color:var(--bg);border:1px solid var(--ink);padding:4px 16px;cursor:pointer}

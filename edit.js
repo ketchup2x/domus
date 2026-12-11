@@ -1056,6 +1056,7 @@ pages.write = async (id, sub) => {
   if(!isAdmin()){ toLogin(); return; }
   if(id==='bulk') return writeBulk();
   if(id==='npc') return writeNpcs();
+  if(id==='set') return writeSetTab();
   if(id==='qa') return writeQaTab();
   if(id==='s'||id==='console'||id===undefined||id==='') return writeTable();
   if(id==='g'||id==='q'||id==='n'){ const l=npcsRaw(); if(sub==='new' || !l.length) return writeNpc(-1,'n'); const kk=l[+sub]?+sub:(scriptSel>=0&&l[scriptSel]?scriptSel:0); return writeNpc(kk,id); }
@@ -1468,8 +1469,8 @@ const nwBase = k => NW.base.find(b=>b._k===k);
 const nwChanged = n => { const b=nwBase(n._k); if(!b) return true; return NF.some(f=>JSON.stringify(n[f]??'')!==JSON.stringify(b[f]??'')); };
 const nwFieldChg = (n, f) => { const b=nwBase(n._k); return !b || JSON.stringify(n[f]??'')!==JSON.stringify(b[f]??''); };
 const nwOrderChg = () => NW.list.filter(n=>!NW.del.has(n._k)).map(n=>n._k).join('|') !== NW.base.map(b=>b._k).join('|');
-function conDirty(){ return (!!NW && (NW.del.size>0 || nwOrderChg() || NW.list.some(nwChanged))) || $$('.cx-detail [data-si], .cx-detail [data-qi], .cx-detail [data-qh]').some(x=>x.value!==x.defaultValue); }
-function conDrop(){ NW=null; }
+function conDirty(){ return (!!SETD && SETD.dirty && location.hash==='#write/set') || (!!NW && (NW.del.size>0 || nwOrderChg() || NW.list.some(nwChanged))) || $$('.cx-detail [data-si], .cx-detail [data-qi], .cx-detail [data-qh]').some(x=>x.value!==x.defaultValue); }
+function conDrop(){ NW=null; SETD=null; }
 const nwStart = () => { const l=clone(npcsRaw()).map((n,i)=>({...n, _k:n.id||('r'+i)})); NW={list:l, base:clone(l), del:new Set(), sel:new Set(), open:new Set(), cur:l[0]?._k||null}; };
 const conView = () => `<span class="cx-views" role="group" aria-label="보기">${[['a','A'],['b','B'],['c','C']].map(([v,t])=>`<button type="button" data-cv="${v}" aria-pressed="${v===CV}" title="${({a:'창',b:'목록 + 상세',c:'시트'})[v]}">${t}</button>`).join('')}</span>`;
 async function writeNpcs(){
@@ -1608,7 +1609,7 @@ async function writeQaTab(){
 /* 콘솔 머리: 제목줄 · 탭 · 보기 고르기 · 올리기 (세 보기 모두 같은 마크업, 모양은 .cx-a/.cx-b/.cx-c) */
 const conHead = (t, info, state) => { const K=scriptSel>=0&&npcsRaw()[scriptSel]?scriptSel:0;
   return `<div class="cx-bar"><span>RCS CONSOLE</span><span>${info}</span><span>${state}</span></div>
-  <div class="cx-tabs">${[['s','SCRIPTS','#write/s'],['q','Q&amp;A','#write/qa'],['n','NPC','#write/npc']].map(([x,lab,h])=>`<a class="cx-tab${x===t?' on':''}" href="${h}" data-mgo>${lab}</a>`).join('')}<button type="button" class="cx-tab" data-act="edit-script">SETTINGS</button><span class="cx-sp"></span>${conView()}<a class="cx-tab cx-up" href="#write/bulk" data-mgo>+ upload</a></div>`; };
+  <div class="cx-tabs">${[['s','SCRIPTS','#write/s'],['q','Q&amp;A','#write/qa'],['n','NPC','#write/npc']].map(([x,lab,h])=>`<a class="cx-tab${x===t?' on':''}" href="${h}" data-mgo>${lab}</a>`).join('')}<a class="cx-tab${t==='set'?' on':''}" href="#write/set" data-mgo>SETTINGS</a><span class="cx-sp"></span>${conView()}<a class="cx-tab cx-up" href="#write/bulk" data-mgo>+ upload</a></div>`; };
 document.addEventListener('click', e=>{ const v=e.target.closest?.('.cx-tabs [data-cv]'); if(v){ CV=v.dataset.cv; try { localStorage.setItem('domus-console-view',CV); } catch(x){} const y=window.scrollY; Promise.resolve(route(true)).then(()=>window.scrollTo(0,y)); return; }
   if(e.target.closest?.('.cx-tabs [data-act=edit-script]')) editScriptSettings(); });
 function conHeadBind(f, redraw){
@@ -1951,12 +1952,12 @@ async function writeQa(k, qid){
 }
 
 /* 스크립트 형식 설정만 (사이드바) */
-function editScriptSettings(){
+function scrSetDef(after){
   let fmtDef=SCRIPT_FORMATS.some(x=>x[0]===S.scriptFormat)?S.scriptFormat:'explorer', swOn=S.scriptSwitch!==false; const tg=scrTags();
   const TL=[['cond','조건'],['res','결과'],['cast','등장인물'],['qa','Q&A 태그']];
   const tagList = ([k,n]) => `<h5>${n} (${tg[k].length})</h5>${tg[k].length?tg[k].map((x,i)=>`<div class="var"><input type="text" data-tg="${k}:${i}" value="${esc(x)}" aria-label="${n} 이름"><span></span><button class="lk" data-tgdel="${k}:${i}">지우기</button></div>`).join(''):`<p class="help">아직 없습니다. ${k==='qa'?'Q&A':'스크립트'}를 쓰면서 입력하면 추가됩니다.</p>`}
     <div class="var"><input type="text" data-tgnew="${k}" placeholder="새 ${n}" aria-label="새 ${n}"><span></span><button class="lk" data-tgadd="${k}">추가</button></div>`;
-  panel({title:'스크립트 설정', sub:'관리자', draw:()=>`<h5>형식</h5><p class="help">기본 형식과 형식 선택 칸 표시 여부를 정합니다(관리자에게는 항상 표시).</p>
+  return {title:'스크립트 설정', sub:'관리자', draw:()=>`<h5>형식</h5><p class="help">기본 형식과 형식 선택 칸 표시 여부를 정합니다(관리자에게는 항상 표시).</p>
     <div class="r2"><div><label>기본 형식</label><select data-set="fmt">${SCRIPT_FORMATS.map(([k])=>`<option value="${k}" ${k===fmtDef?'selected':''}>${esc(fmtLabel(k))}</option>`).join('')}</select></div><div><label>형식 선택 칸</label><select data-set="sw"><option value="1" ${swOn?'selected':''}>모두에게 표시</option><option value="0" ${swOn?'':'selected'}>숨김 (관리자만 표시)</option></select></div></div>
     <p class="help" style="margin-top:18px">스크립트와 Q&A를 쓸 때 고르는 목록입니다. 여기서 고친 이름은 앞으로 고를 때 쓰이고, 이미 저장한 글에는 반영되지 않습니다.</p>
     ${TL.map(tagList).join('')}`,
@@ -1966,9 +1967,27 @@ function editScriptSettings(){
       $$('[data-tgadd]',b).forEach(x=>x.onclick=()=>add(x.dataset.tgadd));
       $$('[data-tgnew]',b).forEach(x=>x.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); add(x.dataset.tgnew); } }); },
     onSave:async()=>{ const old=[S.scriptFormat,S.scriptSwitch,S.scriptTags]; S.scriptFormat=fmtDef; S.scriptSwitch=swOn; S.scriptTags={cond:[...new Set(tg.cond)], res:[...new Set(tg.res)], cast:[...new Set(tg.cast)], qa:[...new Set(tg.qa)]};
-      try { await saveSettings(); } catch(e){ [S.scriptFormat,S.scriptSwitch,S.scriptTags]=old; throw e; } pages[viewNow](scriptSel); }});
+      try { await saveSettings(); } catch(e){ [S.scriptFormat,S.scriptSwitch,S.scriptTags]=old; throw e; } (after||(()=>pages[viewNow](scriptSel)))(); }};
 }
+function editScriptSettings(){ panel(scrSetDef()); }
 
+
+/* 콘솔 · SETTINGS 탭: 옆 패널과 같은 내용을 콘솔 안에서. 고친 뒤 [저장] 한 번 */
+let SETD=null;
+function writeSetTab(){
+  if(!SETD) SETD={def:scrSetDef(()=>{ SETD=null; writeSetTab(); writeMsg(document,'저장했습니다.'); }), dirty:false};
+  const D=SETD.def;
+  const f=mount('script','wr-page', `${header('script')}<main class="mainw">
+    <div class="crumb"><span><a href="#script" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}CONSOLE\\SETTINGS\\</span></div>
+    <div class="cx cx-${CV}">${conHead('set','SETTINGS',SETD.dirty?'• 저장 안 함':'')}<div class="cx-pad cx-set">${D.draw()}</div>
+    <div class="cx-foot"><span class="cx-state">조건·결과·등장인물·Q&amp;A 태그 목록과 스크립트 형식</span><button type="button" class="btn" data-setsave>저장</button><button type="button" class="lk" data-setundo>되돌리기</button><span class="wr-msg" role="status"></span></div></div></main>`);
+  conHeadBind(f, writeSetTab);
+  const body=$('.cx-set',f), mark=()=>{ if(!SETD.dirty){ SETD.dirty=true; const st=$('.cx-bar span:last-child',f); if(st) st.textContent='• 저장 안 함'; } };
+  D.bind(body,{redraw:()=>{ SETD.dirty=true; writeSetTab(); }});
+  body.addEventListener('input',mark); body.addEventListener('change',mark);
+  $('[data-setsave]',f).onclick=async()=>{ try { await D.onSave(); } catch(e){ writeMsg(f,e.message||'저장하지 못했습니다.'); } };
+  $('[data-setundo]',f).onclick=e=>{ if(!SETD.dirty) return; if(!twoClick(e.currentTarget,'한 번 더 누르면 되돌리기')) return; SETD=null; writeSetTab(); };
+}
 /* ================= 개인 파일 페이지 구성 =================
    인덱스 탭(페이지)을 빼거나 넣고 순서를 바꿈. 뺀 페이지의 내용은 지워지지 않고 '뺀 페이지'에 남음 */
 /* [pages]는 [edit] 창으로 합쳐짐 */
