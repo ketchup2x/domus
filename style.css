@@ -836,9 +836,6 @@ a.wr-lt:hover{text-decoration:underline}
 .cx-ed input[type=file]::file-selector-button{font:12px var(--f-mono);border:1px solid var(--ink);background:none;color:var(--ink);padding:3px 10px;margin-right:10px;cursor:pointer}
 @media (max-width:560px){ .cx-a .cx-tab{padding:8px 9px;font-size:12px}.cx-a .cx-views button{padding:0 9px}
   .cx-tabs>.edl{order:10;width:100%;margin:0;padding:6px 12px;border-top:1px solid var(--line)} .cx-a .cx-up{border-left:1px solid var(--ink)} }
-/* 머리: 휴대폰에서도 왼쪽(연락처)과 오른쪽(기록 정보)을 나란히, 글자를 화면 너비에 맞춰 줄임 */
-@media (max-width:560px){.hd{flex-wrap:nowrap;gap:8px;padding-left:12px;padding-right:12px;font-size:clamp(7.5px,2.15vw,10.5px)}
-  .hd-l{gap:6px}.seal{width:8.5vw;height:8.5vw;min-width:30px;min-height:30px}.kv{gap:0 5px}.hd-r{gap:0 6px}
-  .hd-l,.hd-r{white-space:nowrap}.hd .nav{gap:0 8px}}
-@media (max-width:560px){.hd-l{flex:0 0 auto}.hd-r{flex:1 1 auto;min-width:0;grid-template-columns:auto auto}.hd-r>span:nth-child(2){white-space:normal;min-width:0}}
-@media (max-width:560px){.hd-l{flex:0 1 auto;min-width:0}.hd-l .kv{min-width:0}.hd-l .kv>*:nth-child(even){white-space:normal;min-width:0}.hd-r{flex:0 0 auto}}
+/* 머리: 휴대폰에서도 데스크톱과 같은 배치·비율로 통째로 줄임 (줄바꿈 없음) */
+@media (max-width:560px){.hd{flex-wrap:nowrap;justify-content:space-between;font-size:1.86vw;gap:0 1.4em;padding-left:2.6vw;padding-right:2.6vw;padding-top:6vw;min-height:0}
+  .hd-l,.hd-r{white-space:nowrap;flex:0 0 auto}.hd-l{gap:1em}.seal{width:4.6em;height:4.6em}.kv{gap:0 .7em}.hd-r{gap:0 .9em}.hd .acc{gap:.8em}.hd .nav{gap:0 1.1em;margin-top:.5em}}
