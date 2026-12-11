@@ -406,12 +406,17 @@ const UI_TEXT = [
   ['script','loading…'],['script','scene {n}'],['script','another script'],['script','not written yet'],['script','one at random'],['script','otherwise'],['script','plays here, then comes back'],['script','find in all scripts'],['script','no results'],['script','{n} results'],
   ['script','view:'],['script','scripts'],['script','Q&A'],['script','\\\\DOMUS\\RECORDS\\QA\\'],['script','find in all Q&A'],['script','TAGS'],
   ['script','no Q&A yet'],['script','{n} linked'],['script','Q&A · {n} entries'],['script','npc Q&A · {n} data sets'],['script','RCS Q&A EXPLORER'],['script','RCS Q&A EXPLORER — SEARCH'],
-  ['script','Q&A LIBRARY · VOL DOM002'],['script','One data set per NPC. Each member is one question with its follow-ups.'],['script','END OF QUESTION {id}']
+  ['script','Q&A LIBRARY · VOL DOM002'],['script','One data set per NPC. Each member is one question with its follow-ups.'],['script','END OF QUESTION {id}'],
+  ['script','filter'],['script','FILTER'],['script','SEARCH IN'],['script','titles and text'],['script','titles only'],['script','any of them'],['script','all of them'],['script','reset'],['script','close'],
+  ['script','in: all text'],['script','in: titles'],['script','show NPCs'],['script','SHOW NPCS'],['script','show all']
 ];
+/* 한국어 기본값 (화면 글자에서 고치면 그 값이 우선) */
+const UI_KO = {'filter':'필터','FILTER':'필터','SEARCH IN':'검색 범위','titles and text':'제목 + 본문','titles only':'제목','any of them':'하나라도 포함','all of them':'모두 포함','reset':'초기화','close':'닫기',
+  'in: all text':'범위: 제목 + 본문','in: titles':'범위: 제목','show NPCs':'NPC 고르기','SHOW NPCS':'NPC 고르기','show all':'전체 보기'};
 const uiEdits = () => S.design?.ui || {};
 /* 영어 원문 하나를 지금 언어로 */
 /* 한국어는 관리자가 직접 넣은 것만. 비어 있으면 영어 그대로 */
-function T(en){ const o=uiEdits()[en]; if(LANG==='ko') return (o&&o.ko) || (o&&o.en) || en; return (o&&o.en) || en; }
+function T(en){ const o=uiEdits()[en], E=o&&o.en!=null?o.en:en; if(LANG==='ko'){ if(o&&o.ko!=null) return o.ko||E; return UI_KO[en]||E; } return E; }
 /* 숫자 · 이름이 들어가는 글자: {n} 같은 자리에 값을 넣음. 값은 넘기기 전에 esc 해 둠. raw=1이면 textContent용(이스케이프 안 함) */
 function TT(en, v={}, raw){ const t=raw?T(en):esc(T(en)); return t.replace(/\{(\w+)\}/g,(m,k)=>k in v?String(v[k]):m); }
 const P_WARDS='\\\\DOMUS\\RECORDS\\WARDS\\', P_SCRIPTS='\\\\DOMUS\\RECORDS\\SCRIPTS\\', P_QA='\\\\DOMUS\\RECORDS\\QA\\', P_NOTICES='\\\\DOMUS\\NOTICES\\';
@@ -1477,7 +1482,7 @@ const evLines = e => e._id ? playLines(e) : textLines(e.text);
 const SQ = {open:false, scope:'all', npcs:new Set(), all:false};
 const LENS = '<svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><circle cx="5" cy="5" r="3.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M7.7 7.7L11 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
 const sqN = () => SQ.npcs.size + (SQ.scope==='title'?1:0);
-const sqInfo = () => `in: ${SQ.scope==='title'?'titles':'all text'}${SQ.npcs.size?` · ${SQ.npcs.size} NPC${SQ.all?' (all)':''}`:''}`;
+const sqInfo = () => `${T(SQ.scope==='title'?'in: titles':'in: all text')}${SQ.npcs.size?` · NPC ${SQ.npcs.size}`:''}`;
 const sqBtn = () => `<button type="button" class="lk sf-btn${sqN()?' on':''}" data-sqo aria-expanded="${SQ.open}" title="${esc(T('filter'))}" aria-label="${esc(T('filter'))}">${FUNNEL}<span>${esc(T('filter'))}${sqN()?` ${sqN()}`:''}</span></button>`;
 const sqPop = () => !SQ.open ? '' : `<div class="sf-pop sq-pop" role="dialog" aria-label="${esc(T('filter'))}"><div class="sf-top"><span>${esc(T('FILTER'))}</span><span>${sqN()?`<button type="button" class="lk" data-sqclr>${esc(T('reset'))}</button> `:''}<button type="button" class="lk b-x" data-sqx2 aria-label="close">${esc(T('close'))} ✕</button></span></div>
   <div class="sf-body"><h6>${esc(T('SEARCH IN'))}</h6>${[['all','titles and text'],['title','titles only']].map(([v,t])=>`<label><input type="radio" name="sqscope" data-sqs value="${v}" ${SQ.scope===v?'checked':''}> <span>${esc(T(t))}</span></label>`).join('')}

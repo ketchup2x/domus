@@ -910,7 +910,7 @@ function openDesign(startTab){
         ${texts.length&&uis.length?'<div style="height:8px"></div>':''}
         ${tab==='common'?`<h5>설정 옮기기</h5><p class="help">디자인, 화면 글자, 공지, 스크립트를 파일로 내보내거나 가져옵니다. 캐릭터 기록은 포함되지 않으며, 가져오면 현재 설정을 덮어씁니다.</p>
         <div style="display:flex;gap:14px"><button class="lk" data-exp>내보내기</button><button class="lk" data-imp>가져오기</button></div><div data-xbox style="margin-top:8px"></div>`:''}
-        ${[uis,shared].map((g,j)=>g.length?`${j&&uis.length+texts.length?'<p class="help" style="margin-top:14px">공통 글자 (모든 페이지에 적용)</p>':''}${g.map(([,en])=>{ const o=D().ui[en]||{}; return `<div class="r2" style="margin:5px 0"><input type="text" data-ui="${esc(en)}" data-ul="en" value="${esc(o.en||'')}" placeholder="${esc(en)}"><input type="text" data-ui="${esc(en)}" data-ul="ko" value="${esc(o.ko||'')}" placeholder="(비우면 영어)"></div>`; }).join('')}`:'').join('')}`:''}</div>`; };
+        ${[uis,shared].map((g,j)=>g.length?`${j&&uis.length+texts.length?'<p class="help" style="margin-top:14px">공통 글자 (모든 페이지에 적용)</p>':''}${g.map(([,en])=>{ const o=D().ui[en]||{}; return `<div class="r2" style="margin:5px 0"><input type="text" data-ui="${esc(en)}" data-ul="en" value="${esc(o.en||'')}" placeholder="${esc(en)}"><input type="text" data-ui="${esc(en)}" data-ul="ko" value="${esc(o.ko||UI_KO[en]||'')}" placeholder="(비우면 영어)"></div>`; }).join('')}`:'').join('')}`:''}</div>`; };
   const liveUp=()=>{ dirty=true; loadFonts(); refreshFrame(); };
   panel({title:'페이지 디자인', sub:'관리자', draw, keep:true, clear:true, saveLabel:'디자인 저장',
     bind:(b,P)=>{
@@ -923,8 +923,7 @@ function openDesign(startTab){
       $$('[data-reset]',b).forEach(x=>x.onclick=()=>{ delete D().vars[tab][x.dataset.reset]; delete D().vars[tab]['k-'+x.dataset.reset]; liveUp(); P.redraw(); });
       $$('[data-up]',b).forEach(x=>x.onclick=async()=>{ try { const bgK=x.dataset.up.startsWith('bg'); const g=await getImage({title:'이미지 — '+K(x.dataset.up), max:bgK?2000:IMG_MAX, ...(bgK?{aspect:null, spec:{long:1920, note:'화면 크기에 따라 가장자리가 잘림'}}:keySpec(x.dataset.up, K(x.dataset.up)))}); if(!g) return; D().images[x.dataset.up]=g.src; liveUp(); P.redraw(); } catch(e){ P.msg(e.message); } });
       $$('[data-rm]',b).forEach(x=>x.onclick=()=>{ delete D().images[x.dataset.rm]; liveUp(); P.redraw(); });
-      $$('[data-tx]',b).forEach(x=>x.onchange=()=>{ const k=x.dataset.tx, def=(TEXTS.find(t=>t[0]===k)||[])[3]??'', T0=D().texts; let v=LSet(T0[k]??def, x.dataset.tl, x.value.trim());
-        /* 영어 칸을 비우면 기본 영어로 */ if(x.dataset.tl==='en' && !x.value.trim()){ const ko=LGet(T0[k]??def,'ko'); v = ko ? (def?{en:def,ko}:ko) : def; }
+      $$('[data-tx]',b).forEach(x=>x.onchange=()=>{ const k=x.dataset.tx, def=(TEXTS.find(t=>t[0]===k)||[])[3]??'', T0=D().texts; const cur=T0[k]??def; let v={en:LGet(cur,'en'), ko:LGet(cur,'ko')}; v[x.dataset.tl]=x.value.trim(); /* 고친 값이 기본값을 덮음. 비워도 기본값으로 돌아가지 않음 */
         if(v===def) delete T0[k]; else T0[k]=v; dirty=true; route(true); });
       $('[data-preview]',b)?.addEventListener('click',()=>showLoading());
       const idxD=()=>{ const d=D(); d.idx=d.idx||{}; return d.idx; };
@@ -945,7 +944,7 @@ function openDesign(startTab){
           if(!o || o.domus!=='settings' || !o.settings || typeof o.settings!=='object'){ P.msg('Domus 설정 파일이 아닙니다.'); return; }
           if(!twoClick(e.currentTarget,'한 번 더 누르면 지금 설정을 덮어씀')) return;
           try { S=o.settings; D(); loadFonts(); await saveSettings(); dirty=false; P.msg('가져와서 저장했습니다.'); route(true); P.redraw(); } catch(x){ P.msg(x.message); } }; });
-      $$('[data-ui]',b).forEach(x=>x.onchange=()=>{ const ui=D().ui, en=x.dataset.ui, o={...(ui[en]||{})}; const v=x.value.trim(); if(v) o[x.dataset.ul]=v; else delete o[x.dataset.ul];
+      $$('[data-ui]',b).forEach(x=>x.onchange=()=>{ const ui=D().ui, en=x.dataset.ui, o={...(ui[en]||{})}; o[x.dataset.ul]=x.value.trim(); /* 비워도 그대로 저장 */
         if(Object.keys(o).length) ui[en]=o; else delete ui[en]; dirty=true; route(true); });
     },
     onSave:async()=>{ await saveSettings(); dirty=false; backup=clone(D()); },
