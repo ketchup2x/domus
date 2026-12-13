@@ -999,7 +999,7 @@ Bailey's door opens.
 → @Bailey's office`;
 function parseScenes(txt){
   const head={}, scenes=[]; let cur=null, buf=[];
-  const HK={title:'title','제목':'title',group:'grp','묶음':'grp',summary:'summary','개요':'summary',cast:'chars','등장인물':'chars',where:'where','장소':'where',when:'when','시간':'when',needs:'needs','조건':'needs',passage:'passage',id:'sid',place:'place',lead:'lead',mentioned:'ment',order:'gord',event:'ev',since:'since',updated:'upd',removed:'rem',hist:'hist',koseen:'koseen'};
+  const HK={title:'title','제목':'title',group:'grp','묶음':'grp',summary:'summary','개요':'summary',cast:'chars','등장인물':'chars',where:'where','장소':'where',when:'when','시간':'when',needs:'needs','조건':'needs',passage:'passage',id:'sid',place:'place',lead:'lead',mentioned:'ment',order:'gord',event:'ev',since:'since',updated:'upd',removed:'rem',hist:'hist',koseen:'koseen',kinds:'kinds'};
   const ENDK={'다음 장면으로':'next','next':'next','하나 고르기':'pick','pick':'pick','모두 보기':'all','all':'all','조건별 결과':'cond','조건':'cond','cond':'cond','끝':'end','end':'end'};
   const target = t => { t=String(t||'').trim(); if(!t || /^(끝|end)$/i.test(t)) return {to:''}; if(t[0]==='@') return {to:'@', toName:t.slice(1).trim()}; if(t[0]==='!') return {to:'!', toName:t.slice(1).trim()}; return {to:t.replace(/^#\s*/,'')}; };
   const flush = () => { if(cur) cur.text=buf.join('\n').replace(/^\n+|\n+$/g,''); buf=[]; };
@@ -1033,7 +1033,7 @@ function scenesToText(row, lang){ const g=v=>isLV(v)?String(v[lang]??''):lang===
 function scrExportText(rows, lang='en'){ const g=v=>isLV(v)?String(v[lang]??v.en??''):String(v??''); let lastNpc=null;
   return rows.map(r=>{ const h=r.head||{}, out=[];
     if(!h.place){ const n=npcsRaw().find(x=>x.id===r.npc), nm=n?String(L(n.name,'en')||''):''; if(nm && nm!==lastNpc){ out.push('NPC: '+nm); lastNpc=nm; } }
-    [['ID',r.id||''],['Title',g(h.title)],['Place',h.place||''],['Group',r.grp||''],['Order',h.gord!=null?String(h.gord):''],['Summary',g(h.summary)],['Cast',(h.chars||[]).join(', ')],['Lead',h.lead||''],['Mentioned',(h.ment||[]).join(', ')],['Event',h.ev||''],['Where',g(h.where)],['When',g(h.when)],['Needs',g(h.needs)],['Passage',g(h.passage)],['Since',h.since||''],['Updated',h.upd||''],['Removed',h.rem||'']]
+    [['ID',r.id||''],['Title',g(h.title)],['Place',h.place||''],['Group',r.grp||''],['Order',h.gord!=null?String(h.gord):''],['Summary',g(h.summary)],['Cast',(h.chars||[]).join(', ')],['Lead',h.lead||''],['Mentioned',(h.ment||[]).join(', ')],['Event',h.ev||''],['Where',g(h.where)],['When',g(h.when)],['Needs',g(h.needs)],['Passage',g(h.passage)],['Since',h.since||''],['Updated',h.upd||''],['Removed',h.rem||''],['Kinds',h.kinds||'']]
       .forEach(([k,v])=>{ if(String(v).trim()) out.push(`${k}: ${v}`); });
     return out.join('\n')+'\n\n'+scenesToText({...r, grp:'', head:{}}, lang); }).join('\n\n=====\n\n')+'\n'; }
 const hasKoText = r => (r.body?.scenes||[]).some(x=>String(LGet(x.text,'ko')||'').trim());
@@ -1127,7 +1127,7 @@ async function bulkRun(W, items, newN, msg){ W.hold=[]; const todo=items.filter(
             for(const kk of ['title','summary','where','when','needs','passage']) if(p.head[kk]!==undefined) h[kk]=LSet('',EDL,p.head[kk]);
             if(p.head.chars) h.chars=p.head.chars;
             /* 게임 버전 기록 (업데이트 도구가 넣음): 처음 나온 버전 · 마지막으로 바뀐 버전 · 빠진 버전 · 바뀐 줄 */
-            for(const kk of ['since','upd','rem']) if(p.head[kk]) h[kk]=String(p.head[kk]);
+            for(const kk of ['since','upd','rem','kinds']) if(p.head[kk]) h[kk]=String(p.head[kk]);
             if(Array.isArray(p.head.hist)) h.hist=p.head.hist;
             if(it.place){ h.place=it.place; if(p.head.lead) h.lead=p.head.lead; if(p.head.ment) h.ment=p.head.ment; if(p.head.ev) h.ev=String(p.head.ev); if(p.head.gord!==undefined && p.head.gord!=='') h.gord=/=/.test(String(p.head.gord))?String(p.head.gord):+p.head.gord; }
             const same=it.act==='new'?null:it.act==='over'?(rows.find(r=>r.id===it.target)||it.moved||null):W.over?(rows.find(r=>p.head.passage && low(L(r.head?.passage,'en'))===low(p.head.passage)) || rows.find(r=>low(L(r.head?.title,'en'))===low(p.head.title) || low(L(r.head?.title,'ko'))===low(p.head.title))):null;
@@ -1149,7 +1149,7 @@ async function bulkRun(W, items, newN, msg){ W.hold=[]; const todo=items.filter(
                 for(const kk of ['title','summary','where','when','needs']) if(p.head[kk]!==undefined){ h[kk]=oh[kk]||''; if(!(EDL!=='en' && low(p.head[kk])===low(LGet(oh[kk],'en')))) h[kk]=keepSite&&LGet(oh[kk],EDL)?oh[kk]:LSet(oh[kk]||'',EDL,p.head[kk]); }
                 if(oh.passage && !(EDL==='en' && p.head.passage)) h.passage=oh.passage;
                 /* 분류(나오는 NPC·장소·순서·event): 영어로 다시 올리면 새 글 것, 다른 언어면 그대로 */
-                for(const kk of ['chars','lead','ment','gord','ev','place']) if(oh[kk]!==undefined && !(EDL==='en' && p.head[kk]!==undefined)) h[kk]=oh[kk];
+                for(const kk of ['chars','lead','ment','gord','ev','place','kinds']) if(oh[kk]!==undefined && !(EDL==='en' && p.head[kk]!==undefined)) h[kk]=oh[kk];
                 merged=true; }
               else if(EDL!=='en'){ shapeFail.push(p.head.title); return; }
               else { /* 구조가 바뀐 영어 (한국어 없거나 찹이 확인함): 다른 언어 칸은 장면 글이 같은 것만 옮김 */

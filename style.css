@@ -899,3 +899,7 @@ a.wr-lt:hover{text-decoration:underline}
 .b-pane.tx-dark .dx-lewd{color:#e04880}.b-pane.tx-dark .dx-meek{color:#c44b8b}.b-pane.tx-dark .dx-brat{color:#b75d41}.b-pane.tx-dark .dx-def{color:#d20000}.b-pane.tx-dark .dx-grey{color:#b7b7b7}.b-pane.tx-dark .dx-lblue{color:#6aa8ff}
 .b-pane.tx-dark .dx-wraith,.b-pane.tx-dark .dx-wraith-flicker,.b-pane.tx-dark .dx-fading,.b-pane.tx-dark .dx-erase-from-history,.b-pane.tx-dark .dx-witch,.b-pane.tx-dark .dx-witch-gone,.b-pane.tx-dark .dx-white{color:#ccc}
 .b-pane.tx-dark .dx-witchbloom{color:#8a3eb6}.b-pane.tx-dark .dx-black{color:#888}
+/* 뒤에 바뀐 곳이 있는 선택지 · 이어지는 곳 종류 */
+.pl-opt.vc-path,.pl-next.vc-path{background:color-mix(in srgb,var(--hl) 55%,transparent)}
+.pl-kind{display:inline-block;margin-left:6px;padding:0 4px;border:1px solid currentColor;font-size:.82em;letter-spacing:.04em;line-height:1.45;color:var(--accent);vertical-align:1px}
+.pl-kind[data-k="chase"]{color:#8a5a00}.pl-kind[data-k="ending"]{color:var(--ink)}

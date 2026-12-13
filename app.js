@@ -202,7 +202,7 @@ const api = live ? {
   async scriptCounts(){ const {data,error}=await sb.rpc('script_counts'); if(error) throw error; return data||{}; },
   async scriptList(npc){ const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,head,links').eq('npc',npc).order('ord'); if(error) throw error; return data||[]; },
   async scriptFull(npc){ const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,head,body,links').eq('npc',npc).order('ord'); if(error) throw error; return data||[]; },
-  async scriptIndex(){ const out=[]; for(let a=0;;a+=1000){ const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,title:head->title,chars:head->chars,ment:head->ment,lead:head->lead,gord:head->gord,where:head->where,ev:head->ev,since:head->since,upd:head->upd,rem:head->rem').order('ord').order('id').range(a,a+999); if(error) throw error; out.push(...(data||[])); if(!data||data.length<1000) break; } return out; },
+  async scriptIndex(){ const out=[]; for(let a=0;;a+=1000){ const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,title:head->title,chars:head->chars,ment:head->ment,lead:head->lead,gord:head->gord,where:head->where,ev:head->ev,since:head->since,upd:head->upd,rem:head->rem,kinds:head->kinds').order('ord').order('id').range(a,a+999); if(error) throw error; out.push(...(data||[])); if(!data||data.length<1000) break; } return out; },
   async scriptGet(id){ const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,head,body,links').eq('id',id).maybeSingle(); if(error) throw error; return data; },
   async scriptFind(q){ const k=String(q).toLowerCase().replace(/[\\%_]/g,m=>'\\'+m); const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,head').ilike('find','%'+k+'%').order('npc').order('ord').limit(200); if(error) throw error; return data||[]; },
   async scriptFrom(id){ const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,head').contains('links',[id]).limit(50); if(error) throw error; return data||[]; },
@@ -245,7 +245,7 @@ const api = live ? {
   async scriptCounts(){ const o={}; demo.scr().forEach(r=>o[r.npc]=(o[r.npc]||0)+1); return o; },
   async scriptList(npc){ return clone(demo.scr().filter(r=>r.npc===npc).sort((a,b)=>a.ord-b.ord).map(({body,find,...r})=>r)); },
   async scriptFull(npc){ return clone(demo.scr().filter(r=>r.npc===npc).sort((a,b)=>a.ord-b.ord).map(({find,...r})=>r)); },
-  async scriptIndex(){ return clone(demo.scr().slice().sort((a,b)=>a.ord-b.ord).map(r=>({id:r.id,npc:r.npc,grp:r.grp,ord:r.ord,title:r.head?.title,chars:r.head?.chars,ment:r.head?.ment,lead:r.head?.lead,gord:r.head?.gord,where:r.head?.where,ev:r.head?.ev,since:r.head?.since,upd:r.head?.upd,rem:r.head?.rem}))); },
+  async scriptIndex(){ return clone(demo.scr().slice().sort((a,b)=>a.ord-b.ord).map(r=>({id:r.id,npc:r.npc,grp:r.grp,ord:r.ord,title:r.head?.title,chars:r.head?.chars,ment:r.head?.ment,lead:r.head?.lead,gord:r.head?.gord,where:r.head?.where,ev:r.head?.ev,since:r.head?.since,upd:r.head?.upd,rem:r.head?.rem,kinds:r.head?.kinds}))); },
   async scriptGet(id){ const r=demo.scr().find(r=>r.id===id); if(!r) return null; const {find,...x}=r; return clone(x); },
   async scriptFind(q){ q=String(q).toLowerCase(); return clone(demo.scr().filter(r=>r.find.includes(q)).sort((a,b)=>a.npc<b.npc?-1:a.npc>b.npc?1:a.ord-b.ord).slice(0,200).map(({body,find,...r})=>r)); },
   async scriptFrom(id){ return clone(demo.scr().filter(r=>(r.links||[]).includes(id)).slice(0,50).map(({body,find,...r})=>r)); },
@@ -314,13 +314,18 @@ function inlineAlts(h, mode){ let out='', i=0;
 const PRON = {pc:null, npc:null};
 const pronNow = (w='npc') => { if(PRON[w]==null && auth){ try { PRON[w]=localStorage.getItem('domus-script-pron-'+w); } catch(e){} } return ['he','she','they'].includes(PRON[w])?PRON[w]:'both'; };
 const pronSet = (w,v) => { PRON[w]=v; if(auth){ try { localStorage.setItem('domus-script-pron-'+w,v); } catch(e){} } };
+/* 한국어 줄의 3인칭 대명사는 성별 없이 「그」로 통일: {그녀/그}·{그/그녀} → 그, 줄 안에 남은 영어 틀 {he/she} → 그, {his/her} → 그의 */
+const KO_PRON = {he:'그',him:'그',his:'그의',himself:'자신',"he's":'그는',hers:'그의 것'};
+const koPron = (a,b) => { const x=String(a).trim(), y=String(b).trim();
+  if(/[가-힣]/.test(x+y)){ const n=t=>t.replace('그녀','그'); return n(x)===n(y) ? n(x) : null; }
+  const k=KO_PRON[x.toLowerCase().replace(/&#0?39;|&#x27;|&apos;|’/g,"'")]; return k||null; };
 const THEY = {he:'they',his:'their',him:'them',himself:'themselves',"he's":"they're",hers:'theirs'};
 const pronPick = (a,b,w) => { const p=pronNow(w); if(p==='he') return a; if(p==='she') return b;
   if(p==='they'){ const t=THEY[a.toLowerCase().replace(/&#0?39;|&#x27;|&apos;|’/g,"'")]; if(t) return a[0]===a[0].toUpperCase()?t[0].toUpperCase()+t.slice(1):t; }
   return a+'/'+b; };
 const SL = h => window.sceneLinks ? sceneLinks(h) : h;
 const rich = v => { let h=SL(inlineAlts(condFill(fmt(v),1))); if(h.includes('\u2063')) h=chgHTML(h);
-  h=h.replace(/\{(\*?)([^{}:\n<>\/*]{1,40})\/([^{}:\n<>]{1,40})\}/g,(m0,s,a,b)=>`<span class="alt${s?' alt-pc':''}" title="${s?'PC · ':''}${a}/${b}">${pronPick(a,b,s?'pc':'npc')}</span>`);
+  h=h.split('\n').map(l=>{ const ko=/[가-힣]/.test(l.replace(/<[^>]*>/g,'')); return l.replace(/\{(\*?)([^{}:\n<>\/*]{1,40})\/([^{}:\n<>]{1,40})\}/g,(m0,s,a,b)=>{ const k=ko?koPron(a,b):null; return k!=null?k:`<span class="alt${s?' alt-pc':''}" title="${s?'PC · ':''}${a}/${b}">${pronPick(a,b,s?'pc':'npc')}</span>`; }); }).join('\n');
   for(let k=0;k<2;k++) h=h.replace(/\{([a-z][a-z -]{1,30}):\s*([^{}]*?)\}/g,(m0,ks,t)=>{ const cl=ks.toLowerCase().split(/\s+/).filter(Boolean); return cl.every(x=>/^[a-z][a-z-]*$/.test(x)) ? `<span class="${cl.map(x=>TXT_DECO.includes(x)?'dx-'+(x==='gray'?'grey':x):'dx-unk').join(' ')}">${t}</span>` : m0; });
   h=h.split('\n').map(l=>{ let m=l.match(RES_TAIL); if(m && m.index>0) return l.slice(0,m.index)+resBadges(m[1]);
     m=l.match(/\s*\(((?:\s*[+-]{1,3}\s*[A-Za-z][\w'’ .]*?)+)\)\s*$/); if(m && m.index>0) return l.slice(0,m.index)+m[1].trim().split(/\s+(?=[+-])/).map(x=>resBadges(x.replace(/^([+-]+)/,'$1 '))).join('');
@@ -410,7 +415,7 @@ const UI_TEXT = [
   ['script','no Q&A yet'],['script','{n} linked'],['script','Q&A · {n} entries'],['script','npc Q&A · {n} data sets'],['script','RCS Q&A EXPLORER'],['script','RCS Q&A EXPLORER — SEARCH'],
   ['script','Q&A LIBRARY · VOL DOM002'],['script','One data set per NPC. Each member is one question with its follow-ups.'],['script','END OF QUESTION {id}'],
   ['script','filter'],['script','FILTER'],['script','SEARCH IN'],['script','titles and text'],['script','titles only'],['script','any of them'],['script','all of them'],['script','reset'],['script','close'],
-  ['script','(no line here)'],['script','added in {v}'],['script','edited in {v}'],['script','rewritten in {v}'],['script','punctuation changed in {v}'],['script','a line was removed here in {v}'],['script','click to see the earlier text'],['script','click to compare with the English'],['script','English changed in {v} · click to see'],['script','title changed in {v}'],['script','before: {x}'],['script','dark / light'],['script','English now'],['script','before'],['script','before {v}'],['script','changed in {v}'],['script','earlier versions ({n})'],['script','new {v}'],['script','removed from the game in {v}'],['script','removed {v}'],['script','shared text'],['script','updated {v}'],['script','{n} scene(s) removed in {v}'],['script','now'],['script','removed'],['script','by'],['script','you'],['script','npc'],['script','changes'],['script','PLACE'],['script','all'],['script','appears'],['script','mentioned'],['script','latest'],['script','hide'],
+  ['script','(no line here)'],['script','encounter'],['script','chase'],['script','ending'],['script','this scene again'],['script','back to where you were'],['script','depends on the situation'],['script','added in {v}'],['script','edited in {v}'],['script','rewritten in {v}'],['script','punctuation changed in {v}'],['script','a line was removed here in {v}'],['script','click to see the earlier text'],['script','click to compare with the English'],['script','English changed in {v} · click to see'],['script','title changed in {v}'],['script','before: {x}'],['script','dark / light'],['script','English now'],['script','before'],['script','before {v}'],['script','changed in {v}'],['script','earlier versions ({n})'],['script','new {v}'],['script','removed from the game in {v}'],['script','removed {v}'],['script','shared text'],['script','updated {v}'],['script','{n} scene(s) removed in {v}'],['script','now'],['script','removed'],['script','by'],['script','you'],['script','npc'],['script','changes'],['script','PLACE'],['script','all'],['script','appears'],['script','mentioned'],['script','latest'],['script','hide'],
   ['script','ACCESS RESTRICTED'],['script','show NPCs'],['script','SHOW NPCS'],['script','show all']
 ];
 /* 한국어 기본값 (화면 글자에서 고치면 그 값이 우선) */
@@ -1399,6 +1404,14 @@ const optChg = (e, sid, o) => { if(!chgOn() || o.k!=='c') return null; const raw
   if(!isOptLine(x.o) || !ot) return {cls:' vc-opt', tip:TT('added in {v}',{v:x.v},1)};
   const wd=LANG==='en'?wDiff(ot, String(LGet(raw.text,'en'))):null;
   return {cls:' vc-opt-ed', tip:TT('edited in {v}',{v:x.v},1)+' · '+TT('before: {x}',{x:ot},1), text:wd?wd.n:null}; };
+/* 이 선택지 뒤(그 장면부터 이어지는 장면들)에 바뀐 곳이 있으면 선택지 칸을 연노랑으로 */
+const pathChg = (e, to) => { if(!chgOn() || !to) return false; if(to[0]==='@'){ const r=(SCR.idx||[]).find(x=>x.id===to.slice(1)); return !!(r && ((r.upd&&verShown(r.upd))||(r.since&&verShown(r.since)))); } if(to[0]==='!') return false;
+  const row=SCR.full[e._id]; if(!row) return false; const sc=row.body?.scenes||[], hd=row.head||{};
+  const ch=new Set((Array.isArray(hd.hist)?hd.hist:[]).filter(x=>verShown(x.v) && x.s!=='title' && x.s!=='*').map(x=>String(x.s)));
+  if(!ch.size) return false; const seen=new Set(), st=[String(to)];
+  while(st.length){ const id=st.pop(); if(seen.has(id)) continue; seen.add(id); if(ch.has(id)) return true; const c=sc.find(x=>String(x.id)===id); if(!c) continue;
+    [...(c.choices||[]), ...(c.outs||[])].forEach(o=>{ if(o.to && !/^[@!]/.test(o.to)) st.push(String(o.to)); }); if(c.next && !/^[@!]/.test(c.next)) st.push(String(c.next)); }
+  return false; };
 /* 제목이 바뀌면 제목에 형광펜, 누르면 이전 제목 */
 const titleChg = (e, html) => { if(!chgOn() || !e?._id) return html; const th=chgHist(SCR.full[e._id]?.head,'title').filter(x=>verShown(x.v)); if(!th.length) return html; const x=th[th.length-1];
   return `<mark class="vc" tabindex="0" title="${esc(TT('title changed in {v}',{v:x.v},1)+' · '+T('click to see the earlier text'))}">${html}</mark><span class="vc-old" hidden><span class="vc-e"><span class="vc-v">${esc(TT('before {v}',{v:x.v},1))}</span><span class="vc-t">${esc(x.o)}</span></span></span>`; };
@@ -1503,7 +1516,7 @@ function playItems(e){
   const st=PLAY[e._id]||(PLAY[e._id]={path:[sc[0].id], seen:{}});
   if(st.path[st.path.length-1]==='#end') return {sc, cur:{id:'#end'}, text:'', back:true, first:false, opts:[], next:null, end:true};
   let cur=sc.find(x=>x.id===st.path[st.path.length-1]); if(!cur){ st.path=[sc[0].id]; cur=sc[0]; }
-  const end=sceneEnd(cur), it={sc, cur, text:repeatScenes(cur.text||'', sc, cur.id), back:st.path.length>1, first:st.path.length===1, opts:[], next:null, end:false};
+  const end=sceneEnd(cur), it={kinds:row.head?.kinds, sc, cur, text:repeatScenes(cur.text||'', sc, cur.id), back:st.path.length>1, first:st.path.length===1, opts:[], next:null, end:false};
   const opt = (k,i,o) => ({k, i, text:o.text||'', cond:o.cond||[], res:o.res||[], to:o.to||'', toName:o.toName||'', seen:!!st.seen[cur.id+':'+k+i]});
   if(end==='pick'||end==='all'){ (cur.choices||[]).forEach((o,i)=>it.opts.push(opt('c',i,o))); if(end==='all' && cur.next) it.next={to:cur.next, ready:it.opts.every(o=>o.seen)}; }
   else if(end==='cond') (cur.outs||[]).forEach((o,i)=>it.opts.push(opt('o',i,o)));
@@ -1511,7 +1524,13 @@ function playItems(e){
   else it.end=true;
   return it;
 }
-const toLabel = (it, to, name) => !to ? '' : to[0]==='!' ? '→ '+(name||'') : to[0]==='@' ? '→ '+(name||T('another script')) : (()=>{ const j=it.sc.findIndex(x=>x.id===to); return j<0 ? '' : '→ '+(it.sc[j].title||TT('scene {n}',{n:pad(j+1)},1)); })();
+/* 이어지는 곳 종류 (변환기 Kinds: 2=encounter, 5=chase, 7=ending) */
+const kindMap = v => { const m={}; String(v||'').split(/\s*,\s*/).forEach(x=>{ const p=x.split('='); if(p[1]) m[p[0].trim()]=p[1].trim(); }); return m; };
+const kindOf = (it, to, name) => { if(!to) return ''; if(to[0]==='@'){ const r=to==='@'?(name?(SCR.idx||[]).find(x=>low(L(x.title,'en'))===low(name)):null):(SCR.idx||[]).find(x=>x.id===to.slice(1)); return r?kindMap(r.kinds)['1']||'':''; } if(to[0]==='!') return ''; return kindMap(it.kinds)[to]||''; };
+const kindTag = (it, to, name) => { const k=kindOf(it,to,name); return k?` <span class="pl-kind" data-k="${k}">${esc(T(k))}</span>`:''; };
+/* 게임 코드 변수로 정해지는 곳: 이름 대신 뜻 */
+const dynName = n => { n=String(n||'').trim(); if(!/[$`"+]|^_|\[/.test(n)) return n; if(n==='$passage') return T('this scene again'); return /exit|return|last|prev|leave|avery_passage|safePassage|dest/i.test(n)?T('back to where you were'):T('depends on the situation'); };
+const toLabel = (it, to, name) => !to ? '' : to[0]==='!' ? '→ '+dynName(name||to.slice(1)) : to[0]==='@' ? '→ '+(name||T('another script')) : (()=>{ const j=it.sc.findIndex(x=>x.id===to); return j<0 ? '' : '→ '+(it.sc[j].title||TT('scene {n}',{n:pad(j+1)},1)); })();
 function playAct(K, act, i){
   const row=SCR.full[K]; if(!row) return; const it=playItems({_id:K}); if(it.loading||it.empty) return; const st=PLAY[K];
   const go = (to, name) => { if(!to) return; if(to[0]==='!'){ st.path.push('#end'); return; } if(to==='@'){ findTitle(name).then(id=>id?goScript(id):toast(T('not written yet'))); return; } if(to[0]==='@'){ goScript(to.slice(1)); return; } if(it.sc.some(x=>x.id===to)) st.path.push(to); };
@@ -1556,8 +1575,8 @@ function playDoc(e, pre){
   if(it.back) h+=`<button class="pl-back" data-pl="${K}|b">${esc(T('← previous choice'))}</button>`;
   const txt=koFill(e, it.cur.id, it.text), sg=sceneChg(e, it.cur.id, txt), body=blocksHTML(markChanged(txt, SCR.full[e._id]?.head, it.cur.id, chgEn(e, it.cur.id)), pre);
   h+=sg?`<div class="vc-wrap">${sg.bar}${body}${sg.list}</div>`:body;
-  if(it.opts.length) h+=`<div class="pl-opts">${it.opts.map((o,j)=>{ const oc=optChg(e, it.cur.id, o); return `<button class="pl-opt${o.seen?' seen':''}${oc?oc.cls:''}" data-pl="${K}|${o.k}|${o.i}"${oc?` title="${esc(oc.tip)}"`:''}><span class="pl-n">(${j+1})</span><span class="pl-b">${o.cond.length?`<span class="pl-cs">${o.cond.map(c=>`<span class="pl-cond">[${esc(condTxt(c))}]</span>`).join(' ')}</span>`:''}<span class="pl-t">${o.k==='o'?esc(T('IF')):rich(oc&&oc.text?oc.text:o.text)}</span>${o.res.map(r=>`<span class="rs" data-s="${esc(String(r.s||'+')[0])}">${esc(resTxt(r))}</span>`).join('')}</span><span class="pl-to">${esc(toLabel(it,o.to,o.toName))}</span></button>`; }).join('')}</div>`;
-  if(it.next) h+=`<button class="pl-next" data-pl="${K}|n"${it.next.ready?'':' disabled'}>${esc(T(it.next.ready?'continue':'see every choice to continue'))} ${esc(toLabel(it,it.next.to,it.next.toName)||'→')}</button>`;
+  if(it.opts.length) h+=`<div class="pl-opts">${it.opts.map((o,j)=>{ const oc=optChg(e, it.cur.id, o), pc=!oc && pathChg(e, o.to); return `<button class="pl-opt${o.seen?' seen':''}${oc?oc.cls:''}${pc?' vc-path':''}" data-pl="${K}|${o.k}|${o.i}"${oc?` title="${esc(oc.tip)}"`:''}><span class="pl-n">(${j+1})</span><span class="pl-b">${o.cond.length?`<span class="pl-cs">${o.cond.map(c=>`<span class="pl-cond">[${esc(condTxt(c))}]</span>`).join(' ')}</span>`:''}<span class="pl-t">${o.k==='o'?esc(T('IF')):rich(oc&&oc.text?oc.text:o.text)}</span>${o.res.map(r=>`<span class="rs" data-s="${esc(String(r.s||'+')[0])}">${esc(resTxt(r))}</span>`).join('')}</span><span class="pl-to">${esc(toLabel(it,o.to,o.toName))}${kindTag(it,o.to,o.toName)}</span></button>`; }).join('')}</div>`;
+  if(it.next) h+=`<button class="pl-next${pathChg(e,it.next.to)?' vc-path':''}" data-pl="${K}|n"${it.next.ready?'':' disabled'}>${esc(T(it.next.ready?'continue':'see every choice to continue'))} ${esc(toLabel(it,it.next.to,it.next.toName)||'→')}${kindTag(it,it.next.to,it.next.toName)}</button>`;
   if(it.end) h+=`<div class="pl-end">${esc(T('END'))}</div>`;
   if(it.first) h+=docChg(e);
   return `<div class="pl" data-plk="${K}">${h}</div>`;
