@@ -512,7 +512,8 @@ function cond(e){ e=String(e||'').trim().replace(/\)(or|and)\(/g,') $1 (').repla
   const groups=[[]], seps=[]; parts.forEach(([t,sp])=>{ groups[groups.length-1].push(atom(t)); if(sp===' or '||sp==='||'){ groups.push([]); seps.push(' 또는 '); } });
   return groups.map(g=>{ let h=hourMerge(g).filter(Boolean); if(h.length>1) h=h.filter(x=>x!=='항상'); return h.join(', '); }).join(' 또는 ').replace(/\s+/g,' '); }
 const CACHE = new Map();
-window.condK = code => { code=String(code||''); { const al=window.COND_ALIAS, k=code.trim(); if(al && al[k]) code=al[k]; } /* 게임에서 변수 이름만 바뀐 조건은 옛 조건의 풀이를 씀 (cond-alias.js, 업데이트 도구가 만듦) */ if(CACHE.has(code)) return CACHE.get(code); const code0=code; code=code.replace(/\/\*[\s\S]*?\*\//g,' ').trim(); let r; try { r=cond(code); } catch(e){ r=code; } CACHE.set(code0,r); return r; };
+window.condK = code => { code=String(code||''); { const ov=window.condOvr&&window.condOvr(code.trim()); if(ov) return ov; } /* 콘솔 TERMS 탭에서 고친 풀이가 먼저 */ return window.condK0(code); };
+window.condK0 = code => { code=String(code||''); { const al=window.COND_ALIAS, k=code.trim(); if(al && al[k]) code=al[k]; } /* 게임에서 변수 이름만 바뀐 조건은 옛 조건의 풀이를 씀 (cond-alias.js, 업데이트 도구가 만듦) */ if(CACHE.has(code)) return CACHE.get(code); const code0=code; code=code.replace(/\/\*[\s\S]*?\*\//g,' ').trim(); let r; try { r=cond(code); } catch(e){ r=code; } CACHE.set(code0,r); return r; };
 /* 글 안의 ⟦코드⟧를 풀어 씀 (보여 줄 때만) */
 const unesc = c => c.replace(/&quot;/g,'"').replace(/&#0?39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
 const escH = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');

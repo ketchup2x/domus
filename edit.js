@@ -1095,6 +1095,7 @@ pages.write = async (id, sub) => {
   if(id==='npc') return writeNpcs();
   if(id==='set'){ history.replaceState(null,'','#write/s'); return writeTable(); } /* 보기 설정은 스크립트 페이지 [settings]에서 (보면서 고침) */
   if(id==='qa') return writeQaTab();
+  if(id==='terms') return writeTerms();
   if(id==='s'||id==='console'||id===undefined||id==='') return writeTable();
   /* NPC 정보 수정은 콘솔 NPC 탭에서 (따로 있던 NPC 수정 화면 대신) */
   const toNpcTab = k => { if(!NW) nwStart(); const n=npcsRaw()[k], key=n&&(n.id||('r'+k)); if(key && NW.list.some(x=>x._k===key)){ NW.cur=key; NW.open.add(key); } history.replaceState(null,'','#write/npc'); return writeNpcs(); };
@@ -1559,8 +1560,8 @@ const nwFieldChg = (n, f) => { const b=nwBase(n._k); return !b || !nwSame(n[f],b
 const nwOrderChg = () => NW.list.filter(n=>!NW.del.has(n._k)).map(n=>n._k).join('|') !== NW.base.map(b=>b._k).join('|');
 /* 콘솔 수정 화면(스크립트·Q&A)에서 저장 안 한 변경 */
 const wwDirty = () => !!(writeWork && writeWork.row && writeWork.saved!=null && JSON.stringify(writeWork.row)!==writeWork.saved);
-function conDirty(){ return wwDirty() || (!!SETD && SETD.dirty && location.hash==='#write/set') || (!!NW && (NW.del.size>0 || nwOrderChg() || NW.list.some(nwChanged))) || $$('.cx-detail [data-si], .cx-detail [data-qi], .cx-detail [data-qh]').some(x=>x.value!==x.defaultValue); }
-function conDrop(){ NW=null; SETD=null; if(writeWork && writeWork.row) writeWork=null; }
+function conDirty(){ return tmDirty() || wwDirty() || (!!SETD && SETD.dirty && location.hash==='#write/set') || (!!NW && (NW.del.size>0 || nwOrderChg() || NW.list.some(nwChanged))) || $$('.cx-detail [data-si], .cx-detail [data-qi], .cx-detail [data-qh]').some(x=>x.value!==x.defaultValue); }
+function conDrop(){ TM.ui={}; TM.ck={}; NW=null; SETD=null; if(writeWork && writeWork.row) writeWork=null; }
 const nwStart = () => { const l=clone(npcsRaw()).map((n,i)=>({...n, _k:n.id||('r'+i)})); NW={list:l, base:clone(l), del:new Set(), sel:new Set(), open:new Set(), cur:l[0]?._k||null}; };
 const conView = () => `<span class="cx-views" role="group" aria-label="보기">${[['a','A'],['b','B'],['c','C']].map(([v,t])=>`<button type="button" data-cv="${v}" aria-pressed="${v===CV}" title="${({a:'창',b:'목록 + 상세',c:'시트'})[v]}">${t}</button>`).join('')}</span>`;
 async function writeNpcs(){
@@ -1700,7 +1701,7 @@ async function writeQaTab(){
 /* 콘솔 머리: 제목줄 · 탭 · 보기 고르기 · 올리기 (세 보기 모두 같은 마크업, 모양은 .cx-a/.cx-b/.cx-c) */
 const conHead = (t, info, state) => { const K=scriptSel>=0&&npcsRaw()[scriptSel]?scriptSel:0;
   return `<div class="cx-bar"><span>RCS CONSOLE</span><span>${info}</span><span>${state}</span></div>
-  <div class="cx-tabs">${[['s','SCRIPTS','#write/s'],['q','Q&amp;A','#write/qa'],['n','NPC','#write/npc']].map(([x,lab,h])=>`<a class="cx-tab${x===t?' on':''}" href="${h}" data-mgo>${lab}</a>`).join('')}<span class="cx-sp"></span>${conView()}<a class="cx-tab cx-up${t==='up'?' on':''}" href="#write/bulk" data-mgo>+ upload</a></div>`; };
+  <div class="cx-tabs">${[['s','SCRIPTS','#write/s'],['q','Q&amp;A','#write/qa'],['n','NPC','#write/npc'],['t','TERMS','#write/terms']].map(([x,lab,h])=>`<a class="cx-tab${x===t?' on':''}" href="${h}" data-mgo>${lab}</a>`).join('')}<span class="cx-sp"></span>${conView()}<a class="cx-tab cx-up${t==='up'?' on':''}" href="#write/bulk" data-mgo>+ upload</a></div>`; };
 document.addEventListener('click', e=>{ const v=e.target.closest?.('.cx-tabs [data-cv]'); if(v){ CV=v.dataset.cv; try { localStorage.setItem('domus-console-view',CV); } catch(x){} const y=window.scrollY; Promise.resolve(route(true)).then(()=>window.scrollTo(0,y)); return; }
   if(e.target.closest?.('.cx-tabs [data-act=edit-script]')) editScriptSettings(); });
 function conHeadBind(f, redraw){
@@ -2091,3 +2092,74 @@ function editPages(p){ editRecord(p); }
 /* 관리자에게만 화면 오류를 알림 (공개 사이트에서 원인 찾기용) */
 window.addEventListener("error", e=>{ try { if(isAdmin()) toast("오류: "+(e.message||"")); } catch(x){} });
 window.addEventListener("unhandledrejection", e=>{ try { if(isAdmin()) toast("오류: "+((e.reason&&e.reason.message)||e.reason||"")); } catch(x){} });
+
+/* ===== 콘솔 TERMS 탭: 스크립트 용어와 조건 풀이 (화면 꾸밈이 아니라 값) =====
+   용어 → S.design.ui[영어]={en,ko} (화면 글자와 같은 자리, T()가 읽음)
+   조건 풀이 → S.condKo[조건 코드]='풀이' (cond.js condK가 먼저 봄, 비우면 원래 풀이) */
+const TM = {sec:'t', q:'', f:'', pg:0, per:50, ui:{}, ck:{}, ex:null};
+const tmDirty = () => Object.keys(TM.ui).length>0 || Object.keys(TM.ck).length>0;
+let TM_LIST = null;
+const tmLoadList = () => TM_LIST || (TM_LIST = new Promise(ok=>{ if(window.COND_LIST) return ok();
+  const v=(document.querySelector('script[src*="cond.js"]')?.src.match(/\?v=[^&]+/)||[''])[0];
+  const el=document.createElement('script'); el.src='cond-list.js'+v; el.onload=ok; el.onerror=()=>{ console.warn('load fail cond-list.js'); ok(); }; document.head.appendChild(el); }));
+/* 풀이에 변수 이름·코드가 남아 있으면 '풀이 못 함' */
+const tmRaw = t => /\$[A-Za-z_]|(?<![\w-])[a-z_]\w*\(|\b(?:gte|lte|gt|lt|isnot|neq|eq)\b|\[_|\bV\./.test(String(t||''));
+const tmFootHTML = () => { const n=Object.keys(TM.ui).length+Object.keys(TM.ck).length;
+  return n?`<span class="cs-sel">${n}개 고침</span><button type="button" class="btn" data-tmsave>저장</button><button type="button" class="lk" data-tmundo>되돌리기</button><span class="wr-msg" role="status"></span>`
+    :'<span class="cx-state">고친 값은 저장 한 번으로 모두 반영됩니다.</span><span class="wr-msg" role="status"></span>'; };
+async function writeTerms(){
+  const sec=TM.sec, ui=(S.design&&S.design.ui)||{};
+  const tabs=`<span class="tm-sec" role="group" aria-label="종류">${[['t','스크립트 용어'],['c','조건 풀이']].map(([k,t])=>`<button type="button" class="lk${k===sec?' on':''}" data-tmsec="${k}" aria-pressed="${k===sec}">${t}</button>`).join('')}</span>`;
+  const page = (head, body, info, bar, pager) => mount('script','wr-page', `${header('script')}<main class="mainw">
+    <div class="crumb"><span><a href="#script" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}CONSOLE\\TERMS\\</span></div>
+    <div class="cx cx-${CV}">${conHead('t', info, '')}<div class="cx-pad">${bar}</div>
+      <div class="cx-tablewrap"><table class="cx-t tm-t">${head}${body}</table></div>${pager?`<div class="cx-pad">${pager}</div>`:''}<div class="cx-foot">${tmFootHTML()}</div></div></main>`);
+  let f;
+  if(sec==='t'){
+    const base=(en,l)=>{ const o=ui[en]||{}; return l==='en'?(o.en||''):(o.ko!=null?o.ko:(UI_KO[en]||'')); };
+    const cur=(en,l)=>{ const d=TM.ui[en]; return d&&d[l]!=null?d[l]:base(en,l); };
+    const q=TM.q.trim().toLowerCase(), hit=en=>!q||[en,cur(en,'en'),cur(en,'ko')].some(v=>String(v).toLowerCase().includes(q));
+    const body=TERM_GROUPS.map(([g,l])=>{ const rows=l.filter(hit); return rows.length?`<tr class="tm-g"><th colspan="3">${esc(g)}</th></tr>`+rows.map(en=>`<tr class="${TM.ui[en]?'sel':''}"><td class="tm-k">${esc(en)}</td><td><input type="text" class="tm-in" data-tmu="${esc(en)}" data-l="en" value="${esc(cur(en,'en'))}" placeholder="${esc(en)}" aria-label="영어"></td><td><input type="text" class="tm-in" data-tmu="${esc(en)}" data-l="ko" value="${esc(cur(en,'ko'))}" placeholder="(비우면 영어)" aria-label="한국어"></td></tr>`).join(''):''; }).join('');
+    const bar=`<div class="ct-bar">${tabs}<input type="search" class="b-in" data-tmq value="${esc(TM.q)}" placeholder="용어 검색" aria-label="검색"></div>`;
+    f=page(`<tr><th>기본</th><th>ENGLISH</th><th>한국어</th></tr>`, body||'<tr><td colspan="3" class="mute">해당하는 용어가 없습니다.</td></tr>', 'TERMS', bar, '');
+    $$('[data-tmu]',f).forEach(x=>x.oninput=()=>{ const en=x.dataset.tmu, d={...(TM.ui[en]||{})}; d[x.dataset.l]=x.value.trim();
+      if(['en','ko'].every(l=>d[l]==null||d[l]===base(en,l))) delete TM.ui[en]; else TM.ui[en]=d;
+      x.closest('tr').classList.toggle('sel',!!TM.ui[en]); tmFoot(f); });
+  } else {
+    if(!window.COND_LIST){ page('', '<tr><td class="mute">불러오는 중…</td></tr>', 'TERMS', `<div class="ct-bar">${tabs}</div>`, '');
+      await Promise.all([tmLoadList(), window.condLoad?condLoad():0]); if(location.hash!=='#write/terms'||TM.sec!=='c') return; }
+    const L0=window.COND_LIST||[], ov=S.condKo||{}, k0=c=>{ try { return condK0(c); } catch(e){ return c; } };
+    if((TM.q.trim()||TM.f) && !TM.ex){ TM.ex=new Map(); L0.forEach(([c])=>TM.ex.set(c,k0(c))); }
+    const ex=c=>TM.ex?TM.ex.get(c):k0(c), now=c=>TM.ck[c]!=null?TM.ck[c]:(ov[c]||'');
+    const q=TM.q.trim().toLowerCase();
+    let all=L0; if(TM.f==='raw') all=all.filter(([c])=>!now(c)&&tmRaw(ex(c))); else if(TM.f==='mine') all=all.filter(([c])=>now(c));
+    if(q) all=all.filter(([c])=>c.toLowerCase().includes(q)||String(ex(c)).toLowerCase().includes(q)||now(c).toLowerCase().includes(q));
+    const pn=Math.max(1,Math.ceil(all.length/TM.per)); TM.pg=Math.min(Math.max(0,TM.pg),pn-1);
+    const view=all.slice(TM.pg*TM.per,(TM.pg+1)*TM.per);
+    const body=view.map(([c,n])=>{ const e=ex(c); return `<tr class="${TM.ck[c]!=null?'sel':''}"><td class="cx-n">${n}</td><td><code class="tm-code">${esc(c)}</code></td><td class="tm-ex${tmRaw(e)?' tm-raw':''}">${esc(e)}</td><td class="tm-ed"><textarea class="tm-in" rows="1" data-tmc="${esc(c)}" placeholder="(비우면 지금 풀이)" aria-label="고친 풀이">${esc(now(c))}</textarea></td></tr>`; }).join('');
+    const sel=`<select data-tmf aria-label="보기">${[['','전체'],['raw','풀이 못 한 것'],['mine','고친 것']].map(([v,t])=>`<option value="${v}" ${v===TM.f?'selected':''}>${t}</option>`).join('')}</select>`;
+    const bar=`<div class="ct-bar">${tabs}<input type="search" class="b-in" data-tmq value="${esc(TM.q)}" placeholder="조건·풀이 검색" aria-label="검색">${sel}<span class="mute">${all.length}개</span></div>`;
+    const pager=pn>1?`<div class="ct-pg"><button type="button" class="lk" data-tmpg="-1" ${TM.pg?'':'disabled'}>‹ 이전</button><span>${TM.pg+1} / ${pn}</span><button type="button" class="lk" data-tmpg="1" ${TM.pg<pn-1?'':'disabled'}>다음 ›</button></div>`:'';
+    f=page(`<tr><th class="cx-n" title="스크립트에 나온 횟수">#</th><th>CONDITION</th><th>지금 풀이</th><th>고친 풀이</th></tr>`, body||'<tr><td colspan="4" class="mute">해당하는 조건이 없습니다.</td></tr>', `TERMS · ${L0.length} conditions`, bar, pager);
+    $$('[data-tmc]',f).forEach(x=>{ const fit=()=>{ x.style.height='auto'; x.style.height=x.scrollHeight+'px'; }; fit();
+      x.oninput=()=>{ fit(); const c=x.dataset.tmc, v=x.value.trim(); if(v===(ov[c]||'')) delete TM.ck[c]; else TM.ck[c]=v; x.closest('tr').classList.toggle('sel',TM.ck[c]!=null); tmFoot(f); }; });
+    $('[data-tmf]',f).onchange=e=>{ TM.f=e.target.value; TM.pg=0; writeTerms(); };
+    $$('[data-tmpg]',f).forEach(b=>b.onclick=()=>{ TM.pg+=+b.dataset.tmpg; writeTerms().then(()=>window.scrollTo(0,0)); });
+  }
+  conHeadBind(f);
+  $('[data-wback]',f).onclick=e=>{ e.preventDefault(); if(tmDirty() && !confirm('저장하지 않은 내용이 있습니다. 버릴까요?')) return; TM.ui={}; TM.ck={}; location.hash='#script'; };
+  $$('[data-tmsec]',f).forEach(b=>b.onclick=()=>{ if(TM.sec===b.dataset.tmsec) return; TM.sec=b.dataset.tmsec; TM.q=''; TM.pg=0; writeTerms(); });
+  let qT; $('[data-tmq]',f)?.addEventListener('input',e=>{ clearTimeout(qT); const v=e.target.value; qT=setTimeout(()=>{ TM.q=v; TM.pg=0; writeTerms().then(()=>{ const x=$('[data-tmq]'); if(x){ x.focus(); x.setSelectionRange(x.value.length,x.value.length); } }); },300); });
+  tmBind(f);
+}
+/* 저장 줄만 다시 그림 (입력 중 포커스 유지) */
+function tmFoot(f){ const ft=$('.cx-foot',f); if(!ft) return; ft.innerHTML=tmFootHTML(); tmBind(f); }
+function tmBind(f){
+  const sv=$('[data-tmsave]',f); if(sv) sv.onclick=async()=>{ sv.disabled=true;
+    const ui0=clone(S.design?.ui||{}), ck0=clone(S.condKo||{});
+    S.design=S.design||{}; S.design.ui=S.design.ui||{}; Object.entries(TM.ui).forEach(([en,d])=>{ const o={...(S.design.ui[en]||{}), ...d}; if(o.en==='') delete o.en; /* 영어 칸을 비우면 기본 영어 */ if(Object.keys(o).length) S.design.ui[en]=o; else delete S.design.ui[en]; });
+    S.condKo=S.condKo||{}; Object.entries(TM.ck).forEach(([c,v])=>{ if(v) S.condKo[c]=v; else delete S.condKo[c]; });
+    try { await saveSettings(); TM.ui={}; TM.ck={}; TM.ex=null; await writeTerms(); toast('저장했습니다.'); }
+    catch(e){ S.design.ui=ui0; S.condKo=ck0; sv.disabled=false; writeMsg(f,'저장하지 못했습니다: '+(e.message||e)); } };
+  const un=$('[data-tmundo]',f); if(un) un.onclick=()=>{ TM.ui={}; TM.ck={}; writeTerms(); };
+}

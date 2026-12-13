@@ -903,3 +903,15 @@ a.wr-lt:hover{text-decoration:underline}
 .pl-opt.vc-path,.pl-next.vc-path{background:color-mix(in srgb,var(--hl) 55%,transparent)}
 .pl-kind{display:inline-block;margin-left:6px;padding:0 4px;border:1px solid currentColor;font-size:.82em;letter-spacing:.04em;line-height:1.45;color:var(--accent);vertical-align:1px}
 .pl-kind[data-k="chase"]{color:#8a5a00}.pl-kind[data-k="ending"]{color:var(--ink)}
+/* 콘솔 TERMS 탭 */
+.tm-sec{display:inline-flex;gap:12px;margin-right:6px}
+.tm-sec .lk.on{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.tm-t tr.tm-g th{padding-top:16px;color:var(--ink);border-bottom:1px solid var(--line);font-size:12px;letter-spacing:.04em}
+.tm-t td.tm-k{color:var(--muted);white-space:nowrap;width:1%}
+.tm-in{width:100%;box-sizing:border-box;font:inherit;border:none;border-bottom:1px solid var(--line);background:transparent;padding:4px 2px;resize:vertical;min-width:12em}
+.tm-in:focus{outline:none;border-bottom-color:var(--ink)}
+.tm-t tr.sel td{background:var(--hl,#FFF4C2)}
+.tm-code{font-size:11px;word-break:break-all;color:var(--muted)}
+.tm-t td{vertical-align:top}
+.tm-t td.tm-ex{width:30%}.tm-t td.tm-ed{width:30%}
+.tm-t td.tm-raw{color:#a33}

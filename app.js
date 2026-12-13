@@ -418,8 +418,19 @@ const UI_TEXT = [
   ['script','(no line here)'],['script','encounter'],['script','chase'],['script','ending'],['script','this scene again'],['script','back to where you were'],['script','depends on the situation'],['script','added in {v}'],['script','edited in {v}'],['script','rewritten in {v}'],['script','punctuation changed in {v}'],['script','a line was removed here in {v}'],['script','click to see the earlier text'],['script','click to compare with the English'],['script','English changed in {v} · click to see'],['script','title changed in {v}'],['script','before: {x}'],['script','dark / light'],['script','English now'],['script','before'],['script','before {v}'],['script','changed in {v}'],['script','earlier versions ({n})'],['script','new {v}'],['script','removed from the game in {v}'],['script','removed {v}'],['script','shared text'],['script','updated {v}'],['script','{n} scene(s) removed in {v}'],['script','now'],['script','removed'],['script','by'],['script','you'],['script','npc'],['script','changes'],['script','PLACE'],['script','all'],['script','appears'],['script','mentioned'],['script','latest'],['script','hide'],
   ['script','ACCESS RESTRICTED'],['script','show NPCs'],['script','SHOW NPCS'],['script','show all']
 ];
+/* 스크립트 용어: 화면 꾸밈이 아니라 값이라 콘솔 TERMS 탭에서 고침 (페이지 디자인 화면 글자에는 안 나옴) */
+const TERM_GROUPS = [
+  ['흐름', ['← previous choice','continue','see every choice to continue','END','IF','otherwise','one at random','scene {n}','another script','not written yet','plays here, then comes back','(no line here)','shared text']],
+  ['선택지가 이어지는 곳', ['encounter','chase','ending','this scene again','back to where you were','depends on the situation']],
+  ['바뀐 곳 표시', ['added in {v}','edited in {v}','rewritten in {v}','punctuation changed in {v}','a line was removed here in {v}','title changed in {v}','English changed in {v} · click to see','{n} scene(s) removed in {v}','removed from the game in {v}','new {v}','updated {v}','changed in {v}','removed {v}','before {v}','before: {x}','before','English now','click to see the earlier text','click to compare with the English']]];
+{ const k=new Set(TERM_GROUPS.flatMap(g=>g[1])); UI_TEXT.forEach(x=>{ if(k.has(x[1])) x[0]='terms'; }); }
+/* 콘솔 TERMS 탭에서 고친 조건 풀이 (cond.js condK가 먼저 봄) */
+window.condOvr = c => { const o=S.condKo&&S.condKo[c]; return o||''; };
 /* 한국어 기본값 (화면 글자에서 고치면 그 값이 우선) */
-const UI_KO = {'filter':'필터','FILTER':'필터','SEARCH IN':'검색 범위','titles and text':'제목 + 본문','titles only':'제목','any of them':'하나라도 포함','all of them':'모두 포함','reset':'초기화','close':'닫기',
+const UI_KO = {'← previous choice':'← 이전 선택지','continue':'계속','see every choice to continue':'선택지를 모두 보면 이어집니다','END':'끝','IF':'조건','otherwise':'그 밖의 경우','one at random':'무작위로 하나','scene {n}':'{n}번 장면','another script':'다른 스크립트','not written yet':'아직 없음','plays here, then comes back':'여기서 보고 돌아옴','(no line here)':'(이 줄 없음)','shared text':'공통 글',
+  'encounter':'인카운터','chase':'추격','ending':'엔딩','this scene again':'이 장면 다시','back to where you were':'원래 있던 곳으로','depends on the situation':'상황에 따라 다름',
+  'added in {v}':'{v} 추가','edited in {v}':'{v} 수정','rewritten in {v}':'{v} 새로 씀','punctuation changed in {v}':'{v} 문장 부호 수정','a line was removed here in {v}':'{v} 이 자리 줄 삭제','title changed in {v}':'{v} 제목 변경','English changed in {v} · click to see':'{v} 영어 변경 · 눌러서 보기','{n} scene(s) removed in {v}':'{v} 장면 {n}개 삭제','removed from the game in {v}':'{v} 게임에서 삭제','new {v}':'{v} 신규','updated {v}':'{v} 업데이트','changed in {v}':'{v} 변경','removed {v}':'{v} 삭제','before {v}':'{v} 이전','before: {x}':'이전: {x}','before':'이전','English now':'지금 영어','click to see the earlier text':'눌러서 이전 글 보기','click to compare with the English':'눌러서 영어와 비교',
+  'filter':'필터','FILTER':'필터','SEARCH IN':'검색 범위','titles and text':'제목 + 본문','titles only':'제목','any of them':'하나라도 포함','all of them':'모두 포함','reset':'초기화','close':'닫기',
   'ACCESS RESTRICTED':'열람 권한 없음','show NPCs':'NPC 고르기','SHOW NPCS':'NPC 고르기','show all':'전체 보기'};
 const uiEdits = () => S.design?.ui || {};
 /* 영어 원문 하나를 지금 언어로 */
