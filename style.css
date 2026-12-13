@@ -882,7 +882,7 @@ a.wr-lt:hover{text-decoration:underline}
 .vc-list{margin-top:6px}
 .pl-chg{font-size:.8em;color:var(--muted);margin:14px 0 0}
 /* 오른쪽 글 칸 어둡게 */
-.tx-tg{display:inline-flex;align-items:center;gap:3px;margin-right:6px;vertical-align:middle}
+.tx-tg{display:inline-flex;align-items:center;gap:3px;height:0;margin-right:6px;vertical-align:middle;overflow:visible} /* 머리 줄 높이를 바꾸지 않음 (옆 칸과 밑줄 맞춤) */
 .tx-sw{position:relative;width:26px;height:14px;padding:0;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;cursor:pointer;box-sizing:border-box}
 .tx-sw i{position:absolute;top:2px;left:2px;width:8px;height:8px;border-radius:50%;background:currentColor;transition:left .15s}
 .tx-dark .tx-sw{background:color-mix(in srgb,var(--d-hdink) 22%,transparent)}
