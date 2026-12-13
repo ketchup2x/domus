@@ -27,7 +27,7 @@ const VARS = [
   ['bg','color','Background','#EBEBEA'], ['ink','color','Ink','#161616'], ['muted','color','Muted text','#5C5C5C'],
   ['line','color','Rules / lines','#C6C6C6'], ['accent','color','Accent (stamps)','#8E2A20'], ['act','color','Edit buttons','#2F55B4'], ['paper','color','Paper (main sheet)','#F4F4F1'],
   ['hl','color','Highlight (game changes)','#FFF4C2'], ['hl2','color','Highlight (changed words)','#FFD84D'], ['vtag','color','Version tag (entries)','#8a6a00'],
-  ['txd-bg','color','Text pane dark: background','#1C1C1B'], ['txd-ink','color','Text pane dark: text','#E6E4DE'], ['txd-muted','color','Text pane dark: muted','#9C9A94'],
+  ['txd-bg','color','Text pane dark: background','#1B1E24'], ['txd-ink','color','Text pane dark: text','#D9DDE4'], ['txd-muted','color','Text pane dark: muted','#8C93A0'],
   ['f-mono','font','Interface','IBM Plex Mono'], ['f-narrow','font','Headings / labels','Archivo Narrow'], ['f-type','font','Typed values','Courier Prime'],
   ['f-hand','font','Handwriting','Caveat'], ['f-form','font','Printed form','Arial'], ['f-read','font','Reading text (scripts)','IBM Plex Sans'], ['f-title','font','Title (gate)','Garamond'],
   ['fs','size','Base text size',11,'px',9,16,.5], ['scale','size','Object size (file page)',100,'%',60,100,1]
@@ -415,20 +415,20 @@ const UI_TEXT = [
   ['script','no Q&A yet'],['script','{n} linked'],['script','Q&A · {n} entries'],['script','npc Q&A · {n} data sets'],['script','RCS Q&A EXPLORER'],['script','RCS Q&A EXPLORER — SEARCH'],
   ['script','Q&A LIBRARY · VOL DOM002'],['script','One data set per NPC. Each member is one question with its follow-ups.'],['script','END OF QUESTION {id}'],
   ['script','filter'],['script','FILTER'],['script','SEARCH IN'],['script','titles and text'],['script','titles only'],['script','any of them'],['script','all of them'],['script','reset'],['script','close'],
-  ['script','(no line here)'],['script','encounter'],['script','chase'],['script','ending'],['script','this scene again'],['script','back to where you were'],['script','depends on the situation'],['script','added in {v}'],['script','edited in {v}'],['script','rewritten in {v}'],['script','punctuation changed in {v}'],['script','a line was removed here in {v}'],['script','click to see the earlier text'],['script','click to compare with the English'],['script','English changed in {v} · click to see'],['script','title changed in {v}'],['script','before: {x}'],['script','dark / light'],['script','English now'],['script','before'],['script','before {v}'],['script','changed in {v}'],['script','earlier versions ({n})'],['script','new {v}'],['script','removed from the game in {v}'],['script','removed {v}'],['script','shared text'],['script','updated {v}'],['script','{n} scene(s) removed in {v}'],['script','now'],['script','removed'],['script','by'],['script','you'],['script','npc'],['script','changes'],['script','PLACE'],['script','all'],['script','appears'],['script','mentioned'],['script','latest'],['script','hide'],
+  ['script','(no line here)'],['script','new choice'],['script','something changes further down this path'],['script','leads to an encounter'],['script','leads to a chase'],['script','leads to an ending'],['script','the game decides where this goes'],['script','encounter'],['script','chase'],['script','ending'],['script','this scene again'],['script','back to where you were'],['script','depends on the situation'],['script','added in {v}'],['script','edited in {v}'],['script','rewritten in {v}'],['script','punctuation changed in {v}'],['script','a line was removed here in {v}'],['script','click to see the earlier text'],['script','click to compare with the English'],['script','English changed in {v} · click to see'],['script','title changed in {v}'],['script','before: {x}'],['script','dark / light'],['script','English now'],['script','before'],['script','before {v}'],['script','changed in {v}'],['script','earlier versions ({n})'],['script','new {v}'],['script','removed from the game in {v}'],['script','removed {v}'],['script','shared text'],['script','updated {v}'],['script','{n} scene(s) removed in {v}'],['script','now'],['script','removed'],['script','by'],['script','you'],['script','npc'],['script','changes'],['script','PLACE'],['script','all'],['script','appears'],['script','mentioned'],['script','latest'],['script','hide'],
   ['script','ACCESS RESTRICTED'],['script','show NPCs'],['script','SHOW NPCS'],['script','show all']
 ];
 /* 스크립트 용어: 화면 꾸밈이 아니라 값이라 콘솔 TERMS 탭에서 고침 (페이지 디자인 화면 글자에는 안 나옴) */
 const TERM_GROUPS = [
   ['흐름', ['← previous choice','continue','see every choice to continue','END','IF','otherwise','one at random','scene {n}','another script','not written yet','plays here, then comes back','(no line here)','shared text']],
-  ['선택지가 이어지는 곳', ['encounter','chase','ending','this scene again','back to where you were','depends on the situation']],
+  ['선택지가 이어지는 곳', ['encounter','chase','ending','this scene again','back to where you were','depends on the situation','new choice','something changes further down this path','leads to an encounter','leads to a chase','leads to an ending','the game decides where this goes']],
   ['바뀐 곳 표시', ['added in {v}','edited in {v}','rewritten in {v}','punctuation changed in {v}','a line was removed here in {v}','title changed in {v}','English changed in {v} · click to see','{n} scene(s) removed in {v}','removed from the game in {v}','new {v}','updated {v}','changed in {v}','removed {v}','before {v}','before: {x}','before','English now','click to see the earlier text','click to compare with the English']]];
 { const k=new Set(TERM_GROUPS.flatMap(g=>g[1])); UI_TEXT.forEach(x=>{ if(k.has(x[1])) x[0]='terms'; }); }
 /* 콘솔 TERMS 탭에서 고친 조건 풀이 (cond.js condK가 먼저 봄) */
 window.condOvr = c => { const o=S.condKo&&S.condKo[c]; return o||''; };
 /* 한국어 기본값 (화면 글자에서 고치면 그 값이 우선) */
 const UI_KO = {'← previous choice':'← 이전 선택지','continue':'계속','see every choice to continue':'선택지를 모두 보면 이어집니다','END':'끝','IF':'조건','otherwise':'그 밖의 경우','one at random':'무작위로 하나','scene {n}':'{n}번 장면','another script':'다른 스크립트','not written yet':'아직 없음','plays here, then comes back':'여기서 보고 돌아옴','(no line here)':'(이 줄 없음)','shared text':'공통 글',
-  'encounter':'인카운터','chase':'추격','ending':'엔딩','this scene again':'이 장면 다시','back to where you were':'원래 있던 곳으로','depends on the situation':'상황에 따라 다름',
+  'encounter':'인카운터','chase':'추격','ending':'엔딩','this scene again':'이 장면 다시','back to where you were':'원래 있던 곳으로','depends on the situation':'상황에 따라 다름','new choice':'새 선택지','something changes further down this path':'이 길 뒤쪽에 바뀐 곳이 있음','leads to an encounter':'인카운터로 이어짐','leads to a chase':'추격으로 이어짐','leads to an ending':'엔딩으로 이어짐','the game decides where this goes':'갈 곳은 게임이 정함',
   'added in {v}':'{v} 추가','edited in {v}':'{v} 수정','rewritten in {v}':'{v} 새로 씀','punctuation changed in {v}':'{v} 문장 부호 수정','a line was removed here in {v}':'{v} 이 자리 줄 삭제','title changed in {v}':'{v} 제목 변경','English changed in {v} · click to see':'{v} 영어 변경 · 눌러서 보기','{n} scene(s) removed in {v}':'{v} 장면 {n}개 삭제','removed from the game in {v}':'{v} 게임에서 삭제','new {v}':'{v} 신규','updated {v}':'{v} 업데이트','changed in {v}':'{v} 변경','removed {v}':'{v} 삭제','before {v}':'{v} 이전','before: {x}':'이전: {x}','before':'이전','English now':'지금 영어','click to see the earlier text':'눌러서 이전 글 보기','click to compare with the English':'눌러서 영어와 비교',
   'filter':'필터','FILTER':'필터','SEARCH IN':'검색 범위','titles and text':'제목 + 본문','titles only':'제목','any of them':'하나라도 포함','all of them':'모두 포함','reset':'초기화','close':'닫기',
   'ACCESS RESTRICTED':'열람 권한 없음','show NPCs':'NPC 고르기','SHOW NPCS':'NPC 고르기','show all':'전체 보기'};
@@ -1392,8 +1392,8 @@ function markChanged(text, head, sid, enText){ if(chgMode()==='off') return text
 const KIND_T = {added:'added in {v}', edited:'edited in {v}', rewritten:'rewritten in {v}', punctuation:'punctuation changed in {v}', removed:'a line was removed here in {v}'};
 const chgHTML = h => String(h)
   .replace(/\u2063c\u2063(k|r|n)?(\w+)\|([^\u2063]*)\u2063/g,(m0,k,kind,v)=>{ const cls=k==='r'?'vc vc-r':k==='k'?'vc vc-k':(kind==='edited'||kind==='punctuation')?'vc vc-ed':'vc';
-    const tip=TT(KIND_T[kind]||'changed in {v}',{v},1)+(k==='n'?'':' · '+T(k==='k'?'click to compare with the English':'click to see the earlier text'));
-    return `<mark class="${cls}" ${k==='n'?'':'tabindex="0" '}title="${esc(tip)}">`; })
+    const tip=TT(KIND_T[kind]||'changed in {v}',{v},1);
+    return `<mark class="${cls}" ${k==='n'?'':'tabindex="0" '}data-tip="${esc(tip)}">`; })
   .replace(/\u2063\/c\u2063/g,'</mark>')
   .replace(/\u2063w\u2063/g,'<b class="vc-w">').replace(/\u2063\/w\u2063/g,'</b>').replace(/\u2063x\u2063/g,'<b class="vc-x">').replace(/\u2063\/x\u2063/g,'</b>')
   .replace(/\u2063o\u2063([\s\S]*?)\u2063\/o\u2063/g,(m0,b)=>{ const es=b.split('\u2065').map(x=>x.split('\u2064'));
@@ -1412,7 +1412,7 @@ const optKey = t => wKey(String(t||'').replace(/^>\s?/,'').replace(/\s*→.*$/,'
 const optChg = (e, sid, o) => { if(!chgOn() || o.k!=='c') return null; const raw=chgRaw(e,sid)?.choices?.[o.i]; if(!raw) return null; const en=optKey(LGet(raw.text,'en')); if(!en) return null;
   const hs=chgHist(SCR.full[e._id]?.head, sid).filter(x=>x.n && isOptLine(x.n) && verShown(x.v)); const x=hs.reverse().find(x=>optKey(x.n).startsWith(en)); if(!x) return null;
   const ot=String(x.o||'').replace(/^>\s?/,'').replace(/\s*→.*$/,'').replace(/⟦[^⟧]*⟧/g,'').trim();
-  if(!isOptLine(x.o) || !ot) return {cls:' vc-opt', tip:TT('added in {v}',{v:x.v},1)};
+  if(!isOptLine(x.o) || !ot) return {cls:' vc-opt', tip:T('new choice')+' · '+TT('added in {v}',{v:x.v},1)};
   const wd=LANG==='en'?wDiff(ot, String(LGet(raw.text,'en'))):null;
   return {cls:' vc-opt-ed', tip:TT('edited in {v}',{v:x.v},1)+' · '+TT('before: {x}',{x:ot},1), text:wd?wd.n:null}; };
 /* 이 선택지 뒤(그 장면부터 이어지는 장면들)에 바뀐 곳이 있으면 선택지 칸을 연노랑으로 */
@@ -1425,7 +1425,7 @@ const pathChg = (e, to) => { if(!chgOn() || !to) return false; if(to[0]==='@'){ 
   return false; };
 /* 제목이 바뀌면 제목에 형광펜, 누르면 이전 제목 */
 const titleChg = (e, html) => { if(!chgOn() || !e?._id) return html; const th=chgHist(SCR.full[e._id]?.head,'title').filter(x=>verShown(x.v)); if(!th.length) return html; const x=th[th.length-1];
-  return `<mark class="vc" tabindex="0" title="${esc(TT('title changed in {v}',{v:x.v},1)+' · '+T('click to see the earlier text'))}">${html}</mark><span class="vc-old" hidden><span class="vc-e"><span class="vc-v">${esc(TT('before {v}',{v:x.v},1))}</span><span class="vc-t">${esc(x.o)}</span></span></span>`; };
+  return `<mark class="vc" tabindex="0" data-tip="${esc(TT('title changed in {v}',{v:x.v},1))}">${html}</mark><span class="vc-old" hidden><span class="vc-e"><span class="vc-v">${esc(TT('before {v}',{v:x.v},1))}</span><span class="vc-t">${esc(x.o)}</span></span></span>`; };
 /* 글 맨 아래: 빠진 장면 */
 const docChg = e => { if(!chgOn()) return ''; const hd=SCR.full[e._id]?.head||{};
   const gone=chgHist(hd,'*').filter(x=>x.k==='scene-' && verShown(x.v)); if(!gone.length) return '';
@@ -1538,9 +1538,11 @@ function playItems(e){
 /* 이어지는 곳 종류 (변환기 Kinds: 2=encounter, 5=chase, 7=ending) */
 const kindMap = v => { const m={}; String(v||'').split(/\s*,\s*/).forEach(x=>{ const p=x.split('='); if(p[1]) m[p[0].trim()]=p[1].trim(); }); return m; };
 const kindOf = (it, to, name) => { if(!to) return ''; if(to[0]==='@'){ const r=to==='@'?(name?(SCR.idx||[]).find(x=>low(L(x.title,'en'))===low(name)):null):(SCR.idx||[]).find(x=>x.id===to.slice(1)); return r?kindMap(r.kinds)['1']||'':''; } if(to[0]==='!') return ''; return kindMap(it.kinds)[to]||''; };
-const kindTag = (it, to, name) => { const k=kindOf(it,to,name); return k?` <span class="pl-kind" data-k="${k}">${esc(T(k))}</span>`:''; };
+const KIND_TIP = {encounter:'leads to an encounter', chase:'leads to a chase', ending:'leads to an ending'};
+const kindTag = (it, to, name) => { const k=kindOf(it,to,name); return k?` <span class="pl-kind" data-k="${k}" data-tip="${esc(T(KIND_TIP[k]||k))}">${esc(T(k))}</span>`:''; };
 /* 게임 코드 변수로 정해지는 곳: 이름 대신 뜻 */
 const dynName = n => { n=String(n||'').trim(); if(!/[$`"+]|^_|\[/.test(n)) return n; if(n==='$passage') return T('this scene again'); return /exit|return|last|prev|leave|avery_passage|safePassage|dest/i.test(n)?T('back to where you were'):T('depends on the situation'); };
+const dynTip = (to, name) => { if(!to || to[0]!=='!') return ''; const n=String(name||to.slice(1)).trim(); return dynName(n)!==n && n!=='$passage' ? ` data-tip="${esc(T('the game decides where this goes'))}"` : ''; };
 const toLabel = (it, to, name) => !to ? '' : to[0]==='!' ? '→ '+dynName(name||to.slice(1)) : to[0]==='@' ? '→ '+(name||T('another script')) : (()=>{ const j=it.sc.findIndex(x=>x.id===to); return j<0 ? '' : '→ '+(it.sc[j].title||TT('scene {n}',{n:pad(j+1)},1)); })();
 function playAct(K, act, i){
   const row=SCR.full[K]; if(!row) return; const it=playItems({_id:K}); if(it.loading||it.empty) return; const st=PLAY[K];
@@ -1586,8 +1588,8 @@ function playDoc(e, pre){
   if(it.back) h+=`<button class="pl-back" data-pl="${K}|b">${esc(T('← previous choice'))}</button>`;
   const txt=koFill(e, it.cur.id, it.text), sg=sceneChg(e, it.cur.id, txt), body=blocksHTML(markChanged(txt, SCR.full[e._id]?.head, it.cur.id, chgEn(e, it.cur.id)), pre);
   h+=sg?`<div class="vc-wrap">${sg.bar}${body}${sg.list}</div>`:body;
-  if(it.opts.length) h+=`<div class="pl-opts">${it.opts.map((o,j)=>{ const oc=optChg(e, it.cur.id, o), pc=!oc && pathChg(e, o.to); return `<button class="pl-opt${o.seen?' seen':''}${oc?oc.cls:''}${pc?' vc-path':''}" data-pl="${K}|${o.k}|${o.i}"${oc?` title="${esc(oc.tip)}"`:''}><span class="pl-n">(${j+1})</span><span class="pl-b">${o.cond.length?`<span class="pl-cs">${o.cond.map(c=>`<span class="pl-cond">[${esc(condTxt(c))}]</span>`).join(' ')}</span>`:''}<span class="pl-t">${o.k==='o'?esc(T('IF')):rich(oc&&oc.text?oc.text:o.text)}</span>${o.res.map(r=>`<span class="rs" data-s="${esc(String(r.s||'+')[0])}">${esc(resTxt(r))}</span>`).join('')}</span><span class="pl-to">${esc(toLabel(it,o.to,o.toName))}${kindTag(it,o.to,o.toName)}</span></button>`; }).join('')}</div>`;
-  if(it.next) h+=`<button class="pl-next${pathChg(e,it.next.to)?' vc-path':''}" data-pl="${K}|n"${it.next.ready?'':' disabled'}>${esc(T(it.next.ready?'continue':'see every choice to continue'))} ${esc(toLabel(it,it.next.to,it.next.toName)||'→')}${kindTag(it,it.next.to,it.next.toName)}</button>`;
+  if(it.opts.length) h+=`<div class="pl-opts">${it.opts.map((o,j)=>{ const oc=optChg(e, it.cur.id, o), pc=!oc && pathChg(e, o.to); return `<button class="pl-opt${o.seen?' seen':''}${oc?oc.cls:''}${pc?' vc-path':''}" data-pl="${K}|${o.k}|${o.i}"${oc?` data-tip="${esc(oc.tip)}"`:pc?` data-tip="${esc(T('something changes further down this path'))}"`:''}><span class="pl-n">(${j+1})</span><span class="pl-b">${o.cond.length?`<span class="pl-cs">${o.cond.map(c=>`<span class="pl-cond">[${esc(condTxt(c))}]</span>`).join(' ')}</span>`:''}<span class="pl-t">${o.k==='o'?esc(T('IF')):rich(oc&&oc.text?oc.text:o.text)}</span>${o.res.map(r=>`<span class="rs" data-s="${esc(String(r.s||'+')[0])}">${esc(resTxt(r))}</span>`).join('')}</span><span class="pl-to"${dynTip(o.to,o.toName)}>${esc(toLabel(it,o.to,o.toName))}${kindTag(it,o.to,o.toName)}</span></button>`; }).join('')}</div>`;
+  if(it.next) h+=`<button class="pl-next${pathChg(e,it.next.to)?' vc-path" data-tip="'+esc(T('something changes further down this path')):''}" data-pl="${K}|n"${it.next.ready?'':' disabled'}>${esc(T(it.next.ready?'continue':'see every choice to continue'))} ${esc(toLabel(it,it.next.to,it.next.toName)||'→')}${kindTag(it,it.next.to,it.next.toName)}</button>`;
   if(it.end) h+=`<div class="pl-end">${esc(T('END'))}</div>`;
   if(it.first) h+=docChg(e);
   return `<div class="pl" data-plk="${K}">${h}</div>`;
@@ -2035,3 +2037,20 @@ document.addEventListener('click', e=>{ const t=e.target.closest ? e.target : nu
   const lb=t.closest('.vc-lb'); if(lb){ const o=lb.nextElementSibling; if(o){ o.hidden=!o.hidden; lb.classList.toggle('open', !o.hidden); } return; }
   const m=t.closest('mark.vc'); if(!m) return; const o=m.nextElementSibling; if(o && o.classList.contains('vc-old')){ o.hidden=!o.hidden; m.classList.toggle('open', !o.hidden); } });
 document.addEventListener('keydown', e=>{ if(e.key!=='Enter') return; const m=e.target.closest && e.target.closest('mark.vc'); if(m) m.click(); });
+
+/* 바뀐 곳·선택지 칸 뜻: 마우스를 올리면(키보드는 포커스) 작은 미리보기. 바뀐 글은 이전 글까지 보여 줌 (시안 B3) */
+(function(){ let pop=null, cur=null;
+  const hide = () => { if(pop) pop.remove(); pop=null; cur=null; };
+  const show = el => { if(cur===el) return; hide(); const tip=el.dataset.tip; if(!tip) return; cur=el;
+    let body=`<span class="vc-v">${esc(tip)}</span>`;
+    if(el.matches('mark.vc')){ const o=el.nextElementSibling; if(o && o.classList.contains('vc-old') && o.hidden) body+=[...o.querySelectorAll('.vc-e:not([hidden])')].slice(0,2).map(e=>`<span class="vc-e">${e.innerHTML}</span>`).join(''); }
+    pop=document.createElement('div'); pop.className='vc-pop'+(el.closest('.tx-dark')?' dk':''); pop.innerHTML=body;
+    document.body.appendChild(pop);
+    const r=el.getBoundingClientRect(), w=pop.offsetWidth, h=pop.offsetHeight; let x=Math.min(r.left, innerWidth-w-8), y=r.bottom+6; if(y+h>innerHeight-8) y=r.top-h-6;
+    pop.style.left=Math.max(8,x)+'px'; pop.style.top=y+'px'; };
+  document.addEventListener('mouseover', e=>{ const el=e.target.closest?.('.b-pane [data-tip]'); if(el) show(el); else if(cur) hide(); });
+  document.addEventListener('focusin', e=>{ const el=e.target.closest?.('.b-pane [data-tip]'); if(el) show(el); });
+  document.addEventListener('focusout', hide);
+  document.addEventListener('click', hide, true);
+  window.addEventListener('scroll', hide, true);
+})();

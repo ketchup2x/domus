@@ -882,16 +882,46 @@ a.wr-lt:hover{text-decoration:underline}
 .vc-list{margin-top:6px}
 .pl-chg{font-size:.8em;color:var(--muted);margin:14px 0 0}
 /* 오른쪽 글 칸 어둡게 */
-.tx-th{display:inline-flex;align-items:center}
-.b-pane.tx-dark .b-scroll{background:var(--txd-bg);color:var(--txd-ink);--ink:var(--txd-ink);--muted:var(--txd-muted);--line:#3B3B39;--faint:#4A4A47}
-.b-pane.tx-dark .pl-opt .pl-t,.b-pane.tx-dark .b-scroll .lk{color:#8DB3F0}
-.b-pane.tx-dark .pl-opt.seen .pl-t{color:var(--muted)}
-.b-pane.tx-dark .pl-opt:hover{background:rgba(255,255,255,.06)}
-.b-pane.tx-dark .rs{color:#E8968A}.b-pane.tx-dark .rs[data-s="-"]{color:#86C795}
-.b-pane.tx-dark mark.vc{color:#161616}.b-pane.tx-dark mark.vc.vc-ed{color:inherit}
-.b-pane.tx-dark .vc-w{color:#161616}
-.b-pane.tx-dark .pl-opt.vc-opt{background:color-mix(in srgb,var(--hl) 22%,transparent)}
-.b-pane.tx-dark .vc-old{background:color-mix(in srgb,var(--hl) 10%,transparent)}
+.tx-th{display:inline-flex;align-items:center;justify-content:center;width:22px;height:18px;margin:-4px 2px -4px 0;vertical-align:middle}
+.tx-th .ic{width:15px;height:15px}
+/* 어두운 글 칸 (시안 A): 배경·글자·흐린 글자 세 색(디자인 변수)에서 나머지를 만듦. 기본은 D3 */
+.b-pane.tx-dark{--d-bg:var(--txd-bg);--d-ink:var(--txd-ink);--d-muted:var(--txd-muted);
+  --d-hd:color-mix(in srgb,var(--txd-ink) 6%,var(--txd-bg));--d-hdink:color-mix(in srgb,var(--txd-ink) 88%,var(--txd-bg));
+  --d-rule:color-mix(in srgb,var(--txd-ink) 13%,var(--txd-bg));--d-rule2:color-mix(in srgb,var(--txd-ink) 24%,var(--txd-bg));
+  --d-link:#86ABF0;--d-hlb:color-mix(in srgb,var(--hl2) 19%,transparent);--d-hlw:color-mix(in srgb,var(--hl2) 42%,transparent);--d-hlc:color-mix(in srgb,var(--txd-ink) 55%,#fff);
+  --d-optnew:color-mix(in srgb,var(--hl2) 15%,transparent);--d-optpath:color-mix(in srgb,var(--hl2) 7%,transparent);--d-rs:#EE9088}
+.b-pane.tx-dark .b-head{background:var(--d-hd);color:var(--d-hdink);border-bottom-color:var(--d-rule2)}
+.b-pane.tx-dark .b-head .lk{color:var(--d-hdink)}
+.b-pane.tx-dark .b-scroll{background:var(--d-bg);color:var(--d-ink);--ink:var(--d-ink);--muted:var(--d-muted);--line:var(--d-rule);--faint:var(--d-rule2);--paper:var(--d-bg)}
+.b-pane.tx-dark .b-scroll *{border-color:var(--d-rule2)!important}
+.b-pane.tx-dark .b-scroll .pl-opt{border-color:var(--d-rule)!important}
+.b-pane.tx-dark .pl-opt .pl-t,.b-pane.tx-dark .b-scroll .lk{color:var(--d-link)}
+.b-pane.tx-dark .pl-opt.seen .pl-t{color:var(--d-muted)}
+.b-pane.tx-dark .pl-opt:hover,.b-pane.tx-dark .pl-next:hover{background:color-mix(in srgb,var(--d-ink) 6%,transparent)}
+.b-pane.tx-dark .pl-to,.b-pane.tx-dark .pl-n{color:var(--d-muted)}
+.b-pane.tx-dark .rs{color:var(--d-rs)}.b-pane.tx-dark .rs[data-s="-"]{color:#86C795}
+.b-pane.tx-dark .pl-kind{color:var(--d-rs);border-color:currentColor!important}
+.b-pane.tx-dark mark.vc{background:var(--d-hlb);color:var(--d-hlc)}
+.b-pane.tx-dark mark.vc.vc-ed{background:none;color:inherit}
+.b-pane.tx-dark mark.vc.open,.b-pane.tx-dark mark.vc:focus-visible{background:var(--d-hlw)}
+.b-pane.tx-dark .b-scroll .vc-w,.b-pane.tx-dark .b-scroll .pl-opt .vc-w{background:var(--d-hlw);color:var(--d-hlc)}
+.b-pane.tx-dark mark.vc-r,.b-pane.tx-dark .pl-opt.vc-opt-ed::before{background:var(--d-hlw)}
+.b-pane.tx-dark .pl-opt.vc-opt{background:var(--d-optnew)}
+.b-pane.tx-dark .pl-opt.vc-opt:hover{background:color-mix(in srgb,var(--hl2) 22%,transparent)}
+.b-pane.tx-dark .pl-opt.vc-path,.b-pane.tx-dark .pl-next.vc-path{background:var(--d-optpath)}
+.b-pane.tx-dark .vc-old{background:color-mix(in srgb,var(--hl2) 8%,transparent);border-left-color:var(--d-hlw)}
+.b-pane.tx-dark .vc-v{color:var(--d-muted)}
+/* 바뀐 곳 (시안 B3): 점선 밑줄 = 마우스를 올리면 이전 글이 보이고, 누르면 아래에 펼쳐짐 */
+mark.vc{border-bottom:1.5px dashed color-mix(in srgb,var(--hl2) 55%,#8a5a00)}
+.b-pane.tx-dark .b-scroll mark.vc{border-bottom-color:color-mix(in srgb,var(--hl2) 70%,transparent)!important}
+mark.vc.vc-r,mark.vc.vc-ed{border-bottom:0}
+mark.vc.vc-ed .vc-w{border-bottom:1.5px dashed color-mix(in srgb,var(--hl2) 55%,#8a5a00)}
+.b-pane.tx-dark .b-scroll mark.vc.vc-ed .vc-w{border-bottom-color:color-mix(in srgb,var(--hl2) 70%,transparent)!important}
+.vc-pop{background:color-mix(in srgb,var(--hl) 55%,#fff);color:var(--ink);position:fixed;z-index:60;max-width:360px;padding:6px 10px;border-left:2px solid var(--hl2);font:400 11px/1.6 var(--f-read);box-shadow:0 2px 10px rgba(0,0,0,.18);pointer-events:none}
+.vc-pop.dk{background:color-mix(in srgb,var(--hl2) 12%,var(--txd-bg));color:var(--txd-ink);box-shadow:0 2px 12px rgba(0,0,0,.5)}
+.vc-pop .vc-v{display:block;font-size:10px;color:inherit;opacity:.65}
+.vc-pop .vc-t{display:block}
+.vc-pop .vc-e+.vc-e{margin-top:6px}
 .bk-hold{margin-top:10px}
 /* 어두운 글 칸: 게임 원래 글자색 */
 .b-pane.tx-dark .dx-red{color:#ec3535}.b-pane.tx-dark .dx-green{color:#38b20a}.b-pane.tx-dark .dx-blue{color:#4372ff}.b-pane.tx-dark .dx-purple,.b-pane.tx-dark .dx-sub{color:#aa4bc8}
