@@ -999,7 +999,7 @@ Bailey's door opens.
 → @Bailey's office`;
 function parseScenes(txt){
   const head={}, scenes=[]; let cur=null, buf=[];
-  const HK={title:'title','제목':'title',group:'grp','묶음':'grp',summary:'summary','개요':'summary',cast:'chars','등장인물':'chars',where:'where','장소':'where',when:'when','시간':'when',needs:'needs','조건':'needs',passage:'passage',id:'sid',place:'place',lead:'lead',mentioned:'ment',order:'gord',event:'ev'};
+  const HK={title:'title','제목':'title',group:'grp','묶음':'grp',summary:'summary','개요':'summary',cast:'chars','등장인물':'chars',where:'where','장소':'where',when:'when','시간':'when',needs:'needs','조건':'needs',passage:'passage',id:'sid',place:'place',lead:'lead',mentioned:'ment',order:'gord',event:'ev',since:'since',updated:'upd',removed:'rem',hist:'hist',koseen:'koseen'};
   const ENDK={'다음 장면으로':'next','next':'next','하나 고르기':'pick','pick':'pick','모두 보기':'all','all':'all','조건별 결과':'cond','조건':'cond','cond':'cond','끝':'end','end':'end'};
   const target = t => { t=String(t||'').trim(); if(!t || /^(끝|end)$/i.test(t)) return {to:''}; if(t[0]==='@') return {to:'@', toName:t.slice(1).trim()}; if(t[0]==='!') return {to:'!', toName:t.slice(1).trim()}; return {to:t.replace(/^#\s*/,'')}; };
   const flush = () => { if(cur) cur.text=buf.join('\n').replace(/^\n+|\n+$/g,''); buf=[]; };
@@ -1009,7 +1009,7 @@ function parseScenes(txt){
     return {text:rest.trim(), cond, res, ...tg}; };
   for(const raw of String(txt).replace(/\r\n?/g,'\n').split('\n')){ const l=raw.replace(/\s+$/,''); let m;
     if((m=l.match(/^#\s*([^\s(]+)\s*(.*?)\s*(?:\(([^)]+)\))?\s*$/))){ flush(); cur={id:m[1], title:m[2]||'', text:'', end:'', choices:[], outs:[], next:''}; if(m[3]&&ENDK[m[3].trim()]) cur.end=ENDK[m[3].trim()]; scenes.push(cur); continue; }
-    if(!cur && !scenes.length && (m=l.match(/^([A-Za-z가-힣]+)\s*:\s*(.*)$/)) && HK[m[1].toLowerCase()]){ const k=HK[m[1].toLowerCase()]; head[k]= (k==='chars'||k==='ment') ? m[2].split(/[,，]/).map(x=>x.trim()).filter(Boolean) : m[2].trim(); continue; }
+    if(!cur && !scenes.length && (m=l.match(/^([A-Za-z가-힣]+)\s*:\s*(.*)$/)) && HK[m[1].toLowerCase()]){ const k=HK[m[1].toLowerCase()]; if(k==='hist'){ try { const v=JSON.parse(m[2]); if(Array.isArray(v)) head.hist=v; } catch(e){} continue; } head[k]= (k==='chars'||k==='ment') ? m[2].split(/[,，]/).map(x=>x.trim()).filter(Boolean) : m[2].trim(); continue; }
     if(!cur && l.trim()){ cur={id:'1', title:'', text:'', end:'', choices:[], outs:[], next:''}; scenes.push(cur); }
     if(!cur) continue;
     if((m=l.match(/^>\s*(.*)$/))){ const p=parts(m[1]); cur.choices.push({text:p.text, cond:p.cond, res:p.res, to:p.to, toName:p.toName||''}); continue; }
@@ -1020,7 +1020,7 @@ function parseScenes(txt){
   scenes.forEach(sc=>{ if(!sc.end) sc.end = sc.choices.length ? 'pick' : sc.outs.length ? 'cond' : sc.next ? 'next' : 'end'; });
   return {head, scenes};
 }
-function scenesToText(row, lang){ const g=v=>isLV(v)?String(v[lang]??''):String(v??''), h=row.head||{}, out=[];
+function scenesToText(row, lang){ const g=v=>isLV(v)?String(v[lang]??''):lang==='en'?String(v??''):LGet(v,lang), /* 한 언어만 있는 글(문자열)은 그 언어일 때만 */ h=row.head||{}, out=[];
   [['Title',g(h.title)],['Group',row.grp||''],['Summary',g(h.summary)],['Cast',(h.chars||[]).join(', ')],['Where',g(h.where)],['When',g(h.when)],['Needs',g(h.needs)],['Passage',g(h.passage)]].forEach(([k,v])=>{ if(String(v).trim()) out.push(`${k}: ${v}`); });
   const tg=(to,name)=> !to ? '끝' : to[0]==='@' ? '@'+(name||'') : to[0]==='!' ? '!'+(name||'') : to;
   (row.body?.scenes||[]).forEach(sc=>{ const end=sceneEnd(sc); out.push('', `# ${sc.id}${sc.title?' '+g(sc.title):''}${end==='all'||end==='cond'?` (${end==='all'?'모두 보기':'조건별 결과'})`:''}`); if(g(sc.text)) out.push(g(sc.text));
@@ -1033,25 +1033,28 @@ function scenesToText(row, lang){ const g=v=>isLV(v)?String(v[lang]??''):String(
 function scrExportText(rows, lang='en'){ const g=v=>isLV(v)?String(v[lang]??v.en??''):String(v??''); let lastNpc=null;
   return rows.map(r=>{ const h=r.head||{}, out=[];
     if(!h.place){ const n=npcsRaw().find(x=>x.id===r.npc), nm=n?String(L(n.name,'en')||''):''; if(nm && nm!==lastNpc){ out.push('NPC: '+nm); lastNpc=nm; } }
-    [['ID',r.id||''],['Title',g(h.title)],['Place',h.place||''],['Group',r.grp||''],['Order',h.gord!=null?String(h.gord):''],['Summary',g(h.summary)],['Cast',(h.chars||[]).join(', ')],['Lead',h.lead||''],['Mentioned',(h.ment||[]).join(', ')],['Event',h.ev||''],['Where',g(h.where)],['When',g(h.when)],['Needs',g(h.needs)],['Passage',g(h.passage)]]
+    [['ID',r.id||''],['Title',g(h.title)],['Place',h.place||''],['Group',r.grp||''],['Order',h.gord!=null?String(h.gord):''],['Summary',g(h.summary)],['Cast',(h.chars||[]).join(', ')],['Lead',h.lead||''],['Mentioned',(h.ment||[]).join(', ')],['Event',h.ev||''],['Where',g(h.where)],['When',g(h.when)],['Needs',g(h.needs)],['Passage',g(h.passage)],['Since',h.since||''],['Updated',h.upd||''],['Removed',h.rem||'']]
       .forEach(([k,v])=>{ if(String(v).trim()) out.push(`${k}: ${v}`); });
     return out.join('\n')+'\n\n'+scenesToText({...r, grp:'', head:{}}, lang); }).join('\n\n=====\n\n')+'\n'; }
 const hasKoText = r => (r.body?.scenes||[]).some(x=>String(LGet(x.text,'ko')||'').trim());
 async function scrExport(ids, name){ ids=[...new Set(ids)]; if(!ids.length){ toast('내보낼 스크립트가 없습니다.'); return; }
-  let koOnly=false, rows=null, busy=false;
-  const fname = () => `${String(name||'scripts').replace(/[^\w가-힣-]+/g,'_')}_en_${new Date().toISOString().slice(0,10)}.md`;
+  let koOnly=false, rows=null, busy=false, xl='en';
+  const fname = () => `${String(name||'scripts').replace(/[^\w가-힣-]+/g,'_')}_${xl}_${new Date().toISOString().slice(0,10)}.md`;
   panel({title:'스크립트 내보내기', sub:`${ids.length}편`, draw:()=>{ const list=rows?rows.filter(r=>!koOnly||!hasKoText(r)):null;
       return `<p class="help">올릴 때 쓰는 붙여넣기 양식(영어)입니다. 번역한 파일을 쓰는 언어 '한국어'로 업로드하면 같은 스크립트의 한국어 칸만 채워지고 영어는 그대로 남습니다. ID 줄, 장면(#) 수, 선택지(&gt;) 수는 바꾸지 마세요.</p>
-      <label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input type="checkbox" data-xko ${koOnly?'checked':''}> 한국어가 없는 것만</label>
+      <div style="display:flex;gap:14px;align-items:center;margin:8px 0"><label>언어 <select data-xl><option value="en" ${xl==='en'?'selected':''}>English</option><option value="ko" ${xl==='ko'?'selected':''}>한국어</option></select></label>
+      <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-xko ${koOnly?'checked':''}> 한국어가 없는 것만</label></div>
+      <p class="help">업데이트 도구에서 비교할 때는 English와 한국어 파일을 둘 다 받아 두세요. 한국어 파일 이름에는 _ko_가 붙습니다.</p>
       ${!rows?`<p class="help">불러오는 중… <span data-xn>0</span> / ${ids.length}</p>`:`<p class="help">${list.length}편</p>
       <div style="display:flex;gap:14px;margin:6px 0"><button type="button" class="lk" data-xdl>파일로 받기</button><button type="button" class="lk" data-xcp>모두 복사</button></div>
-      <textarea readonly rows="14" style="width:100%;font-size:11px" data-xt>${esc(list.length>300?scrExportText(list.slice(0,300))+'\n…(나머지는 파일로 받기)':scrExportText(list))}</textarea>`}`; },
+      <textarea readonly rows="14" style="width:100%;font-size:11px" data-xt>${esc(list.length>300?scrExportText(list.slice(0,300),xl)+'\n…(나머지는 파일로 받기)':scrExportText(list,xl))}</textarea>`}`; },
     bind:(b,P)=>{
       $('[data-xko]',b).onchange=e=>{ koOnly=e.target.checked; P.redraw(); };
+      $('[data-xl]',b).onchange=e=>{ xl=e.target.value; P.redraw(); };
       if(!rows && !busy){ busy=true; const got={}; let i=0;
         pool(ids, 6, async id=>{ const r=SCR.full[id]||await api.scriptGet(id); if(r){ got[id]=r; SCR.full[id]=r; } i++; const x=document.querySelector('[data-xn]'); if(x) x.textContent=i; })
           .then(()=>{ rows=ids.map(id=>got[id]).filter(Boolean); P.redraw(); }); }
-      const txt=()=>scrExportText(rows.filter(r=>!koOnly||!hasKoText(r)));
+      const txt=()=>scrExportText(rows.filter(r=>!koOnly||!hasKoText(r)), xl);
       $('[data-xdl]',b)?.addEventListener('click',()=>{ try { const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt()],{type:'text/markdown'})); a.download=fname(); document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); P.msg('파일을 받았습니다. 안 받아졌으면 [모두 복사]를 쓰세요.'); } catch(e){ P.msg('파일로 받지 못했습니다. [모두 복사]를 쓰세요.'); } });
       $('[data-xcp]',b)?.addEventListener('click',async()=>{ try { await navigator.clipboard.writeText(txt()); P.msg('복사했습니다.'); } catch(e){ const t=$('[data-xt]',b); t.select(); try { document.execCommand('copy'); P.msg('복사했습니다.'); } catch(x){ P.msg('복사하지 못했습니다.'); } } }); }});
 }
@@ -1109,7 +1112,7 @@ pages.write = async (id, sub) => {
 /* 여러 편 한 번에: ===== 로 나눈 블록마다 스크립트(# 장면) 또는 Q&A(Q:). NPC: 줄은 다음 블록에도 이어짐 */
 
 /* 붙여넣기 업로드 본체: 붙여넣기 화면과 탐색기 + 가 같이 씀 */
-async function bulkRun(W, items, newN, msg){ const todo=items.filter(x=>x.ok&&(x.npc||x.place||x.kind==='qa')&&x.act!=='skip'); let firstSid=null, done=0; const fail=[];
+async function bulkRun(W, items, newN, msg){ W.hold=[]; const todo=items.filter(x=>x.ok&&(x.npc||x.place||x.kind==='qa')&&x.act!=='skip'); let firstSid=null, done=0; const fail=[];
       { const strip=({events, ...y})=>y, used=[...new Set(todo.map(x=>x.npc))];
         if(newN.length || npcsRaw().some(x=>!x.id && used.some(nm=>sameName(x,nm)))){ const l=npcsRaw().map(x=>(!x.id && used.some(nm=>sameName(x,nm)))?{...x, id:newNpcId()}:x).map(strip); newN.forEach(nm=>l.push(strip({...blankNpc(), id:newNpcId(), name:LSet('',EDL,nm)}))); const old=S.npcs; S.npcs=l; try { await saveSettings(); } catch(x){ S.npcs=old; throw x; } } }
       const list=npcsRaw(), npcOf=nm=>list.find(x=>sameName(x,nm));
@@ -1123,16 +1126,40 @@ async function bulkRun(W, items, newN, msg){ const todo=items.filter(x=>x.ok&&(x
           if(it.kind==='script'){ const p=it.p, h={title:'',summary:'',where:'',when:'',needs:'',passage:'',chars:[]};
             for(const kk of ['title','summary','where','when','needs','passage']) if(p.head[kk]!==undefined) h[kk]=LSet('',EDL,p.head[kk]);
             if(p.head.chars) h.chars=p.head.chars;
+            /* 게임 버전 기록 (업데이트 도구가 넣음): 처음 나온 버전 · 마지막으로 바뀐 버전 · 빠진 버전 · 바뀐 줄 */
+            for(const kk of ['since','upd','rem']) if(p.head[kk]) h[kk]=String(p.head[kk]);
+            if(Array.isArray(p.head.hist)) h.hist=p.head.hist;
             if(it.place){ h.place=it.place; if(p.head.lead) h.lead=p.head.lead; if(p.head.ment) h.ment=p.head.ment; if(p.head.ev) h.ev=String(p.head.ev); if(p.head.gord!==undefined && p.head.gord!=='') h.gord=/=/.test(String(p.head.gord))?String(p.head.gord):+p.head.gord; }
             const same=it.act==='new'?null:it.act==='over'?(rows.find(r=>r.id===it.target)||null):W.over?(rows.find(r=>p.head.passage && low(L(r.head?.passage,'en'))===low(p.head.passage)) || rows.find(r=>low(L(r.head?.title,'en'))===low(p.head.title) || low(L(r.head?.title,'ko'))===low(p.head.title))):null;
             let merged=false, body={scenes:p.scenes.map(x=>({...x, title:x.title?LSet('',EDL,x.title):'', text:LSet('',EDL,x.text), choices:x.choices.map(c=>({...c, text:LSet('',EDL,c.text)}))}))};
             if(same){ /* 같은 스크립트를 다른 언어로 올리면 그 언어 칸만 채우고 나머지 언어는 그대로 둠 */
-              const old=(await api.scriptGet(same.id).catch(()=>null))||{}, os=old.body?.scenes||[], ns=p.scenes;
+              const old=(await api.scriptGet(same.id).catch(()=>null))||{}, os=old.body?.scenes||[], ns=p.scenes, oh=old.head||same.head||{};
+              /* 빠진 스크립트 표시만 (본문 없이 ID·Removed 줄): 글은 그대로 두고 표시만 붙임 */
+              if(!ns.length){ if(!p.head.rem || !old.id){ fail.push(it.n); return; } const row={...old, head:{...oh, rem:String(p.head.rem)}}; row.links=linksOf(row); row.find=findText(row, L(n.name)); await api.saveScript(auth.pw, row); scrDrop(n.id); done++; return; }
               const shape=os.length===ns.length && os.every((o,i)=>(o.choices||[]).length===(ns[i].choices||[]).length);
-              if(shape){ body={scenes:os.map((o,i)=>{ const x=ns[i]; return {...o, title:x.title?LSet(o.title||'',EDL,x.title):(o.title||''), text:LSet(o.text||'',EDL,x.text), choices:(o.choices||[]).map((c,j)=>({...c, text:LSet(c.text||'',EDL,x.choices[j].text)}))}; })};
-                const oh=old.head||same.head||{}; for(const kk of ['title','summary','where','when','needs']) if(p.head[kk]!==undefined){ h[kk]=oh[kk]||''; if(!(EDL!=='en' && low(p.head[kk])===low(LGet(oh[kk],'en')))) h[kk]=LSet(oh[kk]||'',EDL,p.head[kk]); } if(oh.passage) h.passage=oh.passage; for(const kk of ['chars','lead','ment','gord','ev','place']) if(oh[kk]!==undefined) h[kk]=oh[kk]; merged=true; }
-              else if(EDL!=='en'){ shapeFail.push(p.head.title); return; } }
-            const row={id:same?same.id:null, npc:n.id, grp:merged?same.grp:(it.place?(p.head.grp||''):(p.head.grp||same?.grp||last?.grp||'EVENTS')).toUpperCase(), ord:same?same.ord:(last?last.ord:0)+1, head:h,
+              const has=(o,lg)=>!!(LGet(o.text,lg)||(o.choices||[]).some(c=>LGet(c.text,lg))||(o.title&&LGet(o.title,lg)));
+              const other=EDL==='en'?'ko':'en';
+              if(shape && EDL!=='en' && W.koMode!=='file'){ /* 사이트의 한국어가 올릴 글과 다르면 (내보낸 뒤 사이트에서 고쳤으면) 먼저 물음 */
+                const diff=os.reduce((a,o,i)=>{ const x=ns[i]; const vis=x=>String(x||'').replace(/⟦[^⟧]*⟧/g,'').replace(/\s+/g,' ').trim(), d=(t,v)=>{ const c=LGet(t,EDL); return c && v && vis(c)!==vis(v); }; /* 조건 코드는 게임 따라 바뀌므로 보이는 글만 비교 */ return a+(d(o.text,x.text)?1:0)+(o.choices||[]).filter((c,j)=>d(c.text,x.choices[j].text)).length; },0);
+                if(diff && !W.koMode && !(p.head.koseen && koSeen(os,EDL)===p.head.koseen)){ (W.hold=W.hold||[]).push({it, why:'kodiff', n:diff, title:p.head.title}); return; } }
+              if(!shape && EDL==='en' && os.some(o=>has(o,'ko')) && !W.koLoss){ (W.hold=W.hold||[]).push({it, why:'koloss', n:os.filter(o=>has(o,'ko')).length, title:p.head.title}); return; }
+              if(shape){ const keepSite=EDL!=='en' && W.koMode==='site', put=(t,v)=>keepSite && LGet(t,EDL) ? t : LSet(t||'',EDL,v);
+                /* 영어로 올리면 조건·결과·이어질 곳도 새 글 것으로 (게임이 바뀐 것 반영), 다른 언어 칸은 그대로 */
+                body={scenes:os.map((o,i)=>{ const x=ns[i]; const base=EDL==='en'?{...x}:{...o}; return {...base, title:x.title?put(o.title||'',x.title):(o.title||''), text:put(o.text||'',x.text), choices:(EDL==='en'?x.choices:(o.choices||[])).map((c,j)=>({...c, text:put((o.choices||[])[j]?.text||'',x.choices[j].text)}))}; })};
+                for(const kk of ['title','summary','where','when','needs']) if(p.head[kk]!==undefined){ h[kk]=oh[kk]||''; if(!(EDL!=='en' && low(p.head[kk])===low(LGet(oh[kk],'en')))) h[kk]=keepSite&&LGet(oh[kk],EDL)?oh[kk]:LSet(oh[kk]||'',EDL,p.head[kk]); }
+                if(oh.passage && !(EDL==='en' && p.head.passage)) h.passage=oh.passage;
+                /* 분류(나오는 NPC·장소·순서·event): 영어로 다시 올리면 새 글 것, 다른 언어면 그대로 */
+                for(const kk of ['chars','lead','ment','gord','ev','place']) if(oh[kk]!==undefined && !(EDL==='en' && p.head[kk]!==undefined)) h[kk]=oh[kk];
+                merged=true; }
+              else if(EDL!=='en'){ shapeFail.push(p.head.title); return; }
+              else { /* 구조가 바뀐 영어 (한국어 없거나 찹이 확인함): 다른 언어 칸은 장면 글이 같은 것만 옮김 */
+                const pool=new Map(); os.forEach(o=>{ const k=String(LGet(o.text,'en')||'').trim(); if(k && has(o,other) && !pool.has(k)) pool.set(k,o); });
+                body.scenes.forEach((x,i)=>{ const o=pool.get(String(ns[i].text||'').trim()); if(!o) return; x.text=LSet(x.text,other,LGet(o.text,other)); if(o.title) x.title=LSet(x.title||'',other,LGet(o.title,other)); if((o.choices||[]).length===x.choices.length) x.choices.forEach((c,j)=>{ c.text=LSet(c.text,other,LGet(o.choices[j].text,other)); }); });
+                for(const kk of ['title','summary','where','when','needs']) if(oh[kk] && LGet(oh[kk],other)) h[kk]=LSet(h[kk]||'',other,LGet(oh[kk],other)); }
+              /* 버전 기록은 쌓음: 지난 버전들의 바뀐 줄 + 이번 것 */
+              if(oh.since && !h.since) h.since=oh.since; if(oh.upd && !h.upd) h.upd=oh.upd; if(oh.rem && !p.head.rem && !h.rem && !(EDL==='en')) h.rem=oh.rem;
+              if(Array.isArray(oh.hist)){ const k=x=>JSON.stringify([x.v,x.s,x.o,x.n]); const seen=new Set((h.hist||[]).map(k)); h.hist=[...oh.hist.filter(x=>!seen.has(k(x))), ...(h.hist||[])]; if(!h.hist.length) delete h.hist; } }
+            const row={id:same?same.id:null, npc:n.id, grp:merged&&!(EDL==='en'&&p.head.grp)?same.grp:(it.place?(p.head.grp||''):(p.head.grp||same?.grp||last?.grp||'EVENTS')).toUpperCase(), ord:same?same.ord:(last?last.ord:0)+1, head:h,
               body, links:[]};
             row.links=linksOf(row); row.find=findText(row, L(n.name));
             row.body.scenes.forEach(x=>[...(x.choices||[]),...(x.outs||[])].forEach(c=>{ (c.cond||[]).forEach(z=>addT(t.cond,z.n)); (c.res||[]).forEach(z=>addT(t.res,z.n)); })); (h.chars||[]).forEach(z=>addT(t.cast,z));
@@ -1149,7 +1176,23 @@ async function bulkRun(W, items, newN, msg){ const todo=items.filter(x=>x.ok&&(x
         } catch(x){ console.warn(x); fail.push(it.n); }
         if(done%5===0) msg(`업로드 중… ${done} / ${todo.length}`); });
       if(dirty){ const old=S.scriptTags; S.scriptTags=t; try { await saveSettings(); } catch(x){ S.scriptTags=old; console.warn(x); } }
-      return {done, fail, shapeFail, firstSid}; }
+      return {done, fail, shapeFail, firstSid, hold:W.hold}; }
+/* 업데이트 도구가 내보내기 때 본 한국어 묶음의 지문. 사이트 한국어가 그대로면 같은 값 → 차이는 게임 변경 때문이니 묻지 않음 */
+const koVis = x => String(x||'').replace(/⟦[^⟧]*⟧/g,'').replace(/\s+/g,' ').trim();
+const fnv = t => { let h=0x811c9dc5; for(let i=0;i<t.length;i++){ h^=t.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; } return h; };
+const koSeen = (scenes, lg) => { const set=new Set(); (scenes||[]).forEach(o=>{ [o.text, ...(o.choices||[]).map(c=>c.text)].forEach(t=>{ const v=koVis(LGet(t,lg)); if(v) set.add(v); }); }); let h=0; set.forEach(v=>{ h=(h+fnv(v))>>>0; }); return h.toString(16); };
+/* 올리다 멈춘 글: 한국어가 지워지거나(구조 바뀐 영어) 사이트 한국어와 다를 때. 찹이 고르면 그 글만 다시 올림 */
+function bulkHoldUI(f, W, hold, msg){ let hb=$('.bk-hold',f); if(!hb){ hb=document.createElement('div'); hb.className='bk-hold'; $('.wr-msg',f)?.after(hb); }
+  const loss=hold.filter(x=>x.why==='koloss'), diff=hold.filter(x=>x.why==='kodiff'), names=l=>l.slice(0,8).map(x=>'‘'+esc(x.title)+'’').join(', ')+(l.length>8?' …':'');
+  hb.innerHTML=(loss.length?`<div class="bk-hit bk-open"><p><b>한국어가 있는데 장면 구조가 바뀐 글 ${loss.length}편은 올리지 않았습니다.</b> ${names(loss)}</p>
+      <p class="wr-help">그대로 올리면 영어 장면 글이 같은 곳만 한국어가 남고, 나머지 장면의 한국어는 빠집니다. 업데이트 도구가 만든 한국어 파일을 이어서 올리면 다시 채워집니다.</p>
+      <button type="button" class="btn ghost" data-hgo="loss">이 ${loss.length}편도 올리기</button></div>`:'')
+    +(diff.length?`<div class="bk-hit bk-open"><p><b>사이트의 한국어가 올릴 파일과 다른 글 ${diff.length}편은 올리지 않았습니다.</b> ${names(diff)}</p>
+      <p class="wr-help">내보낸 뒤 사이트에서 한국어를 고쳤을 수 있습니다.</p>
+      <button type="button" class="btn ghost" data-hgo="site">사이트 한국어 유지, 빈 칸만 채우기</button> <button type="button" class="btn ghost" data-hgo="file">파일 한국어로 덮기</button></div>`:'');
+  $$('[data-hgo]',hb).forEach(b=>b.onclick=async()=>{ const k=b.dataset.hgo, l=(k==='loss'?loss:diff).map(x=>x.it); $$('[data-hgo]',hb).forEach(x=>x.disabled=true);
+    const r=await bulkRun({...W, koLoss:k==='loss'||W.koLoss, koMode:k==='loss'?W.koMode:k}, l, [], msg).catch(e=>({done:0, fail:[e.message], shapeFail:[], hold:[]}));
+    const rest=hold.filter(x=>!l.includes(x.it)).concat(r.hold||[]); msg(`${r.done}편 더 올렸습니다.${r.fail.length?` 실패 ${r.fail.length}편`:''}`); if(rest.length) bulkHoldUI(f, W, rest, msg); else hb.innerHTML=''; }); }
 
 /* 올리기 전 확인: 같은 NPC에 같은 제목 · 비슷한 제목(띄어쓰기·기호·철자 조금 다름)이 있는지, 올리는 글끼리 겹치는지.
    찾은 글마다 it.hit = {kind:'same'|'like', rows:[{id,title,grp}], dup}, it.act = 'over'|'new'|'skip' (고르기 전 null), it.target = 덮어쓸 id */
@@ -1211,8 +1254,8 @@ function scrNewBind(f, npcName, grp, close){
         $('[data-sngo]',m).onclick=()=>{ scrClose(); writeWork={key:'bulk', txt, items:null, over:true, busy:false, needRead:true}; location.hash='#write/bulk'; }; } return; }
     say('업로드 중…');
     try { const r=await bulkRun({over:true}, items, [], say);
-      const t=`${r.done}편 업로드했습니다.${r.fail.length?` 실패 ${r.fail.length}편`:''}${r.shapeFail.length?` 영문과 구조가 달라 저장하지 않은 것 ${r.shapeFail.length}편`:''}`;
-      if(!r.fail.length && !r.shapeFail.length){ close(true); if(r.firstSid) await goScript(r.firstSid); setTimeout(()=>toast(t),300); } else { b.disabled=false; say(t); } }
+      const t=`${r.done}편 업로드했습니다.${r.fail.length?` 실패 ${r.fail.length}편`:''}${r.shapeFail.length?` 영문과 구조가 달라 저장하지 않은 것 ${r.shapeFail.length}편`:''}${r.hold.length?` 한국어 확인이 필요해 올리지 않은 것 ${r.hold.length}편 (콘솔의 올리기 화면에서 올리세요)`:''}`;
+      if(!r.fail.length && !r.shapeFail.length && !r.hold.length){ close(true); if(r.firstSid) await goScript(r.firstSid); setTimeout(()=>toast(t),300); } else { b.disabled=false; say(t); } }
     catch(x){ b.disabled=false; say(x.message); } });
 }
 
@@ -1222,7 +1265,7 @@ function bulkParse(txt){
     const body=b.replace(/^\s*NPC\s*:.*$/mi,'');
     const isQa=/^\s*(Q|질문)\s*\d*\s*:/mi.test(body) && !/^#\s*\S/m.test(body);
     if(isQa){ const p=parseQa(body); out.push({n:bi+1, npc, kind:'qa', p, title:String(p.steps[0]?.q||'').split('\n')[0], ok:p.steps.length>0}); }
-    else { const p=parseScenes(body), place=String(p.head.place||'').trim(); out.push({n:bi+1, npc:place?'':npc, place, kind:'script', p, title:p.head.title||'', ok:!!(p.head.title&&p.scenes.length)}); } });
+    else { const p=parseScenes(body), place=String(p.head.place||'').trim(); out.push({n:bi+1, npc:place?'':npc, place, kind:'script', p, title:p.head.title||'', ok:!!(p.head.title&&p.scenes.length) || !!(p.head.rem&&p.head.sid&&!p.scenes.length)}); } });
   return out; }
 /* Q&A 보관소 json(dolqa 형식) → Q&A 블록. 변환은 브라우저 안에서만 */
 const DQ_TAG = {'其他NPC':'Other NPC'};
@@ -1290,9 +1333,9 @@ function writeBulk(){
     const nSkip=items.filter(x=>x.act==='skip').length, nOver=items.filter(x=>x.act==='over').length;
     const nn=newN; /* Q&A 태그로는 NPC를 새로 만들지 않음 */
     W.busy=true; btn.disabled=true; msg(`업로드 중… 0 / ${all.length}`);
-    try { const {done, fail, shapeFail, firstSid}=await bulkRun(W, all, nn, msg); if(qi.length){ Object.keys(QA.list).forEach(x=>delete QA.list[x]); QA.counts=null; QA.find={}; }
+    try { const {done, fail, shapeFail, firstSid, hold}=await bulkRun(W, all, nn, msg); if(hold.length) bulkHoldUI(f, W, hold, msg); if(qi.length){ Object.keys(QA.list).forEach(x=>delete QA.list[x]); QA.counts=null; QA.find={}; }
       const upMsg=`${done}편 업로드했습니다.${nOver?` (덮어쓴 것 ${nOver}편)`:''}${nSkip?` 건너뛴 것 ${nSkip}편.`:''}${fail.length?` 실패 ${fail.length}편: ${fail.slice(0,20).join(', ')}번`:''}${shapeFail.length?` 장면이나 선택지 수가 영문과 달라 저장하지 않은 것 ${shapeFail.length}편: ${shapeFail.slice(0,10).join(', ')}`:''}`;
-      msg(upMsg); if(!fail.length && !shapeFail.length){ if(firstSid){ writeWork=null; await goScript(firstSid); setTimeout(()=>toast(upMsg),300); }
+      msg(upMsg+(hold.length?` 확인할 것 ${hold.length}편은 아래에서 고르세요.`:'')); if(!fail.length && !shapeFail.length && !hold.length){ if(firstSid){ writeWork=null; await goScript(firstSid); setTimeout(()=>toast(upMsg),300); }
         else if(qi.length){ const j=npcsRaw().findIndex(n=>sameName(n,qi[0].npc)); writeWork=null; if(qaDrop && npcsRaw()[j]?.id) qaDrop(npcsRaw()[j].id); location.hash='#qa/'+Math.max(0,j); setTimeout(()=>toast(upMsg),300); } }
     } catch(x){ msg(x.message); } finally { W.busy=false; btn.disabled=false; } };
   $('[data-dqsave]',f)?.addEventListener('click',async e=>{ const btn=e.currentTarget, qi=dqItems(W.dq||[],W.dqPick||[]); if(!qi.length) return;

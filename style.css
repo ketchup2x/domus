@@ -839,3 +839,12 @@ a.wr-lt:hover{text-decoration:underline}
 /* 머리: 휴대폰에서도 데스크톱과 같은 배치·비율로 통째로 줄임 (줄바꿈 없음) */
 @media (max-width:560px){.hd{flex-wrap:nowrap;justify-content:space-between;font-size:1.86vw;gap:0 1.4em;padding-left:2.6vw;padding-right:2.6vw;padding-top:6vw;min-height:0}
   .hd-l,.hd-r{white-space:nowrap;flex:0 0 auto}.hd-l{gap:1em}.seal{width:4.6em;height:4.6em}.kv{gap:0 .7em}.hd-r{gap:0 .9em}.hd .acc{gap:.8em}.hd .nav{gap:0 1.1em;margin-top:.5em}}
+/* 게임 버전 표시: 제목 옆 updated/new/removed, 장면 안 바뀐 줄 (보기 설정 changes) */
+.ev-up{color:#2F6B8A}
+.ev-rm{color:var(--muted);text-decoration:line-through}
+.b-win mark.chg,mark.chg{background:rgba(47,107,138,.13);color:inherit;border-bottom:1px dotted #2F6B8A;cursor:pointer;padding:0 1px}
+.b-win mark.chg.open,mark.chg.open{background:rgba(47,107,138,.22)}
+.chg-old{display:block;margin:4px 0 6px;padding:4px 8px;border-left:2px solid var(--faint);color:var(--muted);font-size:.92em;text-decoration:line-through;text-decoration-color:rgba(0,0,0,.25)}
+.chg-old[hidden]{display:none}
+.pl-chg{font-size:.8em;color:#2F6B8A;margin:0 0 8px}
+.bk-hold{margin-top:10px}

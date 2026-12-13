@@ -200,7 +200,7 @@ const api = live ? {
   async scriptCounts(){ const {data,error}=await sb.rpc('script_counts'); if(error) throw error; return data||{}; },
   async scriptList(npc){ const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,head,links').eq('npc',npc).order('ord'); if(error) throw error; return data||[]; },
   async scriptFull(npc){ const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,head,body,links').eq('npc',npc).order('ord'); if(error) throw error; return data||[]; },
-  async scriptIndex(){ const out=[]; for(let a=0;;a+=1000){ const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,title:head->title,chars:head->chars,ment:head->ment,lead:head->lead,gord:head->gord,where:head->where,ev:head->ev').order('ord').order('id').range(a,a+999); if(error) throw error; out.push(...(data||[])); if(!data||data.length<1000) break; } return out; },
+  async scriptIndex(){ const out=[]; for(let a=0;;a+=1000){ const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,title:head->title,chars:head->chars,ment:head->ment,lead:head->lead,gord:head->gord,where:head->where,ev:head->ev,since:head->since,upd:head->upd,rem:head->rem').order('ord').order('id').range(a,a+999); if(error) throw error; out.push(...(data||[])); if(!data||data.length<1000) break; } return out; },
   async scriptGet(id){ const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,head,body,links').eq('id',id).maybeSingle(); if(error) throw error; return data; },
   async scriptFind(q){ const k=String(q).toLowerCase().replace(/[\\%_]/g,m=>'\\'+m); const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,head').ilike('find','%'+k+'%').order('npc').order('ord').limit(200); if(error) throw error; return data||[]; },
   async scriptFrom(id){ const {data,error}=await sb.from('scripts').select('id,npc,grp,ord,head').contains('links',[id]).limit(50); if(error) throw error; return data||[]; },
@@ -243,7 +243,7 @@ const api = live ? {
   async scriptCounts(){ const o={}; demo.scr().forEach(r=>o[r.npc]=(o[r.npc]||0)+1); return o; },
   async scriptList(npc){ return clone(demo.scr().filter(r=>r.npc===npc).sort((a,b)=>a.ord-b.ord).map(({body,find,...r})=>r)); },
   async scriptFull(npc){ return clone(demo.scr().filter(r=>r.npc===npc).sort((a,b)=>a.ord-b.ord).map(({find,...r})=>r)); },
-  async scriptIndex(){ return clone(demo.scr().slice().sort((a,b)=>a.ord-b.ord).map(r=>({id:r.id,npc:r.npc,grp:r.grp,ord:r.ord,title:r.head?.title,chars:r.head?.chars,ment:r.head?.ment,lead:r.head?.lead,gord:r.head?.gord,where:r.head?.where,ev:r.head?.ev}))); },
+  async scriptIndex(){ return clone(demo.scr().slice().sort((a,b)=>a.ord-b.ord).map(r=>({id:r.id,npc:r.npc,grp:r.grp,ord:r.ord,title:r.head?.title,chars:r.head?.chars,ment:r.head?.ment,lead:r.head?.lead,gord:r.head?.gord,where:r.head?.where,ev:r.head?.ev,since:r.head?.since,upd:r.head?.upd,rem:r.head?.rem}))); },
   async scriptGet(id){ const r=demo.scr().find(r=>r.id===id); if(!r) return null; const {find,...x}=r; return clone(x); },
   async scriptFind(q){ q=String(q).toLowerCase(); return clone(demo.scr().filter(r=>r.find.includes(q)).sort((a,b)=>a.npc<b.npc?-1:a.npc>b.npc?1:a.ord-b.ord).slice(0,200).map(({body,find,...r})=>r)); },
   async scriptFrom(id){ return clone(demo.scr().filter(r=>(r.links||[]).includes(id)).slice(0,50).map(({body,find,...r})=>r)); },
@@ -317,7 +317,7 @@ const pronPick = (a,b,w) => { const p=pronNow(w); if(p==='he') return a; if(p===
   if(p==='they'){ const t=THEY[a.toLowerCase().replace(/&#0?39;|&#x27;|&apos;|’/g,"'")]; if(t) return a[0]===a[0].toUpperCase()?t[0].toUpperCase()+t.slice(1):t; }
   return a+'/'+b; };
 const SL = h => window.sceneLinks ? sceneLinks(h) : h;
-const rich = v => { let h=SL(inlineAlts(condFill(fmt(v),1)));
+const rich = v => { let h=SL(inlineAlts(condFill(fmt(v),1))); if(h.includes('\u2063')) h=chgHTML(h);
   h=h.replace(/\{(\*?)([^{}:\n<>\/*]{1,40})\/([^{}:\n<>]{1,40})\}/g,(m0,s,a,b)=>`<span class="alt${s?' alt-pc':''}" title="${s?'PC · ':''}${a}/${b}">${pronPick(a,b,s?'pc':'npc')}</span>`);
   for(let k=0;k<2;k++) h=h.replace(/\{([a-z][a-z -]{1,30}):\s*([^{}]*?)\}/g,(m0,ks,t)=>{ const cl=ks.toLowerCase().split(/\s+/).filter(Boolean); return cl.every(x=>/^[a-z][a-z-]*$/.test(x)) ? `<span class="${cl.map(x=>TXT_DECO.includes(x)?'dx-'+(x==='gray'?'grey':x):'dx-unk').join(' ')}">${t}</span>` : m0; });
   h=h.split('\n').map(l=>{ let m=l.match(RES_TAIL); if(m && m.index>0) return l.slice(0,m.index)+resBadges(m[1]);
@@ -1312,7 +1312,24 @@ document.addEventListener('click', e=>{ const t=e.target; if(!t.closest) return;
 document.addEventListener('change', e=>{ const x=e.target; if(!x.matches || !x.matches('[data-sfk]')) return; if(x.checked) SF.set.add(x.dataset.sfk); else SF.set.delete(x.dataset.sfk); sfSave(); sfRe(); });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && SF.open){ SF.open=false; sfRe(); } });
 /* 목록에 붙는 작은 표시: (주요 NPC) · mentioned */
-const evTags = e => `${e._lead?` <span class="ev-tg">(${esc(e._lead)})</span>`:''}${e._ment?` <span class="ev-tg ev-m">mentioned</span>`:''}${e._ev?` <span class="ev-tg ev-e">event</span>`:''}`;
+const evTags = e => `${e._lead?` <span class="ev-tg">(${esc(e._lead)})</span>`:''}${e._ment?` <span class="ev-tg ev-m">mentioned</span>`:''}${e._ev?` <span class="ev-tg ev-e">event</span>`:''}${verTag(e)}`;
+/* 게임 버전 표시 (업데이트 도구가 넣은 Since · Updated · Removed). 보기 설정 changes: show/hide */
+let chgShow = null;
+const chgOn = () => { if(chgShow===null){ try { chgShow=localStorage.getItem('domus-chg')!=='off'; } catch(e){ chgShow=true; } } return chgShow; };
+const verTag = e => !chgOn() ? '' : e._rem ? ` <span class="ev-tg ev-rm" title="${esc(TT('removed from the game in {v}',{v:e._rem},1))}">${esc(TT('removed {v}',{v:e._rem},1))}</span>`
+  : e._upd ? ` <span class="ev-tg ev-up" title="${esc(TT('changed in {v}',{v:e._upd},1))}">${esc(TT('updated {v}',{v:e._upd},1))}</span>` : e._since ? ` <span class="ev-tg ev-up">${esc(TT('new {v}',{v:e._since},1))}</span>` : '';
+/* 바뀐 줄 표시: 이 장면에서 바뀐 줄(영어)에 표시를 붙이고, 누르면 이전 글이 보임. 표시 기호는 rich() 뒤에 태그로 바뀜 */
+const CHG_O='\u2063c\u2063', CHG_C='\u2063/c\u2063', OLD_O='\u2063o\u2063', OLD_C='\u2063/o\u2063';
+function markChanged(text, hist, sid){ if(!chgOn() || LANG!=='en' || !Array.isArray(hist) || !hist.length) return text;
+  const hs=hist.filter(x=>String(x.s)===String(sid) && x.n); if(!hs.length) return text;
+  return String(text).split('\n').map(l=>{ const x=[...hs].reverse().find(h=>String(h.n).trim()===l.trim()); if(!x) return l;
+    const m=l.match(/^(\|*\s*(?:\[[^\]]*\]\s*|⟦[^⟧]*⟧\s*)*)([\s\S]*)$/), pre=m?m[1]:'', body=m?m[2]:l; if(!body.trim()) return l;
+    const ob=String(x.o||'').replace(/^\|*\s*(?:\[[^\]]*\]\s*|⟦[^⟧]*⟧\s*)*/,'');
+    return pre+CHG_O+x.v+'\u2063'+body+CHG_C+OLD_O+(ob||'—')+OLD_C; }).join('\n'); }
+const chgHTML = h => String(h).replace(/\u2063c\u2063([^\u2063]*)\u2063/g,(m0,v)=>`<mark class="chg" tabindex="0" title="${esc(TT('changed in {v} · click to see the earlier text',{v},1))}">`).replace(/\u2063\/c\u2063/g,'</mark>')
+  .replace(/\u2063o\u2063/g,'<span class="chg-old" hidden>').replace(/\u2063\/o\u2063/g,'</span>');
+const sceneChg = (e, sid) => { if(!chgOn()) return ''; const hs=(SCR.full[e._id]?.head?.hist||[]).filter(x=>String(x.s)===String(sid)); if(!hs.length) return '';
+  const v=hs[hs.length-1].v; return `<div class="pl-chg">${esc(TT('this scene changed in {v}',{v},1))}${LANG!=='en'?' · '+esc(T('marks show in English')):''}</div>`; };
 const placeList = () => { const m=new Map(); (SCR.idx||[]).forEach(r=>{ if(!placeKey(r.npc)) return; if(!m.has(r.npc)) m.set(r.npc,[]); m.get(r.npc).push(r); });
   return [...m.entries()].sort((a,b)=>a[0]<b[0]?-1:1).map(([k,rows])=>{ const evs=foldGroups(rows.map(r=>({...rowEv(r), group:String(r.lead||(r.chars||[])[0]||'NO NPC').toUpperCase(), _gord:''})));
     return {name:placeName(k), id:k, role:'', place:'', profile:'', edit:'', events:evs, _loaded:true, _count:evs.length, _place:1}; }); };
@@ -1326,7 +1343,7 @@ const scrAsk = () => !scrDirty() || confirm('저장하지 않은 내용이 있�
 const scrLeave = () => { if(!scrAsk()) return false; scrClose(); return true; };
 const scrG = fn => function(e){ if(!scrLeave()){ if(e?.target?.tagName==='SELECT'){ const o=[...e.target.options].findIndex(x=>x.defaultSelected); if(o>=0) e.target.selectedIndex=o; } return; } return fn.apply(this, arguments); };
 const scrDrop = npc => { delete SCR.list[npc]; SCR.counts=null; SCR.idx=null; SCR.find={}; SCR.from={}; Object.keys(SCR.full).forEach(id=>{ if(SCR.full[id].npc===npc) delete SCR.full[id]; }); };
-const rowEv = r => ({...loc(r.head||{title:r.title, chars:r.chars||[], lead:r.lead, where:r.where}), ...(SCR.full[r.id]?loc(SCR.full[r.id].head||{}):{}), group:String(r.grp||(placeKey(r.npc)?OTHER_G:'EVENTS')).toUpperCase(), _id:r.id, _ord:r.ord, _gord:r.gord});
+const rowEv = r => ({...loc(r.head||{title:r.title, chars:r.chars||[], lead:r.lead, where:r.where}), ...(SCR.full[r.id]?loc(SCR.full[r.id].head||{}):{}), group:String(r.grp||(placeKey(r.npc)?OTHER_G:'EVENTS')).toUpperCase(), _id:r.id, _ord:r.ord, _gord:r.gord, _since:r.since||r.head?.since, _upd:r.upd||r.head?.upd, _rem:r.rem||r.head?.rem});
 const npcs = () => { const raw=npcsRaw(); return loc(raw).map((n,i)=>{ const id=raw[i].id||'', legacy=(n.events||[]).map(e=>({...e,_legacy:1})), rows=SCR.idx?foldGroups(idxForNpc(raw[i]), raw[i]):[];
   return {...n, id, events:[...legacy, ...rows], _loaded:!!SCR.idx, _count:legacy.length+rows.length}; }); };
 const evId = k => 'E'+pad(k+1);
@@ -1456,7 +1473,8 @@ function playDoc(e, pre){
   const fr=it.first?fromOf(e):[];
   let h=head+(fr.length?`<div class="pl-from">${esc(T('FROM'))} ${fr.map(r=>`<button class="lk" data-gos="${esc(r.id)}">${esc(fromName(r))}</button>`).join(', ')}</div>`:'');
   if(it.back) h+=`<button class="pl-back" data-pl="${K}|b">${esc(T('← previous choice'))}</button>`;
-  h+=blocksHTML(it.text, pre);
+  h+=sceneChg(e, it.cur.id);
+  h+=blocksHTML(markChanged(it.text, SCR.full[e._id]?.head?.hist, it.cur.id), pre);
   if(it.opts.length) h+=`<div class="pl-opts">${it.opts.map((o,j)=>`<button class="pl-opt${o.seen?' seen':''}" data-pl="${K}|${o.k}|${o.i}"><span class="pl-n">(${j+1})</span><span class="pl-b">${o.cond.length?`<span class="pl-cs">${o.cond.map(c=>`<span class="pl-cond">[${esc(condTxt(c))}]</span>`).join(' ')}</span>`:''}<span class="pl-t">${o.k==='o'?esc(T('IF')):rich(o.text)}</span>${o.res.map(r=>`<span class="rs" data-s="${esc(String(r.s||'+')[0])}">${esc(resTxt(r))}</span>`).join('')}</span><span class="pl-to">${esc(toLabel(it,o.to,o.toName))}</span></button>`).join('')}</div>`;
   if(it.next) h+=`<button class="pl-next" data-pl="${K}|n"${it.next.ready?'':' disabled'}>${esc(T(it.next.ready?'continue':'see every choice to continue'))} ${esc(toLabel(it,it.next.to,it.next.toName)||'→')}</button>`;
   if(it.end) h+=`<div class="pl-end">${esc(T('END'))}</div>`;
@@ -1591,6 +1609,7 @@ function scriptPage(mode, id){
   $('[data-filsel]',f)?.addEventListener('change',scrG(e=>{ scriptFil=e.target.value; scriptEv=0; re(); }));
   $('[data-pronpc]',f)?.addEventListener('change',scrG(e=>{ pronSet('pc',e.target.value); re(); }));
   $('[data-pronnpc]',f)?.addEventListener('change',scrG(e=>{ pronSet('npc',e.target.value); re(); }));
+  $('[data-chgsel]',f)?.addEventListener('change',scrG(e=>{ chgShow=e.target.value==='on'; try { localStorage.setItem('domus-chg',chgShow?'on':'off'); } catch(x){} re(); }));
   $('[data-viewsel]',f)?.addEventListener('change',scrG(e=>{ location.hash='#'+e.target.value+(scriptSel>=0?'/'+scriptSel:''); }));
   $('[data-act=edit-script]',f)?.addEventListener('click', ()=>editScriptSettings());
   $$('[data-npc]',f).forEach(b=>b.onclick=scrG(()=>{ const k=+b.dataset.npc; scriptSel=k; scriptEv=0; qaEv=0; scriptFil=''; if(location.hash==='#'+mode+'/'+k) pages[mode](k); else location.hash='#'+mode+'/'+k; }));
@@ -1618,7 +1637,7 @@ const filSel = () => { const n=npcsRaw()[scriptSel]; if(!n || byNow()!=='npc' ||
 /* explorer 둘째 줄: by · show · pronoun */
 const scrOpts = qa => { const by=byNow(), sel=(k,lab,opts,v)=>`<label class="fmt-sw"><span>${lab}:</span><span class="fmt-sel"><select data-${k} aria-label="${lab}">${opts.map(([x,t])=>`<option value="${x}" ${x===v?'selected':''}>${esc(t)}</option>`).join('')}</select></span></label>`;
   const vw=sel('viewsel','view',[['script',T('scripts')],['qa',T('Q&A')]],qa?'qa':'script'); if(qa) return vw + sel('pronpc','you',PRON_OPTS,pronNow('pc')) + sel('pronnpc','npc',PRON_OPTS,pronNow('npc'));
-  return vw + sel('bysel','by',[['npc','NPC'],['place','PLACE']],by) + (by==='npc'?sel('whosel','show',[['all','all'],['app','appears'],['ment','mentioned']],scriptWho):'') + sel('pronpc','you',PRON_OPTS,pronNow('pc')) + sel('pronnpc','npc',PRON_OPTS,pronNow('npc')); };
+  return vw + sel('bysel','by',[['npc','NPC'],['place','PLACE']],by) + (by==='npc'?sel('whosel','show',[['all','all'],['app','appears'],['ment','mentioned']],scriptWho):'') + sel('pronpc','you',PRON_OPTS,pronNow('pc')) + sel('pronnpc','npc',PRON_OPTS,pronNow('npc')) + sel('chgsel','changes',[['on','show'],['off','hide']],chgOn()?'on':'off'); };
 const PRON_OPTS = [['both','he/she'],['he','he'],['she','she'],['they','they']];
 /* 07 · viewer: 왼쪽 목록 + 줄 번호가 붙은 본문 한 장 */
 function scriptV(list){
@@ -1892,3 +1911,7 @@ async function sbAll(mk){ const out=[]; for(let a=0;;a+=1000){ const {data,error
 /* NPC 이름(영어·한국어, 첫 글자 대문자 형태까지) — Q&A 태그와 맞춰 봄 */
 function qaNames(npc){ const n=npcsRaw().find(x=>x.id===npc); if(!n) return []; const v=[L(n.name,'en'),L(n.name,'ko')].map(x=>String(x||'').trim()).filter(Boolean); return [...new Set([...v, ...v.map(x=>x.toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase()))])]; }
 function qaCountBy(rows){ const o={}; npcsRaw().forEach(n=>{ if(!n.id) return; const ks=nameKeys(n); o[n.id]=rows.filter(r=>r.npc===n.id || (r.tags||[]).some(t=>ks.includes(String(t).trim().toLowerCase()))).length; }); return o; }
+
+/* 바뀐 줄을 누르면 이전 글을 보였다 숨김 */
+document.addEventListener('click', e=>{ const m=e.target.closest && e.target.closest('mark.chg'); if(!m) return; const o=m.nextElementSibling; if(o && o.classList.contains('chg-old')){ o.hidden=!o.hidden; m.classList.toggle('open', !o.hidden); } });
+document.addEventListener('keydown', e=>{ if(e.key!=='Enter') return; const m=e.target.closest && e.target.closest('mark.chg'); if(m) m.click(); });

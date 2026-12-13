@@ -512,7 +512,7 @@ function cond(e){ e=String(e||'').trim().replace(/\)(or|and)\(/g,') $1 (').repla
   const groups=[[]], seps=[]; parts.forEach(([t,sp])=>{ groups[groups.length-1].push(atom(t)); if(sp===' or '||sp==='||'){ groups.push([]); seps.push(' 또는 '); } });
   return groups.map(g=>{ let h=hourMerge(g).filter(Boolean); if(h.length>1) h=h.filter(x=>x!=='항상'); return h.join(', '); }).join(' 또는 ').replace(/\s+/g,' '); }
 const CACHE = new Map();
-window.condK = code => { code=String(code||''); if(CACHE.has(code)) return CACHE.get(code); const code0=code; code=code.replace(/\/\*[\s\S]*?\*\//g,' ').trim(); let r; try { r=cond(code); } catch(e){ r=code; } CACHE.set(code0,r); return r; };
+window.condK = code => { code=String(code||''); { const al=window.COND_ALIAS, k=code.trim(); if(al && al[k]) code=al[k]; } /* 게임에서 변수 이름만 바뀐 조건은 옛 조건의 풀이를 씀 (cond-alias.js, 업데이트 도구가 만듦) */ if(CACHE.has(code)) return CACHE.get(code); const code0=code; code=code.replace(/\/\*[\s\S]*?\*\//g,' ').trim(); let r; try { r=cond(code); } catch(e){ r=code; } CACHE.set(code0,r); return r; };
 /* 글 안의 ⟦코드⟧를 풀어 씀 (보여 줄 때만) */
 const unesc = c => c.replace(/&quot;/g,'"').replace(/&#0?39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
 const escH = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -521,7 +521,7 @@ window.sceneLinks = h => String(h||'').replace(/「([^」]+)」(?=에서| 등| �
 /* 큰 사전(cond-dict.js·cond-vars.js)은 스크립트·Q&A·글쓰기 화면을 처음 열 때만 받음 (첫 화면 가볍게) */
 const VER = (document.currentScript?.src.match(/\?v=[^&]+/)||[''])[0];
 let LOADING = null;
-window.condLoad = () => LOADING || (LOADING = Promise.all(['cond-dict.js','cond-vars.js'].map(f => new Promise(ok => {
+window.condLoad = () => LOADING || (LOADING = Promise.all(['cond-dict.js','cond-vars.js','cond-alias.js'].map(f => new Promise(ok => {
   const el=document.createElement('script'); el.src=f+VER; el.onload=ok; el.onerror=()=>{ console.warn('load fail', f); ok(); }; document.head.appendChild(el); })))
   .then(()=>CACHE.clear()));
 window.condFill = (s, html) => { const f = c => { const k=window.condK(html?unesc(c):c); return html?escH(k):k; };
