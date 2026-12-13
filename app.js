@@ -26,6 +26,7 @@ const KR = {'f-mono':'Pretendard Variable','f-type':'Pretendard Variable','f-han
 const VARS = [
   ['bg','color','Background','#EBEBEA'], ['ink','color','Ink','#161616'], ['muted','color','Muted text','#5C5C5C'],
   ['line','color','Rules / lines','#C6C6C6'], ['accent','color','Accent (stamps)','#8E2A20'], ['act','color','Edit buttons','#2F55B4'], ['paper','color','Paper (main sheet)','#F4F4F1'],
+  ['hl','color','Highlight (game changes)','#FFF4C2'], ['hl2','color','Highlight (changed words)','#FFD84D'],
   ['f-mono','font','Interface','IBM Plex Mono'], ['f-narrow','font','Headings / labels','Archivo Narrow'], ['f-type','font','Typed values','Courier Prime'],
   ['f-hand','font','Handwriting','Caveat'], ['f-form','font','Printed form','Arial'], ['f-read','font','Reading text (scripts)','IBM Plex Sans'], ['f-title','font','Title (gate)','Garamond'],
   ['fs','size','Base text size',11,'px',9,16,.5], ['scale','size','Object size (file page)',100,'%',60,100,1]
@@ -289,7 +290,7 @@ const secData = (d,key) => (d.sections && d.sections[key]) || {rows:[]};
 /* 고정 문구도 {en,ko} 가능: 디자인 창에서 쓰는 언어를 ko로 바꿔 입력 */
 const txt = k => esc(L(S.design?.texts?.[k] ?? (TEXTS.find(t=>t[0]===k)||[])[3] ?? ''));
 /* 스크립트 본문 꾸밈: {He/She} 성별 낱말, {red: 글} {sway: 글} 글자 꾸밈, 줄 끝 | ++ Respect / (+Rage -Love) 결과 */
-const TXT_DECO = ['red','green','blue','purple','pink','teal','gold','grey','gray','bold','italic','sway','jitter','spiral','lewd','lblue','orange','tangerine','yellow','brown','forest-green','black','meek','brat','sub','def','narration'];
+const TXT_DECO = ['red','green','blue','purple','pink','teal','gold','grey','gray','bold','italic','sway','jitter','spiral','lewd','lblue','orange','tangerine','yellow','brown','forest-green','black','meek','brat','sub','def','narration','wraith','wraith-flicker','witch','witch-gone','witchbloom','tentacle','fading','erase-from-history','small-description','description','title','white'];
 const RES_TAIL = /((?:\s*\|\s*[+-](?:\s*[+-]){0,2}\s*[A-Za-z][^|<\n]*?)+)\s*$/;
 const resLine = s => (String(s).match(/[+-]{1,3}\s*[A-Za-z][\w'’ .]*?(?=\s+[+-]|\s*$)/g)||[]).map(x=>resBadges(x)).join('');
 const resBadges = s => s.split('|').map(x=>x.trim()).filter(Boolean).map(x=>{ const m=x.match(/^([+-](?:\s*[+-]){0,2})\s*(.+)$/); return m?`<span class="rs" data-s="${m[1].replace(/\s+/g,'')[0]}">${m[1].replace(/\s+/g,'')} ${m[2]}</span>`:''; }).join('');
@@ -408,6 +409,7 @@ const UI_TEXT = [
   ['script','no Q&A yet'],['script','{n} linked'],['script','Q&A · {n} entries'],['script','npc Q&A · {n} data sets'],['script','RCS Q&A EXPLORER'],['script','RCS Q&A EXPLORER — SEARCH'],
   ['script','Q&A LIBRARY · VOL DOM002'],['script','One data set per NPC. Each member is one question with its follow-ups.'],['script','END OF QUESTION {id}'],
   ['script','filter'],['script','FILTER'],['script','SEARCH IN'],['script','titles and text'],['script','titles only'],['script','any of them'],['script','all of them'],['script','reset'],['script','close'],
+  ['script','(no line here)'],['script','English changed in {v} · click to compare'],['script','English now'],['script','before'],['script','before {v}'],['script','changed in {v}'],['script','changed in {v} · click to see the earlier text'],['script','earlier versions ({n})'],['script','new {v}'],['script','removed from the game in {v}'],['script','removed {v}'],['script','shared text'],['script','show'],['script','show the English changes'],['script','this scene was added in {v}'],['script','title before {v}'],['script','updated {v}'],['script','{n} line(s) changed in {v}'],['script','{n} scene(s) removed in {v}'],['script','now'],['script','removed'],['script','added {v}'],['script','edited {v}'],['script','rewritten {v}'],['script','punctuation {v}'],['script','line removed {v}'],['script','by'],['script','you'],['script','npc'],['script','changes'],['script','PLACE'],['script','all'],['script','appears'],['script','mentioned'],['script','latest'],['script','hide'],
   ['script','ACCESS RESTRICTED'],['script','show NPCs'],['script','SHOW NPCS'],['script','show all']
 ];
 /* 한국어 기본값 (화면 글자에서 고치면 그 값이 우선) */
@@ -1689,7 +1691,7 @@ const filSel = () => { const n=npcsRaw()[scriptSel]; if(!n || byNow()!=='npc' ||
   const o=(v,t)=>`<option value="${esc(v)}" ${v===scriptFil?'selected':''}>${esc(t)}</option>`, srt=m=>[...m.entries()].sort((a,b)=>a[1]<b[1]?-1:1);
   return `<label style="display:flex;align-items:center;gap:8px"><span>filter:</span><span class="fmt-sel"><select data-filsel aria-label="Filter">${o('','all')}${cast.size?`<optgroup label="cast">${srt(cast).map(([k,t])=>o('c:'+k,t)).join('')}</optgroup>`:''}${pl.size?`<optgroup label="place">${srt(pl).map(([k,t])=>o('p:'+k,t)).join('')}</optgroup>`:''}${ev?o('e','event'):''}</select></span></label>`; };
 /* explorer 둘째 줄: by · show · pronoun */
-const scrOpts = qa => { const by=byNow(), sel=(k,lab,opts,v)=>`<label class="fmt-sw"><span>${lab}:</span><span class="fmt-sel"><select data-${k} aria-label="${lab}">${opts.map(([x,t])=>`<option value="${x}" ${x===v?'selected':''}>${esc(t)}</option>`).join('')}</select></span></label>`;
+const scrOpts = qa => { const by=byNow(), sel=(k,lab,opts,v)=>`<label class="fmt-sw"><span>${esc(T(lab))}:</span><span class="fmt-sel"><select data-${k} aria-label="${esc(T(lab))}">${opts.map(([x,t])=>`<option value="${x}" ${x===v?'selected':''}>${esc(T(t))}</option>`).join('')}</select></span></label>`;
   const vw=sel('viewsel','view',[['script',T('scripts')],['qa',T('Q&A')]],qa?'qa':'script'); if(qa) return vw + sel('pronpc','you',PRON_OPTS,pronNow('pc')) + sel('pronnpc','npc',PRON_OPTS,pronNow('npc'));
   return vw + sel('bysel','by',[['npc','NPC'],['place','PLACE']],by) + (by==='npc'?sel('whosel','show',[['all','all'],['app','appears'],['ment','mentioned']],scriptWho):'') + sel('pronpc','you',PRON_OPTS,pronNow('pc')) + sel('pronnpc','npc',PRON_OPTS,pronNow('npc')) + sel('chgsel','changes',[['last','latest'],['all','all'],['off','hide']],chgMode()); };
 const PRON_OPTS = [['both','he/she'],['he','he'],['she','she'],['they','they']];

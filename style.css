@@ -1,7 +1,7 @@
 /* Domus Orphanage — 공통 스타일
    색·글꼴·크기는 아래 변수로만 지정하고, 관리자 디자인 패널이 페이지마다 이 값을 덮어씁니다. */
 :root{
-  --bg:#EBEBEA; --ink:#161616; --muted:#5C5C5C; --faint:#8A8A8A; --line:#C6C6C6; --accent:#8E2A20; --paper:#F4F4F1;
+  --bg:#EBEBEA; --ink:#161616; --muted:#5C5C5C; --faint:#8A8A8A; --line:#C6C6C6; --accent:#8E2A20; --paper:#F4F4F1; --hl:#FFF4C2; --hl2:#FFD84D;
   --f-mono:'IBM Plex Mono',monospace; --f-narrow:'Archivo Narrow',sans-serif; --f-type:'Courier Prime',monospace;
   --f-hand:'Caveat',cursive; --f-form:Arial,Helvetica,sans-serif; --f-read:'IBM Plex Sans',sans-serif;
   --fs:11px; --scale:1;
@@ -607,14 +607,29 @@ a.wr-lt:hover{text-decoration:underline}
 .rs[data-s="-"]{color:#2E6B3A}
 .dx-red{color:#B3261E}.dx-green{color:#2E7D32}.dx-blue{color:#1F5FAF}.dx-purple{color:#7B3FA0}.dx-pink{color:#C2185B}.dx-teal{color:#00796B}.dx-gold{color:#A87A00}.dx-grey{color:var(--muted)}
 .dx-bold{font-weight:700}.dx-italic{font-style:italic}
-.dx-sway,.dx-jitter{display:inline-block}
-.dx-sway{animation:dxSway 3.2s ease-in-out infinite;transform-origin:50% 80%}
-.dx-jitter{animation:dxJitter .32s steps(2,end) infinite}
-.dx-spiral{animation:dxGlow 2.6s ease-in-out infinite}
-@keyframes dxSway{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(1px) rotate(.8deg)}75%{transform:translateX(-1px) rotate(-.8deg)}}
-@keyframes dxJitter{0%{transform:translate(0,0)}25%{transform:translate(.5px,-.4px)}50%{transform:translate(-.4px,.5px)}75%{transform:translate(.4px,.3px)}}
+/* 게임 글자 효과 (게임 CSS를 밝은 바탕에 맞춤). jitter = 흥분 떨림, sway = 술 취함, spiral = 최면 */
+.dx-sway,.dx-jitter,.dx-spiral{display:inline-block}
+.dx-jitter{text-shadow:0 0 6px rgba(228,0,129,.45);animation:dxJitter 5s steps(1) infinite}
+.dx-sway{text-shadow:0 0 6px rgba(236,53,53,.45);animation:dxSway 4s cubic-bezier(.42,0,.58,1) infinite;transform-origin:50% 60%}
+.dx-spiral{background:linear-gradient(45deg,#8b5cf6,#a855f7,#c084fc,#e879f9);background-size:200% 200%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:dxHue 10s ease-in-out infinite}
+.dx-wraith,.dx-wraith-flicker{color:#55506a;text-shadow:0 0 6px rgba(136,0,255,.4),0 0 14px rgba(136,0,255,.2)}
+.dx-wraith-flicker{animation:dxAppear 3s 1 both}
+.dx-witch,.dx-witch-gone{color:#3c5a34;text-shadow:0 0 6px rgba(56,178,10,.45),0 0 14px rgba(56,178,10,.2)}
+.dx-witch-gone{opacity:.55}
+.dx-witchbloom{color:#8A3EB6}
+.dx-tentacle{background:linear-gradient(90deg,#80f,#80f,#80f,#ff1493,#80f,#80f);background-size:600px 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:dxSlide 20s linear infinite}
+.dx-fading{color:#55506a;text-shadow:0 0 10px rgba(136,0,255,.35);animation:dxFade 2.4s ease-in 1 both}.dx-fading:hover{animation:none;opacity:1}
+.dx-erase-from-history{color:#6a6a8a;animation:dxFlicker 6s infinite}
+.dx-small-description,.dx-description{font-size:.86em;color:var(--muted)}.dx-title{font-weight:700}.dx-white{color:#8f8f8f;text-shadow:0 0 1px #fff}
+@keyframes dxHue{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes dxAppear{0%,80%{opacity:0}100%{opacity:1}}
+@keyframes dxSlide{to{background-position:-600px 0}}
+@keyframes dxFade{0%,60%{opacity:1}100%{opacity:.35}}
+@keyframes dxFlicker{0%,19.9%,22%,62.9%,64%,64.9%,70%,100%{opacity:1}20%,21.9%,63%,63.9%,65%,69.9%{opacity:.4}}
+@keyframes dxSway{0%,100%{transform:rotate(1deg)}50%{transform:rotate(-1deg)}}
+@keyframes dxJitter{0%{transform:translateY(-1px)}1%,11%,16%,31%,46%,61%,76%,91%{transform:none}10%{transform:translateY(2px)}15%{transform:translateY(1px)}30%{transform:translateX(1px)}45%{transform:translateY(-1px)}60%{transform:translateX(-1px)}75%{transform:translateY(1px)}90%{transform:translateX(1px)}}
 @keyframes dxGlow{0%,100%{text-shadow:0 0 0 transparent}50%{text-shadow:0 0 6px currentColor}}
-@media (prefers-reduced-motion:reduce){.dx-sway,.dx-jitter,.dx-spiral{animation:none}}
+@media (prefers-reduced-motion:reduce){.dx-sway,.dx-jitter,.dx-spiral,.dx-tentacle,.dx-wraith-flicker,.dx-fading,.dx-erase-from-history{animation:none}}
 .nd-w{grid-column:1/-1;display:flex;gap:8px;align-items:baseline}
 .nd,.nd ul{margin:0;padding:0;list-style:none}
 .nd>li{padding:1px 0}
@@ -840,22 +855,22 @@ a.wr-lt:hover{text-decoration:underline}
 @media (max-width:560px){.hd{flex-wrap:nowrap;justify-content:space-between;font-size:1.86vw;gap:0 1.4em;padding-left:2.6vw;padding-right:2.6vw;padding-top:6vw;min-height:0}
   .hd-l,.hd-r{white-space:nowrap;flex:0 0 auto}.hd-l{gap:1em}.seal{width:4.6em;height:4.6em}.kv{gap:0 .7em}.hd-r{gap:0 .9em}.hd .acc{gap:.8em}.hd .nav{gap:0 1.1em;margin-top:.5em}}
 /* 게임 버전 표시: 제목 옆 updated/new/removed, 장면 안 바뀐 줄 (보기 설정 changes) */
-.ev-up{color:#8a6a00}
+.ev-up{color:var(--ink);background:var(--hl);padding:0 3px}
 .ev-rm{color:var(--muted);text-decoration:line-through}
-.b-win mark.vc,mark.vc{background:#fff4c2;color:inherit;cursor:pointer;padding:0 1px}
-.b-win mark.vc.open,mark.vc.open,mark.vc:focus-visible{background:#ffe98a;outline:none}
-.b-win mark.vc .vc-w,mark.vc .vc-w{font-weight:inherit;background:#ffd84d;box-shadow:0 1px 0 #c9a200}
-.b-win mark.vc-k,mark.vc-k{background:#fff4c2;border-bottom:1px dashed #b8860b}
+.b-win mark.vc,mark.vc{background:var(--hl);color:inherit;cursor:pointer;padding:0 1px}
+.b-win mark.vc.open,mark.vc.open,mark.vc:focus-visible{background:color-mix(in srgb,var(--hl2) 55%,var(--hl));outline:none}
+.b-win mark.vc .vc-w,mark.vc .vc-w{font-weight:inherit;background:var(--hl2)}
+.b-win mark.vc-k,mark.vc-k{border-bottom:1px dashed var(--muted)}
 .b-win mark.vc-r,mark.vc-r{background:none;padding:0}
-.vc-tag{font-size:.7em;color:#8a6a00;margin-left:5px;white-space:nowrap;vertical-align:1px;font-weight:500}
-mark.vc-r .vc-tag{margin-left:0;border:1px solid #d4b44a;padding:0 4px;background:#fffbe6}
-.vc-old{display:block;margin:4px 0 10px;padding:6px 10px;border-left:2px solid #d4b44a;background:rgba(0,0,0,.03);font-size:.93em}
+.vc-tag{font-size:.7em;color:var(--muted);margin-left:5px;white-space:nowrap;vertical-align:1px}
+mark.vc-r .vc-tag{margin-left:0;border:1px solid var(--line);padding:0 4px;background:var(--hl)}
+.vc-old{display:block;margin:4px 0 10px;padding:6px 10px;border-left:2px solid var(--hl2);background:color-mix(in srgb,var(--hl) 35%,transparent);font-size:.93em}
 .vc-old[hidden]{display:none}
-.vc-e{display:block}.vc-e+.vc-e{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(0,0,0,.12)}.vc-e[hidden]{display:none}
-.vc-v{display:block;font-size:.76em;color:#8a6a00;letter-spacing:.03em}
-.vc-x{font-weight:inherit;background:#f6d5d0;text-decoration:line-through;text-decoration-color:rgba(150,40,30,.6)}
+.vc-e{display:block}.vc-e+.vc-e{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}.vc-e[hidden]{display:none}
+.vc-v{display:block;font-size:.76em;color:var(--muted);letter-spacing:.03em}
+.vc-x{font-weight:inherit;background:color-mix(in srgb,var(--accent) 14%,transparent);text-decoration:line-through;text-decoration-color:var(--accent)}
 .vc-t{display:block;color:inherit}
 .vc-mb{margin-top:6px;font-size:.8em}
 .vc-list{margin-top:6px;font-size:1.2em}
-.pl-chg{font-size:.8em;color:#8a6a00;margin:0 0 8px}
+.pl-chg{font-size:.8em;color:var(--muted);margin:0 0 8px}
 .bk-hold{margin-top:10px}
