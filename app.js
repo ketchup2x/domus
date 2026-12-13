@@ -26,7 +26,8 @@ const KR = {'f-mono':'Pretendard Variable','f-type':'Pretendard Variable','f-han
 const VARS = [
   ['bg','color','Background','#EBEBEA'], ['ink','color','Ink','#161616'], ['muted','color','Muted text','#5C5C5C'],
   ['line','color','Rules / lines','#C6C6C6'], ['accent','color','Accent (stamps)','#8E2A20'], ['act','color','Edit buttons','#2F55B4'], ['paper','color','Paper (main sheet)','#F4F4F1'],
-  ['hl','color','Highlight (game changes)','#FFF4C2'], ['hl2','color','Highlight (changed words)','#FFD84D'],
+  ['hl','color','Highlight (game changes)','#FFF4C2'], ['hl2','color','Highlight (changed words)','#FFD84D'], ['vtag','color','Version tag (entries)','#8a6a00'],
+  ['txd-bg','color','Text pane dark: background','#1C1C1B'], ['txd-ink','color','Text pane dark: text','#E6E4DE'], ['txd-muted','color','Text pane dark: muted','#9C9A94'],
   ['f-mono','font','Interface','IBM Plex Mono'], ['f-narrow','font','Headings / labels','Archivo Narrow'], ['f-type','font','Typed values','Courier Prime'],
   ['f-hand','font','Handwriting','Caveat'], ['f-form','font','Printed form','Arial'], ['f-read','font','Reading text (scripts)','IBM Plex Sans'], ['f-title','font','Title (gate)','Garamond'],
   ['fs','size','Base text size',11,'px',9,16,.5], ['scale','size','Object size (file page)',100,'%',60,100,1]
@@ -409,7 +410,7 @@ const UI_TEXT = [
   ['script','no Q&A yet'],['script','{n} linked'],['script','Q&A · {n} entries'],['script','npc Q&A · {n} data sets'],['script','RCS Q&A EXPLORER'],['script','RCS Q&A EXPLORER — SEARCH'],
   ['script','Q&A LIBRARY · VOL DOM002'],['script','One data set per NPC. Each member is one question with its follow-ups.'],['script','END OF QUESTION {id}'],
   ['script','filter'],['script','FILTER'],['script','SEARCH IN'],['script','titles and text'],['script','titles only'],['script','any of them'],['script','all of them'],['script','reset'],['script','close'],
-  ['script','(no line here)'],['script','English changed in {v} · click to compare'],['script','English now'],['script','before'],['script','before {v}'],['script','changed in {v}'],['script','changed in {v} · click to see the earlier text'],['script','earlier versions ({n})'],['script','new {v}'],['script','removed from the game in {v}'],['script','removed {v}'],['script','shared text'],['script','show'],['script','show the English changes'],['script','this scene was added in {v}'],['script','title before {v}'],['script','updated {v}'],['script','{n} line(s) changed in {v}'],['script','{n} scene(s) removed in {v}'],['script','now'],['script','removed'],['script','added {v}'],['script','edited {v}'],['script','rewritten {v}'],['script','punctuation {v}'],['script','line removed {v}'],['script','by'],['script','you'],['script','npc'],['script','changes'],['script','PLACE'],['script','all'],['script','appears'],['script','mentioned'],['script','latest'],['script','hide'],
+  ['script','(no line here)'],['script','added in {v}'],['script','edited in {v}'],['script','rewritten in {v}'],['script','punctuation changed in {v}'],['script','a line was removed here in {v}'],['script','click to see the earlier text'],['script','click to compare with the English'],['script','English changed in {v} · click to see'],['script','title changed in {v}'],['script','before: {x}'],['script','dark / light'],['script','English now'],['script','before'],['script','before {v}'],['script','changed in {v}'],['script','earlier versions ({n})'],['script','new {v}'],['script','removed from the game in {v}'],['script','removed {v}'],['script','shared text'],['script','updated {v}'],['script','{n} scene(s) removed in {v}'],['script','now'],['script','removed'],['script','by'],['script','you'],['script','npc'],['script','changes'],['script','PLACE'],['script','all'],['script','appears'],['script','mentioned'],['script','latest'],['script','hide'],
   ['script','ACCESS RESTRICTED'],['script','show NPCs'],['script','SHOW NPCS'],['script','show all']
 ];
 /* 한국어 기본값 (화면 글자에서 고치면 그 값이 우선) */
@@ -1318,21 +1319,24 @@ const evTags = e => `${e._lead?` <span class="ev-tg">(${esc(e._lead)})</span>`:'
 /* 게임 버전 표시 (업데이트 도구가 넣은 Since · Updated · Removed).
    보기 설정 changes: latest = 사이트에 들어온 가장 최근 게임 버전의 변경만 / all = 모든 버전 / hide */
 let chgShow = null;
-const chgMode = () => { if(chgShow===null){ let v=null; try { v=localStorage.getItem('domus-chg'); } catch(e){} chgShow=v==='off'?'off':v==='all'?'all':'last'; } return chgShow; };
+const chgMode = () => { if(chgShow===null){ let v=null; try { v=localStorage.getItem('domus-chg'); } catch(e){} chgShow=v==='off'?'off':v==='all'?'all':/^v:/.test(v||'')?v:'last'; } return chgShow; };
 const chgOn = () => chgMode()!=='off';
 /* 버전 비교: 0.5.14.1 sneaky 는 0.5.14.1 정식보다 앞 */
 const verKey = v => { const n=String(v||'').match(/\d+/g)||[]; return [...n.map(Number), /sneaky|beta/i.test(v)?0:1]; };
 const verCmp = (a,b) => { const x=verKey(a), y=verKey(b); for(let i=0;i<Math.max(x.length,y.length);i++){ const d=(x[i]??-1)-(y[i]??-1); if(d) return d; } return 0; };
 let verTop = null; /* SCR.idx 가 바뀌면 다시 셈 */
-const latestVer = () => { const idx=SCR.idx; if(!idx) return ''; if(verTop && verTop.idx===idx) return verTop.v; let top='';
-  idx.forEach(r=>[r.upd||r.head?.upd, r.since||r.head?.since, r.rem||r.head?.rem].forEach(v=>{ if(v && (!top || verCmp(v,top)>0)) top=v; })); verTop={idx, v:top}; return top; };
-const verShown = v => { const m=chgMode(); if(m==='off' || !v) return false; if(m==='all') return true; const t=latestVer(); return !t || verCmp(v,t)===0; };
+const siteVers = () => { const idx=SCR.idx; if(!idx) return []; if(verTop && verTop.idx===idx) return verTop.all; const set=new Set();
+  idx.forEach(r=>[r.upd||r.head?.upd, r.since||r.head?.since, r.rem||r.head?.rem].forEach(v=>{ if(v) set.add(v); })); const all=[...set].sort((a,b)=>verCmp(b,a)); verTop={idx, all}; return all; };
+const latestVer = () => siteVers()[0]||'';
+/* latest = 사이트에 들어온 가장 최근 게임 버전 / v:버전 = 그 버전만 / all / off */
+const verShown = v => { const m=chgMode(); if(m==='off' || !v) return false; if(m==='all') return true; if(m.startsWith('v:')) return verCmp(v,m.slice(2))===0; const t=latestVer(); return !t || verCmp(v,t)===0; };
 const verTag = e => e._rem ? (verShown(e._rem)?` <span class="ev-tg ev-rm" title="${esc(TT('removed from the game in {v}',{v:e._rem},1))}">${esc(TT('removed {v}',{v:e._rem},1))}</span>`:'')
   : e._upd && verShown(e._upd) ? ` <span class="ev-tg ev-up" title="${esc(TT('changed in {v}',{v:e._upd},1))}">${esc(TT('updated {v}',{v:e._upd},1))}</span>` : e._since && verShown(e._since) ? ` <span class="ev-tg ev-up">${esc(TT('new {v}',{v:e._since},1))}</span>` : '';
-/* 바뀐 줄 표시. 기록(hist)은 버전마다 {v, s 장면, o 이전 줄, n 새 줄}이 쌓임 (n 이 비면 빠진 줄, a/b = 그 자리 앞/뒤 줄, k = scene+ / scene-).
-   한 줄의 변경을 새것부터 거슬러 이음(이번 n = 지금 줄 → 그 o = 앞 버전의 n …). 영어 칸은 그 줄에, 다른 언어 칸은 같은 순서의 줄에 표시.
-   줄 안에서 바뀐 낱말만 진하게. 표시 기호는 rich() 뒤에 chgHTML이 태그로 바꿈 */
-const CU='⁣', CHG_O=CU+'c'+CU, CHG_C=CU+'/c'+CU, OLD_O=CU+'o'+CU, OLD_C=CU+'/o'+CU, CHG_T=CU+'t'+CU, CHG_TC=CU+'/t'+CU, W_O=CU+'w'+CU, W_C=CU+'/w'+CU, X_O=CU+'x'+CU, X_C=CU+'/x'+CU;
+/* 바뀐 곳 표시. 기록(hist)은 버전마다 {v, s 장면, o 이전 줄, n 새 줄}이 쌓임 (n 이 비면 빠진 줄, a/b = 그 자리 앞/뒤 줄, k = scene+ / scene-).
+   한 줄의 변경을 새것부터 거슬러 이음(이번 n = 지금 줄 → 그 o = 앞 버전의 n …).
+   새 줄·다시 쓴 줄 = 줄 전체 형광펜, 고친 줄 = 바뀐 낱말만 형광펜, 빠진 줄 = 왼쪽 여백 표시. 글 안에는 꼬리표를 넣지 않음(시작 위치 그대로).
+   눌러서 이전 문장을 봄. 표시 기호는 rich() 뒤에 chgHTML이 태그로 바꿈 */
+const CU='\u2063', CHG_O=CU+'c'+CU, CHG_C=CU+'/c'+CU, OLD_O=CU+'o'+CU, OLD_C=CU+'/o'+CU, W_O=CU+'w'+CU, W_C=CU+'/w'+CU, X_O=CU+'x'+CU, X_C=CU+'/x'+CU;
 const chgPre = /^(\|*\s*(?:\[[^\]]*\]\s*|⟦[^⟧]*⟧\s*)*)([\s\S]*)$/, chgStrip = t => String(t||'').replace(/^\|*\s*(?:\[[^\]]*\]\s*|⟦[^⟧]*⟧\s*)*/,'');
 const chgChain = (hs, line) => { const out=[], used=new Set(); let cur=String(line).trim();
   for(let k=hs.length-1;k>=0 && cur;k--){ if(used.has(k) || !hs[k].n || String(hs[k].n).trim()!==cur) continue; out.push(hs[k]); used.add(k); cur=String(hs[k].o||'').trim(); k=hs.length; }
@@ -1340,6 +1344,7 @@ const chgChain = (hs, line) => { const out=[], used=new Set(); let cur=String(li
 const chgHist = (head, sid) => (Array.isArray(head?.hist)?head.hist:[]).filter(x=>String(x.s)===String(sid));
 const chgLines = t => String(t||'').split('\n').map((l,i)=>l.trim()?i:-1).filter(i=>i>=0);
 const chgAligned = (en, tx) => { const a=chgLines(en), b=chgLines(tx); return a.length>0 && a.length===b.length; };
+const isOptLine = l => /^>\s?/.test(String(l||'').trim());
 /* 낱말 단위 비교: 새 줄·옛 줄에서 다른 낱말에 표시. 바뀐 정도: added / punctuation / edited / rewritten */
 const wTok = t => String(t||'').split(/(\s+)/).filter(x=>x!=='');
 const wKey = x => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
@@ -1350,40 +1355,61 @@ function wDiff(o, n){ const a=wTok(o), b=wTok(n), A=a.filter(x=>x.trim()), B=b.f
   const mark=(toks,set,O,C)=>{ let k=-1; return toks.map(x=>{ if(!x.trim()) return x; k++; return set.has(k)?O+x+C:x; }).join(''); };
   const punct=A.map(wKey).join(' ')===B.map(wKey).join(' '), ratio=kb.size/Math.max(1,M);
   return {n:mark(b,kb,W_O,W_C), o:mark(a,ka,X_O,X_C), kind:punct?'punctuation':ratio>0.6?'rewritten':'edited'}; }
+/* 한 줄 감싸기. kind: added · rewritten(줄 전체) / edited · punctuation(낱말만) / k = 다른 언어 칸(영어가 바뀜) */
+const chgCut = t => { const i=String(t).indexOf('{='); return i>=0?String(t).slice(0,i):String(t); };   /* {= 공유 글} 앞까지만 표시 */
+const chgWrap = (l, c, k) => { const m=l.match(chgPre), pre=m?m[1]:'', full=m?m[2]:l, body=chgCut(full), rest=full.slice(body.length); if(!body.trim()) return l;
+  const first=c[0], ob=chgCut(chgStrip(first.o)), added=!ob.trim(), wd=added||k?null:wDiff(ob, body), kind=added?'added':(wd?wd.kind:'edited');
+  const shown=wd?wd.n:body, olds=c.map((x,i)=>{ const ob=chgStrip(x.o); const od=i===0&&wd?wd.o:ob; return x.v+'\u2064'+(od||'')+(k&&!i?'\u2064'+chgStrip(x.n):''); }).join('\u2065');
+  return pre+CHG_O+(k?'k':'')+kind+'|'+first.v+CU+shown+CHG_C+OLD_O+olds+OLD_C+rest; };
+const chgAll = (text, v) => String(text).split('\n').map(l=>{ const m=l.match(chgPre), pre=m?m[1]:'', full=m?m[2]:l, body=chgCut(full); return body.trim()?pre+CHG_O+'n'+'added|'+v+CU+body+CHG_C+full.slice(body.length):l; }).join('\n');
 function markChanged(text, head, sid, enText){ if(chgMode()==='off') return text; const hs=chgHist(head, sid); if(!hs.length) return text;
+  const add=hs.find(x=>x.k==='scene+' && verShown(x.v)); if(add) return chgAll(text, add.v);   /* 새 장면: 전부 형광펜 */
   const pick=l=>{ const c=chgChain(hs,l); return c.length && verShown(c[0].v) ? c : null; };
-  const wrap=(l,c,k)=>{ const m=l.match(chgPre), pre=m?m[1]:'', body=m?m[2]:l; if(!body.trim()) return l;
-    const first=c[0], added=!chgStrip(first.o).trim(), wd=added||k?null:wDiff(chgStrip(first.o), body), kind=added?'added':(wd?wd.kind:(chgStrip(first.o)?'edited':'added'));
-    const shown=wd?wd.n:body, olds=c.map((x,i)=>{ const ob=chgStrip(x.o); const od=i===0&&wd?wd.o:ob; return x.v+'⁤'+(od||'')+(k&&!i?'⁤'+chgStrip(x.n):''); }).join('⁥');
-    return pre+CHG_O+(k?'k':'')+kind+'|'+first.v+CU+shown+CHG_T+kind+'|'+first.v+CHG_TC+CHG_C+OLD_O+olds+OLD_C; };
-  if(LANG==='en'){ const raw=String(text).split('\n'), ls=raw.map(l=>{ const c=pick(l); return c?wrap(l,c,0):l; });
-    /* 빠진 줄: 그 자리 앞 줄(a) 끝에, 맨 앞이면 뒤 줄(b) 앞에 작은 표시 */
-    hs.filter(x=>!x.n && !x.k && verShown(x.v)).forEach(x=>{ const anc=String(x.a||x.b||'').trim(); let at=raw.findIndex(l=>l.trim()===anc); if(at<0) at=x.a?raw.length-1:0;
-      const tag=CHG_O+'r'+'removed|'+x.v+CU+CHG_T+'removed|'+x.v+CHG_TC+CHG_C+OLD_O+x.v+'\u2064'+chgStrip(x.o)+OLD_C; ls[at]=x.a?ls[at]+' '+tag:tag+' '+ls[at]; });
+  if(LANG==='en'){ const raw=String(text).split('\n'), ls=raw.map(l=>{ const c=pick(l); return c?chgWrap(l,c,0):l; });
+    /* 빠진 줄: 그 자리 앞 줄(a) 끝(맨 앞이면 뒤 줄 b 앞)에 왼쪽 여백 표시 */
+    hs.filter(x=>!x.n && !x.k && !isOptLine(x.o) && verShown(x.v)).forEach(x=>{ const anc=String(x.a||x.b||'').trim(); let at=raw.findIndex(l=>l.trim()===anc); if(at<0) at=x.a?raw.length-1:0;
+      const tag=CHG_O+'r'+'removed|'+x.v+CU+CHG_C+OLD_O+x.v+'\u2064'+chgStrip(x.o)+OLD_C; ls[at]=x.a?ls[at]+tag:tag+ls[at]; });
     return ls.join('\n'); }
-  if(!chgAligned(enText, text)) return text;   /* 줄 수가 다르면 장면 안내에서 영어 변경 목록으로 */
+  if(!chgAligned(enText, text)) return text;   /* 줄 수가 다르면 sceneChg 가 왼쪽 여백 막대로 */
   const el=String(enText).split('\n'), kl=String(text).split('\n'), ei=chgLines(enText), ki=chgLines(text);
-  ei.forEach((i,j)=>{ const c=pick(el[i]); if(c) kl[ki[j]]=wrap(kl[ki[j]],c,1); }); return kl.join('\n'); }
-const KIND_T = {added:'added {v}', edited:'edited {v}', rewritten:'rewritten {v}', punctuation:'punctuation {v}', removed:'line removed {v}'};
+  ei.forEach((i,j)=>{ const c=pick(el[i]); if(c) kl[ki[j]]=chgWrap(kl[ki[j]],c,1); }); return kl.join('\n'); }
+const KIND_T = {added:'added in {v}', edited:'edited in {v}', rewritten:'rewritten in {v}', punctuation:'punctuation changed in {v}', removed:'a line was removed here in {v}'};
 const chgHTML = h => String(h)
-  .replace(/⁣c⁣(k|r)?(\w+)\|([^⁣]*)⁣/g,(m0,k,kind,v)=>`<mark class="vc${k==='k'?' vc-k':k==='r'?' vc-r':''}" tabindex="0" title="${esc(k==='k'?TT('English changed in {v} · click to compare',{v},1):TT('changed in {v} · click to see the earlier text',{v},1))}">`)
-  .replace(/⁣\/c⁣/g,'</mark>').replace(/⁣t⁣(\w+)\|([\s\S]*?)⁣\/t⁣/g,(m0,kind,v)=>`<span class="vc-tag">${esc(TT(KIND_T[kind]||'{v}',{v},1))}</span>`)
-  .replace(/⁣w⁣/g,'<b class="vc-w">').replace(/⁣\/w⁣/g,'</b>').replace(/⁣x⁣/g,'<b class="vc-x">').replace(/⁣\/x⁣/g,'</b>')
-  .replace(/⁣o⁣([\s\S]*?)⁣\/o⁣/g,(m0,b)=>{ const es=b.split('⁥').map(x=>x.split('⁤'));
+  .replace(/\u2063c\u2063(k|r|n)?(\w+)\|([^\u2063]*)\u2063/g,(m0,k,kind,v)=>{ const cls=k==='r'?'vc vc-r':k==='k'?'vc vc-k':(kind==='edited'||kind==='punctuation')?'vc vc-ed':'vc';
+    const tip=TT(KIND_T[kind]||'changed in {v}',{v},1)+(k==='n'?'':' · '+T(k==='k'?'click to compare with the English':'click to see the earlier text'));
+    return `<mark class="${cls}" ${k==='n'?'':'tabindex="0" '}title="${esc(tip)}">`; })
+  .replace(/\u2063\/c\u2063/g,'</mark>')
+  .replace(/\u2063w\u2063/g,'<b class="vc-w">').replace(/\u2063\/w\u2063/g,'</b>').replace(/\u2063x\u2063/g,'<b class="vc-x">').replace(/\u2063\/x\u2063/g,'</b>')
+  .replace(/\u2063o\u2063([\s\S]*?)\u2063\/o\u2063/g,(m0,b)=>{ const es=b.split('\u2065').map(x=>x.split('\u2064'));
     const now=es[0][2]!==undefined?`<span class="vc-e"><span class="vc-v">${esc(T('English now'))}</span><span class="vc-t">${es[0][2]||'—'}</span></span>`:'';
     return `<span class="vc-old" hidden>${now}${es.map((e,i)=>`<span class="vc-e${i?' vc-more':''}"${i?' hidden':''}><span class="vc-v">${esc(TT('before {v}',{v:e[0]},1))}</span><span class="vc-t">${e[1]||esc(T('(no line here)'))}</span></span>`).join('')}${es.length>1?`<button type="button" class="lk vc-mb">${esc(TT('earlier versions ({n})',{n:es.length-1},1))}</button>`:''}</span>`; });
-const chgEn = (e, sid) => { const sc=(SCR.full[e._id]?.body?.scenes||[]).find(x=>String(x.id)===String(sid)); return sc?String(LGet(sc.text,'en')||''):''; };
-/* 장면 위 안내: 새로 생긴 장면 · 이 장면에서 바뀐 줄 수 · (다른 언어에서 줄을 못 맞추면) 영어 변경 목록 */
-const sceneChg = (e, sid, text) => { if(!chgOn()) return ''; const head=SCR.full[e._id]?.head||{}; const all=chgHist(head, sid).filter(x=>verShown(x.v)); if(!all.length) return '';
-  const add=all.find(x=>x.k==='scene+'), hs=all.filter(x=>!x.k), v=(add||hs[hs.length-1]).v;
-  let h=`<div class="pl-chg">${add?esc(TT('this scene was added in {v}',{v:add.v},1)):esc(TT('{n} line(s) changed in {v}',{n:hs.length,v},1))}`;
-  if(!add && LANG!=='en' && !chgAligned(chgEn(e,sid), text)) h+=` · <button type="button" class="lk vc-lb">${esc(T('show the English changes'))}</button><span class="vc-old vc-list" hidden>${hs.map(x=>`<span class="vc-e"><span class="vc-v">${esc(x.v)} · ${esc(T(x.n?'now':'removed'))}</span><span class="vc-t">${rich(chgStrip(x.n||x.o))}</span>${x.n?`<span class="vc-v">${esc(T('before'))}</span><span class="vc-t">${x.o?rich(chgStrip(x.o)):esc(T('(no line here)'))}</span>`:''}</span>`).join('')}</span>`;
-  return h+'</div>'; };
-/* 글 맨 위 안내: 제목 바뀜 · 빠진 장면 */
-const docChg = e => { if(!chgOn()) return ''; const hd=SCR.full[e._id]?.head||{}; let h='';
-  const th=chgHist(hd,'title').filter(x=>verShown(x.v)); if(th.length) h+=`<div class="pl-chg">${esc(TT('title before {v}',{v:th[th.length-1].v},1))}: ${esc(th[th.length-1].o)}</div>`;
-  const gone=chgHist(hd,'*').filter(x=>x.k==='scene-' && verShown(x.v)); if(gone.length) h+=`<div class="pl-chg">${esc(TT('{n} scene(s) removed in {v}',{n:gone.length,v:gone[gone.length-1].v},1))} · <button type="button" class="lk vc-lb">${esc(T('show'))}</button><span class="vc-old vc-list" hidden>${gone.map(x=>`<span class="vc-e"><span class="vc-v">${esc(x.v)}</span><span class="vc-t">${rich(chgStrip(x.o))} …</span></span>`).join('')}</span></div>`;
-  return h; };
+const chgRaw = (e, sid) => (SCR.full[e._id]?.body?.scenes||[]).find(x=>String(x.id)===String(sid));
+const chgEn = (e, sid) => { const sc=chgRaw(e,sid); return sc?String(LGet(sc.text,'en')||''):''; };
+/* 다른 언어 칸에서 영어 줄과 짝을 못 맞추면: 글 왼쪽 여백에 막대 하나, 누르면 영어 변경 목록 */
+const sceneChg = (e, sid, text) => { if(!chgOn() || LANG==='en') return null; const head=SCR.full[e._id]?.head||{}; const all=chgHist(head, sid).filter(x=>verShown(x.v));
+  if(!all.length || all.some(x=>x.k==='scene+')) return null; const hs=all.filter(x=>!x.k && !isOptLine(x.n||x.o)); if(!hs.length || chgAligned(chgEn(e,sid), text)) return null;
+  const v=hs[hs.length-1].v;
+  return {bar:`<button type="button" class="vc-gut" title="${esc(TT('English changed in {v} · click to see',{v},1))}" aria-label="${esc(TT('English changed in {v} · click to see',{v},1))}"></button>`,
+    list:`<span class="vc-old vc-list" hidden>${hs.map(x=>`<span class="vc-e"><span class="vc-v">${esc(x.v)} · ${esc(T(x.n?'now':'removed'))}</span><span class="vc-t">${rich(chgStrip(x.n||x.o))}</span>${x.n&&chgStrip(x.o)?`<span class="vc-v">${esc(T('before'))}</span><span class="vc-t">${rich(chgStrip(x.o))}</span>`:''}</span>`).join('')}</span>`}; };
+/* 선택지: 새로 생김 = 칸 연한 노랑, 문구 바뀜 = (영어) 바뀐 낱말 형광펜 + 왼쪽 여백 표시 */
+const optKey = t => wKey(String(t||'').replace(/^>\s?/,'').replace(/\s*→.*$/,'').replace(/⟦[^⟧]*⟧/g,'').replace(/\[[^\]]*\]/g,''));
+const optChg = (e, sid, o) => { if(!chgOn() || o.k!=='c') return null; const raw=chgRaw(e,sid)?.choices?.[o.i]; if(!raw) return null; const en=optKey(LGet(raw.text,'en')); if(!en) return null;
+  const hs=chgHist(SCR.full[e._id]?.head, sid).filter(x=>x.n && isOptLine(x.n) && verShown(x.v)); const x=hs.reverse().find(x=>optKey(x.n).startsWith(en)); if(!x) return null;
+  const ot=String(x.o||'').replace(/^>\s?/,'').replace(/\s*→.*$/,'').replace(/⟦[^⟧]*⟧/g,'').trim();
+  if(!isOptLine(x.o) || !ot) return {cls:' vc-opt', tip:TT('added in {v}',{v:x.v},1)};
+  const wd=LANG==='en'?wDiff(ot, String(LGet(raw.text,'en'))):null;
+  return {cls:' vc-opt-ed', tip:TT('edited in {v}',{v:x.v},1)+' · '+TT('before: {x}',{x:ot},1), text:wd?wd.n:null}; };
+/* 제목이 바뀌면 제목에 형광펜, 누르면 이전 제목 */
+const titleChg = (e, html) => { if(!chgOn() || !e?._id) return html; const th=chgHist(SCR.full[e._id]?.head,'title').filter(x=>verShown(x.v)); if(!th.length) return html; const x=th[th.length-1];
+  return `<mark class="vc" tabindex="0" title="${esc(TT('title changed in {v}',{v:x.v},1)+' · '+T('click to see the earlier text'))}">${html}</mark><span class="vc-old" hidden><span class="vc-e"><span class="vc-v">${esc(TT('before {v}',{v:x.v},1))}</span><span class="vc-t">${esc(x.o)}</span></span></span>`; };
+/* 글 맨 아래: 빠진 장면 */
+const docChg = e => { if(!chgOn()) return ''; const hd=SCR.full[e._id]?.head||{};
+  const gone=chgHist(hd,'*').filter(x=>x.k==='scene-' && verShown(x.v)); if(!gone.length) return '';
+  return `<div class="pl-chg"><button type="button" class="lk vc-lb">${esc(TT('{n} scene(s) removed in {v}',{n:gone.length,v:gone[gone.length-1].v},1))}</button><span class="vc-old vc-list" hidden>${gone.map(x=>`<span class="vc-e"><span class="vc-v">${esc(x.v)}</span><span class="vc-t">${rich(chgStrip(x.o))}</span></span>`).join('')}</span></div>`; };
+/* 한국어 등: 번역이 영어보다 짧으면(번역 중) 나머지 줄은 영어로 이어서 보임. 게임이 바뀐 장면은 sceneChg 막대로 알림 */
+const koFill = (e, sid, text) => { if(LANG==='en') return text; const sc=chgRaw(e,sid); if(!sc) return text; const en=String(LGet(sc.text,'en')||''), tx=String(LGet(sc.text,LANG)||'');
+  if(!tx.trim() || !en.trim() || chgHist(SCR.full[e._id]?.head, sid).some(x=>!isOptLine(x.n||x.o))) return text; const a=chgLines(en), b=chgLines(tx); if(b.length>=a.length) return text;
+  const el=en.split('\n'); return String(text).replace(/\s+$/,'')+'\n\n'+el.slice(a[b.length]).join('\n'); };
 const placeList = () => { const m=new Map(); (SCR.idx||[]).forEach(r=>{ if(!placeKey(r.npc)) return; if(!m.has(r.npc)) m.set(r.npc,[]); m.get(r.npc).push(r); });
   return [...m.entries()].sort((a,b)=>a[0]<b[0]?-1:1).map(([k,rows])=>{ const evs=foldGroups(rows.map(r=>({...rowEv(r), group:String(r.lead||(r.chars||[])[0]||'NO NPC').toUpperCase(), _gord:''})));
     return {name:placeName(k), id:k, role:'', place:'', profile:'', edit:'', events:evs, _loaded:true, _count:evs.length, _place:1}; }); };
@@ -1528,12 +1554,12 @@ function playDoc(e, pre){
   const fr=it.first?fromOf(e):[];
   let h=head+(fr.length?`<div class="pl-from">${esc(T('FROM'))} ${fr.map(r=>`<button class="lk" data-gos="${esc(r.id)}">${esc(fromName(r))}</button>`).join(', ')}</div>`:'');
   if(it.back) h+=`<button class="pl-back" data-pl="${K}|b">${esc(T('← previous choice'))}</button>`;
-  if(it.first) h+=docChg(e);
-  h+=sceneChg(e, it.cur.id, it.text);
-  h+=blocksHTML(markChanged(it.text, SCR.full[e._id]?.head, it.cur.id, chgEn(e, it.cur.id)), pre);
-  if(it.opts.length) h+=`<div class="pl-opts">${it.opts.map((o,j)=>`<button class="pl-opt${o.seen?' seen':''}" data-pl="${K}|${o.k}|${o.i}"><span class="pl-n">(${j+1})</span><span class="pl-b">${o.cond.length?`<span class="pl-cs">${o.cond.map(c=>`<span class="pl-cond">[${esc(condTxt(c))}]</span>`).join(' ')}</span>`:''}<span class="pl-t">${o.k==='o'?esc(T('IF')):rich(o.text)}</span>${o.res.map(r=>`<span class="rs" data-s="${esc(String(r.s||'+')[0])}">${esc(resTxt(r))}</span>`).join('')}</span><span class="pl-to">${esc(toLabel(it,o.to,o.toName))}</span></button>`).join('')}</div>`;
+  const txt=koFill(e, it.cur.id, it.text), sg=sceneChg(e, it.cur.id, txt), body=blocksHTML(markChanged(txt, SCR.full[e._id]?.head, it.cur.id, chgEn(e, it.cur.id)), pre);
+  h+=sg?`<div class="vc-wrap">${sg.bar}${body}${sg.list}</div>`:body;
+  if(it.opts.length) h+=`<div class="pl-opts">${it.opts.map((o,j)=>{ const oc=optChg(e, it.cur.id, o); return `<button class="pl-opt${o.seen?' seen':''}${oc?oc.cls:''}" data-pl="${K}|${o.k}|${o.i}"${oc?` title="${esc(oc.tip)}"`:''}><span class="pl-n">(${j+1})</span><span class="pl-b">${o.cond.length?`<span class="pl-cs">${o.cond.map(c=>`<span class="pl-cond">[${esc(condTxt(c))}]</span>`).join(' ')}</span>`:''}<span class="pl-t">${o.k==='o'?esc(T('IF')):rich(oc&&oc.text?oc.text:o.text)}</span>${o.res.map(r=>`<span class="rs" data-s="${esc(String(r.s||'+')[0])}">${esc(resTxt(r))}</span>`).join('')}</span><span class="pl-to">${esc(toLabel(it,o.to,o.toName))}</span></button>`; }).join('')}</div>`;
   if(it.next) h+=`<button class="pl-next" data-pl="${K}|n"${it.next.ready?'':' disabled'}>${esc(T(it.next.ready?'continue':'see every choice to continue'))} ${esc(toLabel(it,it.next.to,it.next.toName)||'→')}</button>`;
   if(it.end) h+=`<div class="pl-end">${esc(T('END'))}</div>`;
+  if(it.first) h+=docChg(e);
   return `<div class="pl" data-plk="${K}">${h}</div>`;
 }
 /* 줄 단위(viewer · terminal 화면 안 사건) */
@@ -1554,6 +1580,9 @@ const evLines = e => e._id ? playLines(e) : textLines(e.text);
 /* 검색: 예전 사건(설정 안)은 바로, 따로 저장한 스크립트는 서버에서 */
 /* find 조건: 찾는 곳(제목/본문), NPC 여러 명(하나라도/모두). 제목은 받아 둔 목록에서 찾으므로 서버에 묻지 않음 */
 const SQ = {open:false, scope:'all', npcs:new Set(), all:false};
+const THEME_IC = '<svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M6 1.4a4.6 4.6 0 0 1 0 9.2z" fill="currentColor"/></svg>';
+let txDark = null; const txDarkOn = () => { if(txDark===null){ try { txDark=localStorage.getItem('domus-tx-dark')==='1'; } catch(e){ txDark=false; } } return txDark; };
+const txBtn = () => `<button type="button" class="lk tx-th" data-txth title="${esc(T('dark / light'))}" aria-label="${esc(T('dark / light'))}" aria-pressed="${txDarkOn()}">${THEME_IC}</button> `;
 const LENS = '<svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><circle cx="5" cy="5" r="3.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M7.7 7.7L11 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
 const sqN = () => SQ.npcs.size + (SQ.scope==='title'?1:0);
 const sqBtn = () => `<button type="button" class="lk sf-btn${sqN()?' on':''}" data-sqo aria-expanded="${SQ.open}" title="${esc(T('filter'))}" aria-label="${esc(T('filter'))}">${FUNNEL}<span>${esc(T('filter'))}${sqN()?` ${sqN()}`:''}</span></button>`;
@@ -1693,7 +1722,7 @@ const filSel = () => { const n=npcsRaw()[scriptSel]; if(!n || byNow()!=='npc' ||
 /* explorer 둘째 줄: by · show · pronoun */
 const scrOpts = qa => { const by=byNow(), sel=(k,lab,opts,v)=>`<label class="fmt-sw"><span>${esc(T(lab))}:</span><span class="fmt-sel"><select data-${k} aria-label="${esc(T(lab))}">${opts.map(([x,t])=>`<option value="${x}" ${x===v?'selected':''}>${esc(T(t))}</option>`).join('')}</select></span></label>`;
   const vw=sel('viewsel','view',[['script',T('scripts')],['qa',T('Q&A')]],qa?'qa':'script'); if(qa) return vw + sel('pronpc','you',PRON_OPTS,pronNow('pc')) + sel('pronnpc','npc',PRON_OPTS,pronNow('npc'));
-  return vw + sel('bysel','by',[['npc','NPC'],['place','PLACE']],by) + (by==='npc'?sel('whosel','show',[['all','all'],['app','appears'],['ment','mentioned']],scriptWho):'') + sel('pronpc','you',PRON_OPTS,pronNow('pc')) + sel('pronnpc','npc',PRON_OPTS,pronNow('npc')) + sel('chgsel','changes',[['last','latest'],['all','all'],['off','hide']],chgMode()); };
+  return vw + sel('bysel','by',[['npc','NPC'],['place','PLACE']],by) + (by==='npc'?sel('whosel','show',[['all','all'],['app','appears'],['ment','mentioned']],scriptWho):'') + sel('pronpc','you',PRON_OPTS,pronNow('pc')) + sel('pronnpc','npc',PRON_OPTS,pronNow('npc')) + sel('chgsel','changes',[['last','latest'],...siteVers().map(v=>['v:'+v,v]),['all','all'],['off','hide']],chgMode()); };
 const PRON_OPTS = [['both','he/she'],['he','he'],['she','she'],['they','they']];
 /* 07 · viewer: 왼쪽 목록 + 줄 번호가 붙은 본문 한 장 */
 function scriptV(list){
@@ -1767,7 +1796,7 @@ function scriptB(list){
   let text, nlines;
   if(cur){ const leads=cur._id?[]:parseText(cur.text).filter(b=>b.k==='ch'&&b.to).map(b=>b.to); const from=cur._id?[]:evs.map((e,k)=>({k,to:e._id?[]:parseText(e.text).filter(b=>b.k==='ch').map(b=>b.to)})).filter(x=>x.to.includes(cur.id)).map(x=>evId(x.k));
     nlines=cur._id?(SCR.full[cur._id]?(loc(SCR.full[cur._id].body?.scenes||[])).reduce((a,x)=>a+String(x.text||'').split('\n').length,0):0):String(cur.text||'').split('\n').length;
-    text=`<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding-bottom:10px;border-bottom:1px solid var(--ink)"><span style="font-weight:600">${cur.id}</span><span style="font-family:var(--f-narrow);font-weight:700;font-size:20px;letter-spacing:.01em">${fmt(cur.title)}</span></div>
+    text=`<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding-bottom:10px;border-bottom:1px solid var(--ink)"><span style="font-weight:600">${cur.id}</span><span style="font-family:var(--f-narrow);font-weight:700;font-size:20px;letter-spacing:.01em">${titleChg(cur, fmt(cur.title))}</span></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 16px;padding:10px 0 16px;color:var(--muted)">${[['WHERE',cur.where],['WHEN',cur.when],['PASSAGE',cur.passage],['NEEDS',cur.needs]].filter(x=>String(x[1]||'').trim()).map(([k,v])=>k==='NEEDS'?`<div class="nd-w"><span>${esc(T(k))}</span>${needsHTML(v)}</div>`:`<span>${esc(T(k))} ${esc(v)}</span>`).join('')}</div>
       ${evDoc(cur,'b')}${from.length||leads.length?`<div style="margin-top:18px;color:var(--muted)">${from.length?'LINKED FROM '+from.join(', '):''}${from.length&&leads.length?' · ':''}${leads.length?'LEADS TO '+leads.join(', '):''}</div>`:''}`; }
   else { nlines=String(c.profile||'').split('\n').length; text=`<div style="padding-bottom:10px;border-bottom:1px solid var(--ink);font-family:var(--f-narrow);font-weight:700;font-size:20px">PROFILE</div><div style="padding:10px 0 16px;color:var(--muted)">${esc(T('ROLE'))} ${esc(c.role)} · ${esc(T('LOCATION'))} ${esc(c.place)}</div>${String(c.profile||'').trim()?blocksHTML(c.profile,'b'):'<p class="ph-t">[not written]</p>'}${relHTML(c)?`<div style="margin-top:18px"><span class="mute">RELATIONS</span><br>${relHTML(c)}</div>`:''}`; }
@@ -1783,7 +1812,7 @@ function scriptB(list){
     ${scriptQ?results:`<div class="b-panes">
       <div class="b-pane sf-wrap"><div class="b-head"><span>ENTRIES</span><span>${sfBtn()} ${canEd?(scrRen!==null?'<button type="button" class="lk" data-sgok>save</button> <button type="button" class="lk b-x" data-sgno title="닫기" aria-label="닫기">close ✕</button> ':'<button type="button" class="lk" data-sgren>edit</button> '):''}${scrRen!==null?'':pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div>${sfPop(list)}</div>
       <div class="b-pane"><div class="b-head"><span>${cur?esc(curG.name):'PROFILE'}</span><span>${canEd?'<button type="button" class="lk" data-snew title="새 스크립트">+</button> ':''}${cur?TT('{n} events',{n:pad(curG.events.length)}):''}</span></div><div class="b-scroll">${evList}</div></div>
-      <div class="b-pane"><div class="b-head"><span>${scrNew?'TEXT · NEW':TT('TEXT · {id}',{id:cur?cur.id:esc(T('PROFILE'))})}</span><span>${scrNew?'<button type="button" class="lk" data-snup>upload</button> <button type="button" class="lk b-x" data-sncancel title="닫기" aria-label="닫기">close ✕</button>':edRow?'<button type="button" class="lk" data-sisave>save</button> <button type="button" class="lk b-x" data-sicancel title="닫기" aria-label="닫기">close ✕</button>':prEd?'<button type="button" class="lk" data-prsave>save</button> <button type="button" class="lk b-x" data-prcancel title="닫기" aria-label="닫기">close ✕</button>':(canEd&&cur&&cur._id&&SCR.full[cur._id]?`<button type="button" class="lk" data-sexp="${esc(cur._id)}">export</button> <button type="button" class="lk" data-sedit>edit</button> `:canEd&&!cur?`<button type="button" class="lk" data-sexpn="${scriptSel}">export</button> <button type="button" class="lk" data-predit>edit</button> `:'')+TT('{n} lines',{n:pad(nlines)})}</span></div><div class="b-scroll"><div class="b-text">${text}</div></div></div></div>`}
+      <div class="b-pane${txDarkOn()?' tx-dark':''}"><div class="b-head"><span>${scrNew?'TEXT · NEW':TT('TEXT · {id}',{id:cur?cur.id:esc(T('PROFILE'))})}</span><span>${txBtn()}${scrNew?'<button type="button" class="lk" data-snup>upload</button> <button type="button" class="lk b-x" data-sncancel title="닫기" aria-label="닫기">close ✕</button>':edRow?'<button type="button" class="lk" data-sisave>save</button> <button type="button" class="lk b-x" data-sicancel title="닫기" aria-label="닫기">close ✕</button>':prEd?'<button type="button" class="lk" data-prsave>save</button> <button type="button" class="lk b-x" data-prcancel title="닫기" aria-label="닫기">close ✕</button>':(canEd&&cur&&cur._id&&SCR.full[cur._id]?`<button type="button" class="lk" data-sexp="${esc(cur._id)}">export</button> <button type="button" class="lk" data-sedit>edit</button> `:canEd&&!cur?`<button type="button" class="lk" data-sexpn="${scriptSel}">export</button> <button type="button" class="lk" data-predit>edit</button> `:'')+TT('{n} lines',{n:pad(nlines)})}</span></div><div class="b-scroll"><div class="b-text">${text}</div></div></div></div>`}
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:5px 12px;border-top:1px solid var(--ink);color:var(--muted)"><span>${no} ${esc(c.name)} › ${where}</span><span>${scrEdOpen()?'editing':'read only'}</span></div></section></div>`,
     bind:f=>{ $('#bFind',f).onsubmit=e=>{ e.preventDefault(); if(!scrLeave()) return; scriptQ=$('#bQ',f).value.trim(); pages.script(scriptSel); };
       $('[data-clear]',f)?.addEventListener('click',()=>{ scriptQ=''; pages.script(scriptSel); });
@@ -1834,7 +1863,7 @@ function qaB(list){
     ${qaQ?results:`<div class="b-panes">
       <div class="b-pane"><div class="b-head"><span>ENTRIES</span><span>${pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div></div>
       <div class="b-pane"><div class="b-head"><span>${cur?esc(curG.name):''}</span><span>${canEd?'<button type="button" class="lk" data-qnew title="새 Q&amp;A">+</button> ':''}${cur?pad(curG.items.length):''}</span></div><div class="b-scroll">${qList}</div></div>
-      <div class="b-pane"><div class="b-head"><span>${qaNew?'TEXT · NEW':TT('TEXT · {id}',{id:cur?cur.id:'—'})}</span><span>${qaNew?'<button type="button" class="lk" data-snup>upload</button> <button type="button" class="lk b-x" data-sncancel title="닫기" aria-label="닫기">close ✕</button>':edQ?'<button type="button" class="lk" data-qsave>save</button> <button type="button" class="lk b-x" data-qcancel title="닫기" aria-label="닫기">close ✕</button>':(canEd&&cur?'<button type="button" class="lk" data-qedit>edit</button> ':'')+TT('{n} lines',{n:pad(nlines)})}</span></div><div class="b-scroll"><div class="b-text">${text}</div></div></div></div>`}
+      <div class="b-pane${txDarkOn()?' tx-dark':''}"><div class="b-head"><span>${qaNew?'TEXT · NEW':TT('TEXT · {id}',{id:cur?cur.id:'—'})}</span><span>${txBtn()}${qaNew?'<button type="button" class="lk" data-snup>upload</button> <button type="button" class="lk b-x" data-sncancel title="닫기" aria-label="닫기">close ✕</button>':edQ?'<button type="button" class="lk" data-qsave>save</button> <button type="button" class="lk b-x" data-qcancel title="닫기" aria-label="닫기">close ✕</button>':(canEd&&cur?'<button type="button" class="lk" data-qedit>edit</button> ':'')+TT('{n} lines',{n:pad(nlines)})}</span></div><div class="b-scroll"><div class="b-text">${text}</div></div></div></div>`}
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:5px 12px;border-top:1px solid var(--ink);color:var(--muted)"><span>${no} ${esc(c.name)} › ${where}</span><span>${scrEdOpen()?'editing':'read only'}</span></div></section></div>`,
     bind:f=>{ $('#bFind',f).onsubmit=e=>{ e.preventDefault(); if(!scrLeave()) return; qaQ=$('#bQ',f).value.trim(); pages.qa(scriptSel); };
       $('[data-clear]',f)?.addEventListener('click',()=>{ qaQ=''; pages.qa(scriptSel); });
@@ -1971,6 +2000,8 @@ function qaCountBy(rows){ const o={}; npcsRaw().forEach(n=>{ if(!n.id) return; c
 /* 바뀐 줄을 누르면 이전 글을 보였다 숨김 */
 document.addEventListener('click', e=>{ const t=e.target.closest ? e.target : null; if(!t) return;
   const mb=t.closest('.vc-mb'); if(mb){ mb.parentElement.querySelectorAll('.vc-more').forEach(x=>x.hidden=false); mb.remove(); return; }
+  const th=t.closest('[data-txth]'); if(th){ txDark=!txDarkOn(); try { localStorage.setItem('domus-tx-dark', txDark?'1':'0'); } catch(x){} document.querySelectorAll('[data-txth]').forEach(b=>{ b.setAttribute('aria-pressed', txDark); b.closest('.b-pane')?.classList.toggle('tx-dark', txDark); }); return; }
+  const gb=t.closest('.vc-gut'); if(gb){ const o=gb.parentElement.querySelector(':scope > .vc-list'); if(o){ o.hidden=!o.hidden; gb.classList.toggle('open', !o.hidden); } return; }
   const lb=t.closest('.vc-lb'); if(lb){ const o=lb.nextElementSibling; if(o){ o.hidden=!o.hidden; lb.classList.toggle('open', !o.hidden); } return; }
   const m=t.closest('mark.vc'); if(!m) return; const o=m.nextElementSibling; if(o && o.classList.contains('vc-old')){ o.hidden=!o.hidden; m.classList.toggle('open', !o.hidden); } });
 document.addEventListener('keydown', e=>{ if(e.key!=='Enter') return; const m=e.target.closest && e.target.closest('mark.vc'); if(m) m.click(); });

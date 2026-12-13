@@ -1,7 +1,7 @@
 /* Domus Orphanage — 공통 스타일
    색·글꼴·크기는 아래 변수로만 지정하고, 관리자 디자인 패널이 페이지마다 이 값을 덮어씁니다. */
 :root{
-  --bg:#EBEBEA; --ink:#161616; --muted:#5C5C5C; --faint:#8A8A8A; --line:#C6C6C6; --accent:#8E2A20; --paper:#F4F4F1; --hl:#FFF4C2; --hl2:#FFD84D;
+  --bg:#EBEBEA; --ink:#161616; --muted:#5C5C5C; --faint:#8A8A8A; --line:#C6C6C6; --accent:#8E2A20; --paper:#F4F4F1; --hl:#FFF4C2; --hl2:#FFD84D; --vtag:#8a6a00; --txd-bg:#1C1C1B; --txd-ink:#E6E4DE; --txd-muted:#9C9A94;
   --f-mono:'IBM Plex Mono',monospace; --f-narrow:'Archivo Narrow',sans-serif; --f-type:'Courier Prime',monospace;
   --f-hand:'Caveat',cursive; --f-form:Arial,Helvetica,sans-serif; --f-read:'IBM Plex Sans',sans-serif;
   --fs:11px; --scale:1;
@@ -855,22 +855,47 @@ a.wr-lt:hover{text-decoration:underline}
 @media (max-width:560px){.hd{flex-wrap:nowrap;justify-content:space-between;font-size:1.86vw;gap:0 1.4em;padding-left:2.6vw;padding-right:2.6vw;padding-top:6vw;min-height:0}
   .hd-l,.hd-r{white-space:nowrap;flex:0 0 auto}.hd-l{gap:1em}.seal{width:4.6em;height:4.6em}.kv{gap:0 .7em}.hd-r{gap:0 .9em}.hd .acc{gap:.8em}.hd .nav{gap:0 1.1em;margin-top:.5em}}
 /* 게임 버전 표시: 제목 옆 updated/new/removed, 장면 안 바뀐 줄 (보기 설정 changes) */
-.ev-up{color:var(--ink);background:var(--hl);padding:0 3px}
-.ev-rm{color:var(--muted);text-decoration:line-through}
-.b-win mark.vc,mark.vc{background:var(--hl);color:inherit;cursor:pointer;padding:0 1px}
+.ev-up{color:var(--vtag)}
+/* 게임 업데이트로 바뀐 곳 */
+.pl{position:relative}
+.b-win mark.vc,mark.vc{background:var(--hl);color:inherit;padding:0 1px}
+.b-win mark.vc[tabindex],mark.vc[tabindex]{cursor:pointer}
 .b-win mark.vc.open,mark.vc.open,mark.vc:focus-visible{background:color-mix(in srgb,var(--hl2) 55%,var(--hl));outline:none}
-.b-win mark.vc .vc-w,mark.vc .vc-w{font-weight:inherit;background:var(--hl2)}
-.b-win mark.vc-k,mark.vc-k{border-bottom:1px dashed var(--muted)}
-.b-win mark.vc-r,mark.vc-r{background:none;padding:0}
-.vc-tag{font-size:.7em;color:var(--muted);margin-left:5px;white-space:nowrap;vertical-align:1px}
-mark.vc-r .vc-tag{margin-left:0;border:1px solid var(--line);padding:0 4px;background:var(--hl)}
-.vc-old{display:block;margin:4px 0 10px;padding:6px 10px;border-left:2px solid var(--hl2);background:color-mix(in srgb,var(--hl) 35%,transparent);font-size:.93em}
+.b-win mark.vc.vc-ed,mark.vc.vc-ed{background:none;padding:0}
+.b-win mark.vc .vc-w,mark.vc .vc-w,.pl-opt .vc-w{font-weight:inherit;background:var(--hl2);color:var(--ink)}
+.b-win mark.vc.vc-ed.open .vc-w,mark.vc.vc-ed:focus-visible .vc-w{outline:1px solid var(--hl2)}
+.b-win mark.vc-r,mark.vc-r{position:absolute;left:-14px;width:5px;height:1.25em;margin-top:.3em;padding:0;background:var(--hl2)}
+.vc-wrap{position:relative}
+.vc-gut{position:absolute;left:-14px;top:0;bottom:0;width:5px;padding:0;border:0;background:var(--hl2);cursor:pointer}
+.vc-gut.open,.vc-gut:focus-visible{outline:2px solid var(--hl);outline-offset:0}
+.pl-opt.vc-opt{background:var(--hl)}
+.pl-opt.vc-opt:hover{background:color-mix(in srgb,var(--hl2) 35%,var(--hl))}
+.pl-opt.vc-opt-ed{position:relative}
+.pl-opt.vc-opt-ed::before{content:'';position:absolute;left:-14px;top:10px;width:5px;height:1.25em;background:var(--hl2)}
+.vc-old{display:block;flex-basis:100%;margin:4px 0 10px;padding:6px 10px;border-left:2px solid var(--hl2);background:color-mix(in srgb,var(--hl) 35%,transparent);font-size:.93em;font-weight:400;font-family:var(--f-read);letter-spacing:0}
 .vc-old[hidden]{display:none}
 .vc-e{display:block}.vc-e+.vc-e{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}.vc-e[hidden]{display:none}
 .vc-v{display:block;font-size:.76em;color:var(--muted);letter-spacing:.03em}
 .vc-x{font-weight:inherit;background:color-mix(in srgb,var(--accent) 14%,transparent);text-decoration:line-through;text-decoration-color:var(--accent)}
 .vc-t{display:block;color:inherit}
 .vc-mb{margin-top:6px;font-size:.8em}
-.vc-list{margin-top:6px;font-size:1.2em}
-.pl-chg{font-size:.8em;color:var(--muted);margin:0 0 8px}
+.vc-list{margin-top:6px}
+.pl-chg{font-size:.8em;color:var(--muted);margin:14px 0 0}
+/* 오른쪽 글 칸 어둡게 */
+.tx-th{display:inline-flex;align-items:center}
+.b-pane.tx-dark .b-scroll{background:var(--txd-bg);color:var(--txd-ink);--ink:var(--txd-ink);--muted:var(--txd-muted);--line:#3B3B39;--faint:#4A4A47}
+.b-pane.tx-dark .pl-opt .pl-t,.b-pane.tx-dark .b-scroll .lk{color:#8DB3F0}
+.b-pane.tx-dark .pl-opt.seen .pl-t{color:var(--muted)}
+.b-pane.tx-dark .pl-opt:hover{background:rgba(255,255,255,.06)}
+.b-pane.tx-dark .rs{color:#E8968A}.b-pane.tx-dark .rs[data-s="-"]{color:#86C795}
+.b-pane.tx-dark mark.vc{color:#161616}.b-pane.tx-dark mark.vc.vc-ed{color:inherit}
+.b-pane.tx-dark .vc-w{color:#161616}
+.b-pane.tx-dark .pl-opt.vc-opt{background:color-mix(in srgb,var(--hl) 22%,transparent)}
+.b-pane.tx-dark .vc-old{background:color-mix(in srgb,var(--hl) 10%,transparent)}
 .bk-hold{margin-top:10px}
+/* 어두운 글 칸: 게임 원래 글자색 */
+.b-pane.tx-dark .dx-red{color:#ec3535}.b-pane.tx-dark .dx-green{color:#38b20a}.b-pane.tx-dark .dx-blue{color:#4372ff}.b-pane.tx-dark .dx-purple,.b-pane.tx-dark .dx-sub{color:#aa4bc8}
+.b-pane.tx-dark .dx-pink{color:#e40081}.b-pane.tx-dark .dx-teal{color:#08c1c1}.b-pane.tx-dark .dx-gold{color:gold}.b-pane.tx-dark .dx-yellow{color:#ffd700}.b-pane.tx-dark .dx-tangerine,.b-pane.tx-dark .dx-orange{color:#f28500}
+.b-pane.tx-dark .dx-lewd{color:#e04880}.b-pane.tx-dark .dx-meek{color:#c44b8b}.b-pane.tx-dark .dx-brat{color:#b75d41}.b-pane.tx-dark .dx-def{color:#d20000}.b-pane.tx-dark .dx-grey{color:#b7b7b7}.b-pane.tx-dark .dx-lblue{color:#6aa8ff}
+.b-pane.tx-dark .dx-wraith,.b-pane.tx-dark .dx-wraith-flicker,.b-pane.tx-dark .dx-fading,.b-pane.tx-dark .dx-erase-from-history,.b-pane.tx-dark .dx-witch,.b-pane.tx-dark .dx-witch-gone,.b-pane.tx-dark .dx-white{color:#ccc}
+.b-pane.tx-dark .dx-witchbloom{color:#8a3eb6}.b-pane.tx-dark .dx-black{color:#888}
