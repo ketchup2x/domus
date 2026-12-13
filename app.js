@@ -414,20 +414,20 @@ const UI_TEXT = [
   ['script','no Q&A yet'],['script','{n} linked'],['script','Q&A · {n} entries'],['script','npc Q&A · {n} data sets'],['script','RCS Q&A EXPLORER'],['script','RCS Q&A EXPLORER — SEARCH'],
   ['script','Q&A LIBRARY · VOL DOM002'],['script','One data set per NPC. Each member is one question with its follow-ups.'],['script','END OF QUESTION {id}'],
   ['script','filter'],['script','FILTER'],['script','SEARCH IN'],['script','titles and text'],['script','titles only'],['script','any of them'],['script','all of them'],['script','reset'],['script','close'],
-  ['script','(no line here)'],['script','new choice'],['script','something changes further down this path'],['script','leads to an encounter'],['script','leads to a chase'],['script','leads to an ending'],['script','the game decides where this goes'],['script','encounter'],['script','chase'],['script','ending'],['script','this scene again'],['script','back to where you were'],['script','depends on the situation'],['script','added in {v}'],['script','edited in {v}'],['script','rewritten in {v}'],['script','punctuation changed in {v}'],['script','a line was removed here in {v}'],['script','click to see the earlier text'],['script','click to compare with the English'],['script','English changed in {v} · click to see'],['script','title changed in {v}'],['script','before: {x}'],['script','dark / light'],['script','dark colours'],['script','Black'],['script','Warm'],['script','Slate'],['script','English now'],['script','before'],['script','before {v}'],['script','changed in {v}'],['script','earlier versions ({n})'],['script','new {v}'],['script','removed from the game in {v}'],['script','removed {v}'],['script','shared text'],['script','updated {v}'],['script','{n} scene(s) removed in {v}'],['script','now'],['script','removed'],['script','by'],['script','you'],['script','npc'],['script','changes'],['script','PLACE'],['script','all'],['script','appears'],['script','mentioned'],['script','latest'],['script','hide'],
+  ['script','(no line here)'],['script','new choice'],['script','something changes further down this path'],['script','leads to an encounter'],['script','leads to a chase'],['script','leads to an ending'],['script','the game decides where this goes'],['script','encounter'],['script','chase'],['script','ending'],['script','this scene again'],['script','back to where you were'],['script','depends on the situation'],['script','added in {v}'],['script','edited in {v}'],['script','rewritten in {v}'],['script','punctuation changed in {v}'],['script','a line was removed here in {v}'],['script','click to see the earlier text'],['script','click to compare with the English'],['script','English changed in {v} · click to see'],['script','title changed in {v}'],['script','before: {x}'],['script','dark / light'],['script','TEXT PANE'],['script','LIGHT'],['script','DARK'],['script','Paper'],['script','Light'],['script','Latte'],['script','Black'],['script','Warm'],['script','Slate'],['script','English now'],['script','before'],['script','before {v}'],['script','changed in {v}'],['script','earlier versions ({n})'],['script','new {v}'],['script','removed from the game in {v}'],['script','removed {v}'],['script','shared text'],['script','updated {v}'],['script','{n} scene(s) removed in {v}'],['script','now'],['script','removed'],['script','by'],['script','you'],['script','npc'],['script','changes'],['script','PLACE'],['script','all'],['script','appears'],['script','mentioned'],['script','latest'],['script','hide'],
   ['script','ACCESS RESTRICTED'],['script','show NPCs'],['script','SHOW NPCS'],['script','show all']
 ];
 /* 스크립트 용어: 화면 꾸밈이 아니라 값이라 콘솔 TERMS 탭에서 고침 (페이지 디자인 화면 글자에는 안 나옴) */
 const TERM_GROUPS = [
   ['흐름', ['← previous choice','continue','see every choice to continue','END','IF','otherwise','one at random','scene {n}','another script','not written yet','plays here, then comes back','(no line here)','shared text']],
   ['선택지가 이어지는 곳', ['encounter','chase','ending','this scene again','back to where you were','depends on the situation','new choice','something changes further down this path','leads to an encounter','leads to a chase','leads to an ending','the game decides where this goes']],
-  ['글 칸 보기', ['dark / light','dark colours','Black','Warm','Slate']],
+  ['글 칸 보기', ['dark / light','TEXT PANE','LIGHT','DARK','Paper','Light','Latte','Black','Warm','Slate']],
   ['바뀐 곳 표시', ['added in {v}','edited in {v}','rewritten in {v}','punctuation changed in {v}','a line was removed here in {v}','title changed in {v}','English changed in {v} · click to see','{n} scene(s) removed in {v}','removed from the game in {v}','new {v}','updated {v}','changed in {v}','removed {v}','before {v}','before: {x}','before','English now','click to see the earlier text','click to compare with the English']]];
 { const k=new Set(TERM_GROUPS.flatMap(g=>g[1])); UI_TEXT.forEach(x=>{ if(k.has(x[1])) x[0]='terms'; }); }
 /* 콘솔 TERMS 탭에서 고친 조건 풀이 (cond.js condK가 먼저 봄) */
 window.condOvr = c => { const o=S.condKo&&S.condKo[c]; return o||''; };
 /* 한국어 기본값 (화면 글자에서 고치면 그 값이 우선) */
-const UI_KO = {'dark / light':'어둡게 / 밝게','dark colours':'어두운 색','Black':'검정','Warm':'갈색','Slate':'청회색','← previous choice':'← 이전 선택지','continue':'계속','see every choice to continue':'선택지를 모두 보면 이어집니다','END':'끝','IF':'조건','otherwise':'그 밖의 경우','one at random':'무작위로 하나','scene {n}':'{n}번 장면','another script':'다른 스크립트','not written yet':'아직 없음','plays here, then comes back':'여기서 보고 돌아옴','(no line here)':'(이 줄 없음)','shared text':'공통 글',
+const UI_KO = {'dark / light':'어둡게 / 밝게','TEXT PANE':'글 칸','LIGHT':'밝게','DARK':'어둡게','Paper':'기본','Black':'검정','Warm':'갈색','Slate':'청회색','← previous choice':'← 이전 선택지','continue':'계속','see every choice to continue':'선택지를 모두 보면 이어집니다','END':'끝','IF':'조건','otherwise':'그 밖의 경우','one at random':'무작위로 하나','scene {n}':'{n}번 장면','another script':'다른 스크립트','not written yet':'아직 없음','plays here, then comes back':'여기서 보고 돌아옴','(no line here)':'(이 줄 없음)','shared text':'공통 글',
   'encounter':'인카운터','chase':'추격','ending':'엔딩','this scene again':'이 장면 다시','back to where you were':'원래 있던 곳으로','depends on the situation':'상황에 따라 다름','new choice':'새 선택지','something changes further down this path':'이 길 뒤쪽에 바뀐 곳이 있음','leads to an encounter':'인카운터로 이어짐','leads to a chase':'추격으로 이어짐','leads to an ending':'엔딩으로 이어짐','the game decides where this goes':'갈 곳은 게임이 정함',
   'added in {v}':'{v} 추가','edited in {v}':'{v} 수정','rewritten in {v}':'{v} 새로 씀','punctuation changed in {v}':'{v} 문장 부호 수정','a line was removed here in {v}':'{v} 이 자리 줄 삭제','title changed in {v}':'{v} 제목 변경','English changed in {v} · click to see':'{v} 영어 변경 · 눌러서 보기','{n} scene(s) removed in {v}':'{v} 장면 {n}개 삭제','removed from the game in {v}':'{v} 게임에서 삭제','new {v}':'{v} 신규','updated {v}':'{v} 업데이트','changed in {v}':'{v} 변경','removed {v}':'{v} 삭제','before {v}':'{v} 이전','before: {x}':'이전: {x}','before':'이전','English now':'지금 영어','click to see the earlier text':'눌러서 이전 글 보기','click to compare with the English':'눌러서 영어와 비교',
   'filter':'필터','FILTER':'필터','SEARCH IN':'검색 범위','titles and text':'제목 + 본문','titles only':'제목','any of them':'하나라도 포함','all of them':'모두 포함','reset':'초기화','close':'닫기',
@@ -1614,21 +1614,33 @@ const evLines = e => e._id ? playLines(e) : textLines(e.text);
 const SQ = {open:false, scope:'all', npcs:new Set(), all:false};
 const THEME_IC = '<svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M6 1.4a4.6 4.6 0 0 1 0 9.2z" fill="currentColor"/></svg>';
 let txDark = null; const txDarkOn = () => { if(txDark===null){ try { txDark=localStorage.getItem('domus-tx-dark')==='1'; } catch(e){ txDark=false; } } return txDark; };
-/* 어두운 글 칸 색: 보는 사람이 고름 (브라우저에 기억). 스위치 = 밝게/어둡게, ▾ = 어두운 색 목록 */
-const TXD = [['black','Black','#151515'],['warm','Warm','#1F1C18'],['slate','Slate','#1B1E24']];
-let txTheme = null; const txThemeOf = () => { if(txTheme===null){ try { txTheme=localStorage.getItem('domus-tx-theme')||'slate'; } catch(e){ txTheme='slate'; } if(!TXD.some(x=>x[0]===txTheme)) txTheme='slate'; } return txTheme; };
-const txCls = () => txDarkOn() ? ` tx-dark txd-${txThemeOf()}` : ` txd-${txThemeOf()}`;
-const txBtn = () => `<span class="tx-tg"><button type="button" class="tx-sw" data-txth role="switch" aria-checked="${txDarkOn()}" title="${esc(T('dark / light'))}" aria-label="${esc(T('dark / light'))}"><i></i></button><button type="button" class="tx-car" data-txmenu aria-haspopup="true" aria-expanded="false" aria-label="${esc(T('dark colours'))}">▾</button></span> `;
-function txApply(){ document.querySelectorAll('.b-pane').forEach(p=>{ if(!p.querySelector('[data-txth]')) return; p.classList.toggle('tx-dark', txDarkOn()); TXD.forEach(([k])=>p.classList.toggle('txd-'+k, k===txThemeOf())); });
+/* 글 칸 보기: 보는 사람이 고름 (브라우저에 기억). 스위치 = 밝게/어둡게(각각 마지막에 고른 것), ▾ = 목록
+   밝게: Paper(사이트 기본) · Light · Latte (게임 설정의 밝은 테마 색 그대로) / 어둡게: Black · Warm · Slate */
+const TXL = [['paper','Paper'],['light','Light'],['latte','Latte']];
+const TXD = [['black','Black'],['warm','Warm'],['slate','Slate']];
+const txGet = (k, d, ok) => { try { const v=localStorage.getItem(k); return ok.some(x=>x[0]===v) ? v : d; } catch(e){ return d; } };
+let txTheme = null, txLight = null;
+const txThemeOf = () => txTheme ??= txGet('domus-tx-theme','slate',TXD);
+const txLightOf = () => txLight ??= txGet('domus-tx-light','paper',TXL);
+const txCls = () => txDarkOn() ? ` tx-dark txd-${txThemeOf()}` : ` txl-${txLightOf()}`;
+const TX_CAR = '<svg class="ic" viewBox="0 0 8 8" aria-hidden="true"><path d="M1 2.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>';
+const txBtn = () => `<span class="tx-tg"><button type="button" class="tx-sw" data-txth role="switch" aria-checked="${txDarkOn()}" title="${esc(T('dark / light'))}" aria-label="${esc(T('dark / light'))}"><i></i></button><button type="button" class="tx-car" data-txmenu aria-haspopup="dialog" aria-expanded="false" aria-label="${esc(T('TEXT PANE'))}">${TX_CAR}</button></span> `;
+function txApply(){ document.querySelectorAll('.b-pane').forEach(p=>{ if(!p.querySelector('[data-txth]')) return; p.className=p.className.replace(/\s*\b(tx-dark|txd-\w+|txl-\w+)\b/g,'')+txCls(); });
   document.querySelectorAll('[data-txth]').forEach(b=>b.setAttribute('aria-checked', txDarkOn())); }
 let txMenu=null; const txMenuClose = () => { if(txMenu){ txMenu.remove(); txMenu=null; document.querySelectorAll('[data-txmenu]').forEach(b=>b.setAttribute('aria-expanded','false')); } };
-function txMenuOpen(btn){ txMenuClose(); const m=document.createElement('div'); m.className='tx-menu'+(txDarkOn()?' dk txd-'+txThemeOf():''); m.setAttribute('role','menu');
-  m.innerHTML=TXD.map(([k,n,c])=>`<button type="button" role="menuitemradio" aria-checked="${txDarkOn()&&k===txThemeOf()}" data-txd="${k}"><b style="background:${c}"></b>${esc(T(n))}${txDarkOn()&&k===txThemeOf()?' <span class="tx-ck">✓</span>':''}</button>`).join('');
+/* 목록 모양은 ENTRIES ▽ 목록(.sf-pop)과 같음. 머리 줄 밑줄에 붙고 오른쪽 12px */
+function txMenuOpen(btn){ txMenuClose(); const cur=txDarkOn()?txThemeOf():txLightOf(), hd=btn.closest('.b-head');
+  const grp=(h,l)=>`<h6>${esc(T(h))}</h6>`+l.map(([k,n])=>`<label><input type="radio" name="txth" value="${k}" data-txd="${k}" ${k===cur?'checked':''}> ${esc(T(n))}</label>`).join('');
+  const m=document.createElement('div'); m.className='sf-pop tx-menu'; m.setAttribute('role','dialog'); m.setAttribute('aria-label',T('TEXT PANE'));
+  m.innerHTML=`<div class="sf-top"><span>${esc(T('TEXT PANE'))}</span><span><button type="button" class="lk b-x" data-txclose aria-label="close">${esc(T('close'))} ✕</button></span></div><div class="sf-body">${grp('LIGHT',TXL)}${grp('DARK',TXD)}</div>`;
   document.body.appendChild(m); txMenu=m; btn.setAttribute('aria-expanded','true');
-  const r=btn.getBoundingClientRect(); m.style.top=(r.bottom+4)+'px'; m.style.left=Math.max(8, Math.min(r.right-m.offsetWidth, innerWidth-m.offsetWidth-8))+'px';
-  m.querySelector('[aria-checked="true"]')?.focus() || m.querySelector('button').focus(); }
+  const r=(hd||btn).getBoundingClientRect(); m.style.top=(r.bottom-1)+'px'; m.style.left=Math.max(8, r.right-12-m.offsetWidth)+'px';
+  m.querySelector('input:checked')?.focus(); }
+function txPick(k){ const d=TXD.some(x=>x[0]===k); txDark=d; if(d) txTheme=k; else txLight=k;
+  try { localStorage.setItem(d?'domus-tx-theme':'domus-tx-light', k); localStorage.setItem('domus-tx-dark', d?'1':'0'); } catch(x){} txApply(); }
+document.addEventListener('change', e=>{ const r=e.target.closest?.('.tx-menu [data-txd]'); if(r) txPick(r.value); });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && txMenu){ const b=document.querySelector('[data-txmenu][aria-expanded="true"]'); txMenuClose(); b?.focus(); } });
-window.addEventListener('scroll', txMenuClose, true);
+window.addEventListener('scroll', e=>{ if(txMenu && !txMenu.contains(e.target)) txMenuClose(); }, true);
 const LENS = '<svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><circle cx="5" cy="5" r="3.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M7.7 7.7L11 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
 const sqN = () => SQ.npcs.size + (SQ.scope==='title'?1:0);
 const sqBtn = () => `<button type="button" class="lk sf-btn${sqN()?' on':''}" data-sqo aria-expanded="${SQ.open}" title="${esc(T('filter'))}" aria-label="${esc(T('filter'))}">${FUNNEL}<span>${esc(T('filter'))}${sqN()?` ${sqN()}`:''}</span></button>`;
@@ -2046,10 +2058,10 @@ function qaCountBy(rows){ const o={}; npcsRaw().forEach(n=>{ if(!n.id) return; c
 /* 바뀐 줄을 누르면 이전 글을 보였다 숨김 */
 document.addEventListener('click', e=>{ const t=e.target.closest ? e.target : null; if(!t) return;
   const mb=t.closest('.vc-mb'); if(mb){ mb.parentElement.querySelectorAll('.vc-more').forEach(x=>x.hidden=false); mb.remove(); return; }
-  const td=t.closest('.tx-menu [data-txd]'); if(td){ txTheme=td.dataset.txd; txDark=true; try { localStorage.setItem('domus-tx-theme', txTheme); localStorage.setItem('domus-tx-dark','1'); } catch(x){} txMenuClose(); txApply(); return; }
+  if(t.closest('[data-txclose]')){ txMenuClose(); return; }
   const tm=t.closest('[data-txmenu]'); if(tm){ if(txMenu) txMenuClose(); else txMenuOpen(tm); return; }
   if(txMenu && !t.closest('.tx-menu')) txMenuClose();
-  const th=t.closest('[data-txth]'); if(th){ txDark=!txDarkOn(); try { localStorage.setItem('domus-tx-dark', txDark?'1':'0'); } catch(x){} txApply(); return; }
+  const th=t.closest('[data-txth]'); if(th){ txDark=!txDarkOn(); try { localStorage.setItem('domus-tx-dark', txDark?'1':'0'); } catch(x){} txMenuClose(); txApply(); return; }
   const gb=t.closest('.vc-gut'); if(gb){ const o=gb.parentElement.querySelector(':scope > .vc-list'); if(o){ o.hidden=!o.hidden; gb.classList.toggle('open', !o.hidden); } return; }
   const lb=t.closest('.vc-lb'); if(lb){ const o=lb.nextElementSibling; if(o){ o.hidden=!o.hidden; lb.classList.toggle('open', !o.hidden); } return; }
   const m=t.closest('mark.vc'); if(!m) return; const o=m.nextElementSibling; if(o && o.classList.contains('vc-old')){ o.hidden=!o.hidden; m.classList.toggle('open', !o.hidden); } });

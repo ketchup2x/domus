@@ -883,22 +883,33 @@ a.wr-lt:hover{text-decoration:underline}
 .pl-chg{font-size:.8em;color:var(--muted);margin:14px 0 0}
 /* 오른쪽 글 칸 어둡게 */
 .tx-tg{display:inline-flex;align-items:center;gap:4px;margin-right:1ch}
-.tx-sw{position:relative;width:30px;height:16px;padding:0;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;cursor:pointer;box-sizing:border-box}
-.tx-sw i{position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:currentColor;transition:left .15s}
+/* 스위치 S3: 22×12 = 머리 글자 한 줄 높이 */
+.tx-sw{position:relative;width:22px;height:12px;padding:0;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;cursor:pointer;box-sizing:border-box}
+.tx-sw i{position:absolute;top:1px;left:1px;width:8px;height:8px;border-radius:50%;background:currentColor;transition:left .15s}
 .tx-dark .tx-sw{background:color-mix(in srgb,var(--d-hdink) 22%,transparent)}
-.tx-dark .tx-sw i{left:16px;background:var(--hl2)}
+.tx-dark .tx-sw i{left:11px;background:var(--hl2)}
 .tx-sw:focus-visible,.tx-car:focus-visible{outline:1px solid currentColor;outline-offset:2px}
-.tx-car{padding:0 2px;border:0;background:none;color:inherit;font-size:9px;line-height:16px;cursor:pointer}
-.tx-menu{position:fixed;z-index:61;min-width:120px;padding:4px 0;border:1px solid var(--ink);background:var(--paper);color:var(--ink);font:11px var(--f-mono);letter-spacing:.04em;box-shadow:0 4px 14px rgba(0,0,0,.18)}
-.tx-menu button{display:flex;align-items:center;gap:8px;width:100%;padding:5px 12px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.tx-menu button:hover,.tx-menu button:focus-visible,.tx-menu button[aria-checked="true"]{background:color-mix(in srgb,currentColor 10%,transparent);outline:none}
-.tx-menu b{flex:none;width:10px;height:10px;border-radius:50%;border:1px solid color-mix(in srgb,currentColor 45%,transparent);box-sizing:border-box}
-.tx-menu .tx-ck{margin-left:auto}
-.tx-menu.dk{background:color-mix(in srgb,var(--txd-ink) 6%,var(--txd-bg));color:color-mix(in srgb,var(--txd-ink) 88%,var(--txd-bg));border-color:color-mix(in srgb,var(--txd-ink) 24%,var(--txd-bg));box-shadow:0 4px 14px rgba(0,0,0,.5)}
-/* 어두운 색 세 가지 (보는 사람이 ▾에서 고름) */
+.tx-car{display:inline-flex;align-items:center;padding:0;border:0;background:none;color:inherit;cursor:pointer}
+.tx-car .ic{width:8px;height:8px;vertical-align:0}
+/* ▾ 목록: .sf-pop(ENTRIES ▽ 목록) 그대로, 화면에 떠 있게만 */
+.tx-menu{position:fixed;width:180px;font-family:var(--f-mono);letter-spacing:.03em;color:var(--ink)}
+/* 어두운 색 세 가지 */
 .txd-slate{--txd-bg:#1B1E24;--txd-ink:#D9DDE4;--txd-muted:#8C93A0}
 .txd-black{--txd-bg:#151515;--txd-ink:#E4E2DC;--txd-muted:#8F8C86}
 .txd-warm{--txd-bg:#1F1C18;--txd-ink:#E9E1D2;--txd-muted:#A39A8A}
+/* 밝은 색: 게임 설정 Style의 Light, Catppuccin Latte 색 값 그대로 (--900 배경, --100 글자, --link 등) */
+.b-pane.txl-light{--l-bg:hsl(218 27% 92%);--l-hd:hsl(219 28% 88%);--l-ink:hsl(222 16% 28%);--l-muted:hsl(219 5% 45%);--l-rule:hsl(219 5% 66%);--l-link:hsl(213 32% 52%);
+  --g-red:hsl(354 42% 56%);--g-green:hsl(92 28% 50%);--g-blue:hsl(213 32% 52%);--g-purple:#aa4bc8;--g-pink:hsl(311 40% 56%);--g-teal:hsl(179 25% 65%);--g-gold:hsl(30 50% 50%);--g-yellow:hsl(44 68% 47%);--g-orange:hsl(14 51% 63%);--g-lewd:#e04880;--g-meek:#c44b8b;--g-brat:#b75d41;--g-def:#d20000}
+.b-pane.txl-latte{--l-bg:hsl(220 23% 95%);--l-hd:hsl(220 22% 92%);--l-ink:hsl(233 13% 41%);--l-muted:hsl(232 10% 53%);--l-rule:hsl(223 16% 83%);--l-link:hsl(220 91% 54%);
+  --g-red:hsl(347 87% 44%);--g-green:hsl(109 58% 40%);--g-blue:hsl(220 91% 54%);--g-purple:hsl(266 85% 58%);--g-pink:hsl(316 73% 69%);--g-teal:hsl(183 74% 35%);--g-gold:hsl(35 77% 49%);--g-yellow:hsl(35 77% 49%);--g-orange:hsl(22 99% 52%);--g-lewd:hsl(0 60% 67%);--g-meek:hsl(316 73% 69%);--g-brat:hsl(22 99% 52%);--g-def:hsl(347 87% 44%)}
+.b-pane.txl-light .b-head,.b-pane.txl-latte .b-head{background:var(--l-hd);color:var(--l-ink)}
+.b-pane.txl-light .b-scroll,.b-pane.txl-latte .b-scroll{background:var(--l-bg);color:var(--l-ink);--ink:var(--l-ink);--muted:var(--l-muted);--line:var(--l-rule);--faint:var(--l-rule);--paper:var(--l-bg)}
+.b-pane:is(.txl-light,.txl-latte) .pl-opt .pl-t,.b-pane:is(.txl-light,.txl-latte) .b-scroll .lk{color:var(--l-link)}
+.b-pane:is(.txl-light,.txl-latte) .pl-opt.seen .pl-t{color:var(--l-muted)}
+.b-pane:is(.txl-light,.txl-latte) .dx-red{color:var(--g-red)}.b-pane:is(.txl-light,.txl-latte) .dx-green{color:var(--g-green)}.b-pane:is(.txl-light,.txl-latte) .dx-blue,.b-pane:is(.txl-light,.txl-latte) .dx-lblue{color:var(--g-blue)}
+.b-pane:is(.txl-light,.txl-latte) .dx-purple,.b-pane:is(.txl-light,.txl-latte) .dx-sub{color:var(--g-purple)}.b-pane:is(.txl-light,.txl-latte) .dx-pink{color:var(--g-pink)}.b-pane:is(.txl-light,.txl-latte) .dx-teal{color:var(--g-teal)}
+.b-pane:is(.txl-light,.txl-latte) .dx-gold{color:var(--g-gold)}.b-pane:is(.txl-light,.txl-latte) .dx-yellow{color:var(--g-yellow)}.b-pane:is(.txl-light,.txl-latte) :is(.dx-orange,.dx-tangerine){color:var(--g-orange)}
+.b-pane:is(.txl-light,.txl-latte) .dx-lewd{color:var(--g-lewd)}.b-pane:is(.txl-light,.txl-latte) .dx-meek{color:var(--g-meek)}.b-pane:is(.txl-light,.txl-latte) .dx-brat{color:var(--g-brat)}.b-pane:is(.txl-light,.txl-latte) .dx-def{color:var(--g-def)}
 /* 어두운 글 칸 (시안 A): 배경·글자·흐린 글자 세 색(디자인 변수)에서 나머지를 만듦. 기본은 D3 */
 .b-pane.tx-dark{--d-bg:var(--txd-bg);--d-ink:var(--txd-ink);--d-muted:var(--txd-muted);
   --d-hd:color-mix(in srgb,var(--txd-ink) 6%,var(--txd-bg));--d-hdink:color-mix(in srgb,var(--txd-ink) 88%,var(--txd-bg));
