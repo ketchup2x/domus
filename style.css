@@ -882,13 +882,13 @@ a.wr-lt:hover{text-decoration:underline}
 .vc-list{margin-top:6px}
 .pl-chg{font-size:.8em;color:var(--muted);margin:14px 0 0}
 /* 오른쪽 글 칸 어둡게 */
-.tx-tg{display:inline-flex;align-items:center;gap:3px;height:0;margin-right:6px;vertical-align:middle;overflow:visible} /* 머리 줄 높이를 바꾸지 않음 (옆 칸과 밑줄 맞춤) */
-.tx-sw{position:relative;width:26px;height:14px;padding:0;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;cursor:pointer;box-sizing:border-box}
-.tx-sw i{position:absolute;top:2px;left:2px;width:8px;height:8px;border-radius:50%;background:currentColor;transition:left .15s}
+.tx-tg{display:inline-flex;align-items:center;gap:4px;height:1em;margin-right:8px;vertical-align:-.15em} /* 머리 글자 한 줄 높이 안에 들어감 → 옆 칸과 높이·글자 줄 같음 */
+.tx-sw{position:relative;width:22px;height:12px;padding:0;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;cursor:pointer;box-sizing:border-box}
+.tx-sw i{position:absolute;top:2px;left:2px;width:6px;height:6px;border-radius:50%;background:currentColor;transition:left .15s}
 .tx-dark .tx-sw{background:color-mix(in srgb,var(--d-hdink) 22%,transparent)}
-.tx-dark .tx-sw i{left:14px;background:var(--hl2)}
+.tx-dark .tx-sw i{left:12px;background:var(--hl2)}
 .tx-sw:focus-visible,.tx-car:focus-visible{outline:1px solid currentColor;outline-offset:2px}
-.tx-car{padding:0 2px;border:0;background:none;color:inherit;font-size:8px;line-height:14px;cursor:pointer}
+.tx-car{padding:0;border:0;background:none;color:inherit;font-size:8px;line-height:1;cursor:pointer}
 .tx-menu{position:fixed;z-index:61;min-width:120px;padding:4px 0;border:1px solid var(--ink);background:var(--paper);color:var(--ink);font:11px var(--f-mono);letter-spacing:.04em;box-shadow:0 4px 14px rgba(0,0,0,.18)}
 .tx-menu button{display:flex;align-items:center;gap:8px;width:100%;padding:5px 12px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .tx-menu button:hover,.tx-menu button:focus-visible,.tx-menu button[aria-checked="true"]{background:color-mix(in srgb,currentColor 10%,transparent);outline:none}
