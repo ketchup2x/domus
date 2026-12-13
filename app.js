@@ -1313,43 +1313,75 @@ document.addEventListener('change', e=>{ const x=e.target; if(!x.matches || !x.m
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && SF.open){ SF.open=false; sfRe(); } });
 /* 목록에 붙는 작은 표시: (주요 NPC) · mentioned */
 const evTags = e => `${e._lead?` <span class="ev-tg">(${esc(e._lead)})</span>`:''}${e._ment?` <span class="ev-tg ev-m">mentioned</span>`:''}${e._ev?` <span class="ev-tg ev-e">event</span>`:''}${verTag(e)}`;
-/* 게임 버전 표시 (업데이트 도구가 넣은 Since · Updated · Removed). 보기 설정 changes: latest(이 글의 마지막 변경만) / all / hide */
+/* 게임 버전 표시 (업데이트 도구가 넣은 Since · Updated · Removed).
+   보기 설정 changes: latest = 사이트에 들어온 가장 최근 게임 버전의 변경만 / all = 모든 버전 / hide */
 let chgShow = null;
 const chgMode = () => { if(chgShow===null){ let v=null; try { v=localStorage.getItem('domus-chg'); } catch(e){} chgShow=v==='off'?'off':v==='all'?'all':'last'; } return chgShow; };
 const chgOn = () => chgMode()!=='off';
-const verTag = e => !chgOn() ? '' : e._rem ? ` <span class="ev-tg ev-rm" title="${esc(TT('removed from the game in {v}',{v:e._rem},1))}">${esc(TT('removed {v}',{v:e._rem},1))}</span>`
-  : e._upd ? ` <span class="ev-tg ev-up" title="${esc(TT('changed in {v}',{v:e._upd},1))}">${esc(TT('updated {v}',{v:e._upd},1))}</span>` : e._since ? ` <span class="ev-tg ev-up">${esc(TT('new {v}',{v:e._since},1))}</span>` : '';
-/* 바뀐 줄 표시. 기록(hist)은 버전마다 {v, s 장면, o 이전 줄, n 새 줄}이 쌓임.
+/* 버전 비교: 0.5.14.1 sneaky 는 0.5.14.1 정식보다 앞 */
+const verKey = v => { const n=String(v||'').match(/\d+/g)||[]; return [...n.map(Number), /sneaky|beta/i.test(v)?0:1]; };
+const verCmp = (a,b) => { const x=verKey(a), y=verKey(b); for(let i=0;i<Math.max(x.length,y.length);i++){ const d=(x[i]??-1)-(y[i]??-1); if(d) return d; } return 0; };
+let verTop = null; /* SCR.idx 가 바뀌면 다시 셈 */
+const latestVer = () => { const idx=SCR.idx; if(!idx) return ''; if(verTop && verTop.idx===idx) return verTop.v; let top='';
+  idx.forEach(r=>[r.upd||r.head?.upd, r.since||r.head?.since, r.rem||r.head?.rem].forEach(v=>{ if(v && (!top || verCmp(v,top)>0)) top=v; })); verTop={idx, v:top}; return top; };
+const verShown = v => { const m=chgMode(); if(m==='off' || !v) return false; if(m==='all') return true; const t=latestVer(); return !t || verCmp(v,t)===0; };
+const verTag = e => e._rem ? (verShown(e._rem)?` <span class="ev-tg ev-rm" title="${esc(TT('removed from the game in {v}',{v:e._rem},1))}">${esc(TT('removed {v}',{v:e._rem},1))}</span>`:'')
+  : e._upd && verShown(e._upd) ? ` <span class="ev-tg ev-up" title="${esc(TT('changed in {v}',{v:e._upd},1))}">${esc(TT('updated {v}',{v:e._upd},1))}</span>` : e._since && verShown(e._since) ? ` <span class="ev-tg ev-up">${esc(TT('new {v}',{v:e._since},1))}</span>` : '';
+/* 바뀐 줄 표시. 기록(hist)은 버전마다 {v, s 장면, o 이전 줄, n 새 줄}이 쌓임 (n 이 비면 빠진 줄, a/b = 그 자리 앞/뒤 줄, k = scene+ / scene-).
    한 줄의 변경을 새것부터 거슬러 이음(이번 n = 지금 줄 → 그 o = 앞 버전의 n …). 영어 칸은 그 줄에, 다른 언어 칸은 같은 순서의 줄에 표시.
-   표시 기호는 rich() 뒤에 chgHTML이 태그로 바꿈 */
-const CHG_O='⁣c⁣', CHG_C='⁣/c⁣', OLD_O='⁣o⁣', OLD_C='⁣/o⁣', CHG_T='⁣t⁣', CHG_TC='⁣/t⁣';
+   줄 안에서 바뀐 낱말만 진하게. 표시 기호는 rich() 뒤에 chgHTML이 태그로 바꿈 */
+const CU='⁣', CHG_O=CU+'c'+CU, CHG_C=CU+'/c'+CU, OLD_O=CU+'o'+CU, OLD_C=CU+'/o'+CU, CHG_T=CU+'t'+CU, CHG_TC=CU+'/t'+CU, W_O=CU+'w'+CU, W_C=CU+'/w'+CU, X_O=CU+'x'+CU, X_C=CU+'/x'+CU;
 const chgPre = /^(\|*\s*(?:\[[^\]]*\]\s*|⟦[^⟧]*⟧\s*)*)([\s\S]*)$/, chgStrip = t => String(t||'').replace(/^\|*\s*(?:\[[^\]]*\]\s*|⟦[^⟧]*⟧\s*)*/,'');
 const chgChain = (hs, line) => { const out=[], used=new Set(); let cur=String(line).trim();
-  for(let k=hs.length-1;k>=0 && cur;k--){ if(used.has(k) || String(hs[k].n).trim()!==cur) continue; out.push(hs[k]); used.add(k); cur=String(hs[k].o||'').trim(); k=hs.length; }
+  for(let k=hs.length-1;k>=0 && cur;k--){ if(used.has(k) || !hs[k].n || String(hs[k].n).trim()!==cur) continue; out.push(hs[k]); used.add(k); cur=String(hs[k].o||'').trim(); k=hs.length; }
   return out; };
-const chgHist = (head, sid) => (Array.isArray(head?.hist)?head.hist:[]).filter(x=>String(x.s)===String(sid) && x.n);
+const chgHist = (head, sid) => (Array.isArray(head?.hist)?head.hist:[]).filter(x=>String(x.s)===String(sid));
 const chgLines = t => String(t||'').split('\n').map((l,i)=>l.trim()?i:-1).filter(i=>i>=0);
 const chgAligned = (en, tx) => { const a=chgLines(en), b=chgLines(tx); return a.length>0 && a.length===b.length; };
-function markChanged(text, head, sid, enText){ const mode=chgMode(); if(mode==='off') return text; const hs=chgHist(head, sid); if(!hs.length) return text;
-  const pick=l=>{ const c=chgChain(hs,l); return c.length && (mode==='all' || !head.upd || c[0].v===head.upd) ? c : null; };
+/* 낱말 단위 비교: 새 줄·옛 줄에서 다른 낱말에 표시. 바뀐 정도: added / punctuation / edited / rewritten */
+const wTok = t => String(t||'').split(/(\s+)/).filter(x=>x!=='');
+const wKey = x => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+function wDiff(o, n){ const a=wTok(o), b=wTok(n), A=a.filter(x=>x.trim()), B=b.filter(x=>x.trim()); const N=A.length, M=B.length;
+  if(N*M>60000) return {n, o, kind:'rewritten'};
+  const d=Array.from({length:N+1},()=>new Uint16Array(M+1)); for(let i=N-1;i>=0;i--) for(let j=M-1;j>=0;j--) d[i][j]=A[i]===B[j]?d[i+1][j+1]+1:Math.max(d[i+1][j],d[i][j+1]);
+  const ka=new Set(), kb=new Set(); let i=0,j=0; while(i<N&&j<M){ if(A[i]===B[j]){ i++; j++; } else if(d[i+1][j]>=d[i][j+1]) ka.add(i++); else kb.add(j++); } while(i<N) ka.add(i++); while(j<M) kb.add(j++);
+  const mark=(toks,set,O,C)=>{ let k=-1; return toks.map(x=>{ if(!x.trim()) return x; k++; return set.has(k)?O+x+C:x; }).join(''); };
+  const punct=A.map(wKey).join(' ')===B.map(wKey).join(' '), ratio=kb.size/Math.max(1,M);
+  return {n:mark(b,kb,W_O,W_C), o:mark(a,ka,X_O,X_C), kind:punct?'punctuation':ratio>0.6?'rewritten':'edited'}; }
+function markChanged(text, head, sid, enText){ if(chgMode()==='off') return text; const hs=chgHist(head, sid); if(!hs.length) return text;
+  const pick=l=>{ const c=chgChain(hs,l); return c.length && verShown(c[0].v) ? c : null; };
   const wrap=(l,c,k)=>{ const m=l.match(chgPre), pre=m?m[1]:'', body=m?m[2]:l; if(!body.trim()) return l;
-    const enc=c.map((x,i)=>x.v+'⁤'+chgStrip(x.o)+(k&&!i?'⁤'+chgStrip(x.n):'')).join('⁥');
-    return pre+CHG_O+(k?'k':'')+c[0].v+'⁣'+body+CHG_T+c[0].v+CHG_TC+CHG_C+OLD_O+enc+OLD_C; };
-  if(LANG==='en') return String(text).split('\n').map(l=>{ const c=pick(l); return c?wrap(l,c,0):l; }).join('\n');
+    const first=c[0], added=!chgStrip(first.o).trim(), wd=added||k?null:wDiff(chgStrip(first.o), body), kind=added?'added':(wd?wd.kind:(chgStrip(first.o)?'edited':'added'));
+    const shown=wd?wd.n:body, olds=c.map((x,i)=>{ const ob=chgStrip(x.o); const od=i===0&&wd?wd.o:ob; return x.v+'⁤'+(od||'')+(k&&!i?'⁤'+chgStrip(x.n):''); }).join('⁥');
+    return pre+CHG_O+(k?'k':'')+kind+'|'+first.v+CU+shown+CHG_T+kind+'|'+first.v+CHG_TC+CHG_C+OLD_O+olds+OLD_C; };
+  if(LANG==='en'){ const raw=String(text).split('\n'), ls=raw.map(l=>{ const c=pick(l); return c?wrap(l,c,0):l; });
+    /* 빠진 줄: 그 자리 앞 줄(a) 끝에, 맨 앞이면 뒤 줄(b) 앞에 작은 표시 */
+    hs.filter(x=>!x.n && !x.k && verShown(x.v)).forEach(x=>{ const anc=String(x.a||x.b||'').trim(); let at=raw.findIndex(l=>l.trim()===anc); if(at<0) at=x.a?raw.length-1:0;
+      const tag=CHG_O+'r'+'removed|'+x.v+CU+CHG_T+'removed|'+x.v+CHG_TC+CHG_C+OLD_O+x.v+'\u2064'+chgStrip(x.o)+OLD_C; ls[at]=x.a?ls[at]+' '+tag:tag+' '+ls[at]; });
+    return ls.join('\n'); }
   if(!chgAligned(enText, text)) return text;   /* 줄 수가 다르면 장면 안내에서 영어 변경 목록으로 */
   const el=String(enText).split('\n'), kl=String(text).split('\n'), ei=chgLines(enText), ki=chgLines(text);
   ei.forEach((i,j)=>{ const c=pick(el[i]); if(c) kl[ki[j]]=wrap(kl[ki[j]],c,1); }); return kl.join('\n'); }
+const KIND_T = {added:'added {v}', edited:'edited {v}', rewritten:'rewritten {v}', punctuation:'punctuation {v}', removed:'line removed {v}'};
 const chgHTML = h => String(h)
-  .replace(/⁣c⁣(k?)([^⁣]*)⁣/g,(m0,k,v)=>`<mark class="vc${k?' vc-k':''}" tabindex="0" title="${esc(k?TT('English changed in {v} · click to compare',{v},1):TT('changed in {v} · click to see the earlier text',{v},1))}">`)
-  .replace(/⁣\/c⁣/g,'</mark>').replace(/⁣t⁣([\s\S]*?)⁣\/t⁣/g,'<span class="vc-tag">$1</span>')
+  .replace(/⁣c⁣(k|r)?(\w+)\|([^⁣]*)⁣/g,(m0,k,kind,v)=>`<mark class="vc${k==='k'?' vc-k':k==='r'?' vc-r':''}" tabindex="0" title="${esc(k==='k'?TT('English changed in {v} · click to compare',{v},1):TT('changed in {v} · click to see the earlier text',{v},1))}">`)
+  .replace(/⁣\/c⁣/g,'</mark>').replace(/⁣t⁣(\w+)\|([\s\S]*?)⁣\/t⁣/g,(m0,kind,v)=>`<span class="vc-tag">${esc(TT(KIND_T[kind]||'{v}',{v},1))}</span>`)
+  .replace(/⁣w⁣/g,'<b class="vc-w">').replace(/⁣\/w⁣/g,'</b>').replace(/⁣x⁣/g,'<b class="vc-x">').replace(/⁣\/x⁣/g,'</b>')
   .replace(/⁣o⁣([\s\S]*?)⁣\/o⁣/g,(m0,b)=>{ const es=b.split('⁥').map(x=>x.split('⁤'));
     const now=es[0][2]!==undefined?`<span class="vc-e"><span class="vc-v">${esc(T('English now'))}</span><span class="vc-t">${es[0][2]||'—'}</span></span>`:'';
-    return `<span class="vc-old" hidden>${now}${es.map((e,i)=>`<span class="vc-e${i?' vc-more':''}"${i?' hidden':''}><span class="vc-v">${esc(TT('before {v}',{v:e[0]},1))}</span><span class="vc-t">${e[1]||'—'}</span></span>`).join('')}${es.length>1?`<button type="button" class="lk vc-mb">${esc(TT('earlier versions ({n})',{n:es.length-1},1))}</button>`:''}</span>`; });
+    return `<span class="vc-old" hidden>${now}${es.map((e,i)=>`<span class="vc-e${i?' vc-more':''}"${i?' hidden':''}><span class="vc-v">${esc(TT('before {v}',{v:e[0]},1))}</span><span class="vc-t">${e[1]||esc(T('(no line here)'))}</span></span>`).join('')}${es.length>1?`<button type="button" class="lk vc-mb">${esc(TT('earlier versions ({n})',{n:es.length-1},1))}</button>`:''}</span>`; });
 const chgEn = (e, sid) => { const sc=(SCR.full[e._id]?.body?.scenes||[]).find(x=>String(x.id)===String(sid)); return sc?String(LGet(sc.text,'en')||''):''; };
-const sceneChg = (e, sid, text) => { if(!chgOn()) return ''; const head=SCR.full[e._id]?.head||{}; let hs=chgHist(head, sid); if(chgMode()==='last' && head.upd) hs=hs.filter(x=>x.v===head.upd); if(!hs.length) return '';
-  const v=hs[hs.length-1].v; let h=`<div class="pl-chg">${esc(TT('this scene changed in {v}',{v},1))}`;
-  if(LANG!=='en' && !chgAligned(chgEn(e,sid), text)) h+=` · <button type="button" class="lk vc-lb">${esc(TT('English changes ({n})',{n:hs.length},1))}</button><span class="vc-old vc-list" hidden>${hs.map(x=>`<span class="vc-e"><span class="vc-v">${esc(x.v)}</span><span class="vc-t">${rich(chgStrip(x.n))}</span><span class="vc-v">${esc(T('before'))}</span><span class="vc-t">${rich(chgStrip(x.o))||'—'}</span></span>`).join('')}</span>`;
+/* 장면 위 안내: 새로 생긴 장면 · 이 장면에서 바뀐 줄 수 · (다른 언어에서 줄을 못 맞추면) 영어 변경 목록 */
+const sceneChg = (e, sid, text) => { if(!chgOn()) return ''; const head=SCR.full[e._id]?.head||{}; const all=chgHist(head, sid).filter(x=>verShown(x.v)); if(!all.length) return '';
+  const add=all.find(x=>x.k==='scene+'), hs=all.filter(x=>!x.k), v=(add||hs[hs.length-1]).v;
+  let h=`<div class="pl-chg">${add?esc(TT('this scene was added in {v}',{v:add.v},1)):esc(TT('{n} line(s) changed in {v}',{n:hs.length,v},1))}`;
+  if(!add && LANG!=='en' && !chgAligned(chgEn(e,sid), text)) h+=` · <button type="button" class="lk vc-lb">${esc(T('show the English changes'))}</button><span class="vc-old vc-list" hidden>${hs.map(x=>`<span class="vc-e"><span class="vc-v">${esc(x.v)} · ${esc(T(x.n?'now':'removed'))}</span><span class="vc-t">${rich(chgStrip(x.n||x.o))}</span>${x.n?`<span class="vc-v">${esc(T('before'))}</span><span class="vc-t">${x.o?rich(chgStrip(x.o)):esc(T('(no line here)'))}</span>`:''}</span>`).join('')}</span>`;
   return h+'</div>'; };
+/* 글 맨 위 안내: 제목 바뀜 · 빠진 장면 */
+const docChg = e => { if(!chgOn()) return ''; const hd=SCR.full[e._id]?.head||{}; let h='';
+  const th=chgHist(hd,'title').filter(x=>verShown(x.v)); if(th.length) h+=`<div class="pl-chg">${esc(TT('title before {v}',{v:th[th.length-1].v},1))}: ${esc(th[th.length-1].o)}</div>`;
+  const gone=chgHist(hd,'*').filter(x=>x.k==='scene-' && verShown(x.v)); if(gone.length) h+=`<div class="pl-chg">${esc(TT('{n} scene(s) removed in {v}',{n:gone.length,v:gone[gone.length-1].v},1))} · <button type="button" class="lk vc-lb">${esc(T('show'))}</button><span class="vc-old vc-list" hidden>${gone.map(x=>`<span class="vc-e"><span class="vc-v">${esc(x.v)}</span><span class="vc-t">${rich(chgStrip(x.o))} …</span></span>`).join('')}</span></div>`;
+  return h; };
 const placeList = () => { const m=new Map(); (SCR.idx||[]).forEach(r=>{ if(!placeKey(r.npc)) return; if(!m.has(r.npc)) m.set(r.npc,[]); m.get(r.npc).push(r); });
   return [...m.entries()].sort((a,b)=>a[0]<b[0]?-1:1).map(([k,rows])=>{ const evs=foldGroups(rows.map(r=>({...rowEv(r), group:String(r.lead||(r.chars||[])[0]||'NO NPC').toUpperCase(), _gord:''})));
     return {name:placeName(k), id:k, role:'', place:'', profile:'', edit:'', events:evs, _loaded:true, _count:evs.length, _place:1}; }); };
@@ -1429,7 +1461,7 @@ function textLines(t){
 /* ----- 이어지는 스크립트: 장면 · 선택지 -----
    body = {scenes:[{id, title, text, end:'next'|'pick'|'all'|'cond'|'end', next, choices:[{text, cond:[{n,v}], res:[{n,s}], to, toName}], outs:[{cond, res, to, toName}]}]}
    to = 장면 아이디, '@스크립트아이디'(다른 스크립트), 비어 있으면 끝. 보는 사람마다 지나온 길(path)과 본 선택지(seen)를 기억 → 이전 선택지로 돌아가 다른 길도 봄 */
-const PLAY = {};
+const PLAY = {}; let playCur = null;
 const condTxt = c => c.code ? condK(c.code) : c.v ? `${c.n}: ${c.v}` : String(c.n||'');
 const condSrc = c => c.code ? `⟦${c.code}⟧` : `[${condTxt(c)}]`;
 const resTxt = r => `${r.s||'+'}${r.n}`;
@@ -1439,6 +1471,7 @@ const repeatScenes = (t, sc, self) => String(t).replace(/^@@\s*#?\s*(\S+)\s*$/gm
 function playItems(e){
   const row=SCR.full[e._id]; if(!row) return {loading:1};
   const b=loc(row.body||{}), sc=b.scenes||[]; if(!sc.length) return {empty:1};
+  if(playCur!==e._id){ delete PLAY[e._id]; playCur=e._id; } /* 다른 스크립트를 보다 돌아오면 첫 장면부터 */
   const st=PLAY[e._id]||(PLAY[e._id]={path:[sc[0].id], seen:{}});
   if(st.path[st.path.length-1]==='#end') return {sc, cur:{id:'#end'}, text:'', back:true, first:false, opts:[], next:null, end:true};
   let cur=sc.find(x=>x.id===st.path[st.path.length-1]); if(!cur){ st.path=[sc[0].id]; cur=sc[0]; }
@@ -1493,7 +1526,7 @@ function playDoc(e, pre){
   const fr=it.first?fromOf(e):[];
   let h=head+(fr.length?`<div class="pl-from">${esc(T('FROM'))} ${fr.map(r=>`<button class="lk" data-gos="${esc(r.id)}">${esc(fromName(r))}</button>`).join(', ')}</div>`:'');
   if(it.back) h+=`<button class="pl-back" data-pl="${K}|b">${esc(T('← previous choice'))}</button>`;
-  if(it.first && chgOn()){ const hd=SCR.full[e._id]?.head||{}; let th=chgHist(hd,'title'); if(chgMode()==='last' && hd.upd) th=th.filter(x=>x.v===hd.upd); if(th.length) h+=`<div class="pl-chg">${esc(TT('title before {v}',{v:th[th.length-1].v},1))}: ${esc(th[th.length-1].o)}</div>`; }
+  if(it.first) h+=docChg(e);
   h+=sceneChg(e, it.cur.id, it.text);
   h+=blocksHTML(markChanged(it.text, SCR.full[e._id]?.head, it.cur.id, chgEn(e, it.cur.id)), pre);
   if(it.opts.length) h+=`<div class="pl-opts">${it.opts.map((o,j)=>`<button class="pl-opt${o.seen?' seen':''}" data-pl="${K}|${o.k}|${o.i}"><span class="pl-n">(${j+1})</span><span class="pl-b">${o.cond.length?`<span class="pl-cs">${o.cond.map(c=>`<span class="pl-cond">[${esc(condTxt(c))}]</span>`).join(' ')}</span>`:''}<span class="pl-t">${o.k==='o'?esc(T('IF')):rich(o.text)}</span>${o.res.map(r=>`<span class="rs" data-s="${esc(String(r.s||'+')[0])}">${esc(resTxt(r))}</span>`).join('')}</span><span class="pl-to">${esc(toLabel(it,o.to,o.toName))}</span></button>`).join('')}</div>`;

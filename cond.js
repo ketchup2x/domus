@@ -8,10 +8,10 @@ const VARK = {trauma:'Trauma', stress:'Stress', arousal:'Arousal', pain:'Pain', 
   wolfgirl:'Wolf 변신 단계', angel:'Angel 변신 단계', fallenangel:'Fallen Angel 변신 단계', demon:'Demon 변신 단계', cat:'Cat 변신 단계', cow:'Cow 변신 단계', harpy:'Harpy 변신 단계', fox:'Fox 변신 단계',
   combat:'전투 중', consensual:'합의한 관계', enemyhealth:'상대 체력', enemyanger:'상대의 화', enemyarousal:'상대의 Arousal', enemyno:'상대 수', outside:'바깥에 있음',
   phase:'단계', bodysize:'체격', robindebt:'Robin의 빚', robindebtlimit:'Robin 빚 한도', leftarm:'왼팔 상태', rightarm:'오른팔 상태', traumamax:'Trauma 최대치', stressmax:'Stress 최대치', arousalmax:'Arousal 최대치',
-  seductionrating:'유혹 점수', seductionrequired:'필요한 유혹 점수', allure:'Allure', fame:'Fame'};
+  seductionrating:'Seduction 점수', seductionrequired:'필요한 Seduction 점수', allure:'Allure', fame:'Fame'};
 const NPCP = {love:'Love', lust:'Lust', dom:'Dominance', rage:'Rage', trauma:'Trauma', state:'상태', purity:'Purity', corruption:'Corruption', init:'처음 만난 적',
   lovestage:'가까워진 단계', cdquest:'크로스드레싱 이야기 진행 단계', crossdress:'크로스드레싱 단계', lovewake:'밤에 PC 침대로 찾아오는 상태', breastsize:'가슴 크기', virginity:'처녀성',
-  trust:'Trust', harmony:'Harmony', ferocity:'Ferocity', sub:'순종', romance:'연애', pronoun:'성별', gender:'성별', penis:'음경'};
+  trust:'Trust', harmony:'Harmony', ferocity:'Ferocity', sub:'Submissiveness', romance:'연애', pronoun:'성별', gender:'성별', penis:'음경'};
 const SEXSTAT = {promiscuity:'Promiscuity', exhibitionism:'Exhibitionism', deviancy:'Deviancy'};
 const DAYSTATE = {night:'밤', dawn:'새벽', day:'낮', dusk:'해 질 녘'};
 const SEASON = {spring:'봄', summer:'여름', autumn:'가을', winter:'겨울'};
@@ -71,7 +71,7 @@ const FN = [
   [/^isPubfameTaskAccepted\((.*)\)$/, (a,n)=>`술집 명성 과제${qargs(a)[0]&&!/^\$/.test(a)?'('+cap(qargs(a)[0])+' 일)':''}를 ${n?'받지 않았을':'받았을'} 때`],
   [/^dangerEvent\(\)$/, (a,n)=>n?'위험한 일이 안 생겼을 때':'위험한 일이 생겼을 때'],
   [/^\$eventforced$/, (a,n)=>n?'이벤트가 강제로 일어나지 않을 때':'이벤트가 강제로 일어날 때'],
-  [/^displayDefiantOption\((.*)\)$/, (a,n)=>n?'반항하는 선택지가 안 보일 때':`반항하는 선택지가 보일 때(순종도 ${qargs(a)[0]} 이하)`],
+  [/^displayDefiantOption\((.*)\)$/, (a,n)=>n?'Defiant 선택지가 안 보일 때':`Defiant 선택지가 보일 때(Submissiveness ${qargs(a)[0]} 이하)`],
   [/^hasSharpSenses\(.*\)$/, (a,n)=>n?'감각이 예민하지 않을 때':'감각이 예민할 때'],
   [/^Time\.openingHours\(\)$/, (a,n)=>n?'가게 문 닫는 시간':'가게 문 여는 시간'],
   [/^Time\.schoolTerm$/, (a,n)=>n?'방학 중':'학기 중'],
@@ -289,8 +289,8 @@ function cmp(l, op, r, neg){ const L=strip(l).replace(/\?\./g,'.'), R=unq(r), s=
   /* ── 게임 시스템 풀이 (코드 확인) ── */
   /* Avery 저택 잡담(Mansion Talk Chat): 주제를 무작위로 고름 */
   { const cm=L.match(/^_chat\.(topic|fame|lewd|misc|rage_select)$/); if(cm){ const RR=R.replace(/^\("?|"?\)$/g,'');
-      const CH={topic:{n:7, w:'Avery와의 잡담 주제', v:{1:'Avery의 고층 건물',2:'PC의 일자리',3:'PC의 명성',4:'저택 일에 대한 Avery의 불만',5:'음란한 이야기',6:'love locket',7:'그 밖의 이야기'}},
-        fame:{n:4, w:'명성 이야기', v:{1:'나쁜 명성·범죄',2:'나쁜 명성·범죄',3:'좋은 명성',4:'학교 대회 성과'}},
+      const CH={topic:{n:7, w:'Avery와의 잡담 주제', v:{1:'Avery의 고층 건물',2:'PC의 일자리',3:'PC의 Fame',4:'저택 일에 대한 Avery의 불만',5:'음란한 이야기',6:'love locket',7:'그 밖의 이야기'}},
+        fame:{n:4, w:'Fame 이야기', v:{1:'나쁜 Fame·범죄',2:'나쁜 Fame·범죄',3:'좋은 Fame',4:'학교 대회 성과'}},
         lewd:{n:4, w:'음란한 이야기', v:{1:'몸을 더듬기',2:'무릎에 앉히기',3:'지하 감옥 이야기',4:'외모 품평'}},
         misc:{n:6, w:'그 밖의 이야기', v:{1:'PC의 성적',2:'PC의 옷차림',3:'지금 있는 방',4:'고양이',5:'발렌타인 데이트·날씨',6:'날씨'}},
         rage_select:{w:'Avery가 꺼내는 불만', v:{hair:'머리 모양을 안 지킴',clothes:'정해 준 옷을 안 입음',bow:'인사로 맞이하지 않음',knees:'무릎을 꿇지 않음',absent:'하루 넘게 저택을 비움',dinner_wrong:'저녁 메뉴를 다르게 만듦',dinner_missed:'저녁 자리에 없었음'}}}[cm[1]];

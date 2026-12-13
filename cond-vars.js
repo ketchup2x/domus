@@ -1046,7 +1046,7 @@ Object.assign(window.COND_EXACT, {
   '_anyclothing':['PC가 무엇이든 걸치고 있을 때','PC가 아무것도 걸치지 않았을 때'],
   '_edenPreyEvent':['Eden의 사냥감 놀이가 일어날 때 (Eden의 Love와 Lust가 충분히 높을 때)','Eden의 사냥감 놀이가 일어나지 않을 때'],
   '_virginityPresent':['PC에게 Eden이 가져갈 수 있는 첫 경험(음경 또는 질)이 남아 있을 때','PC에게 Eden이 가져갈 수 있는 첫 경험이 없을 때'],
-  '$livestock.obey gte 20':['가축 농장에서 PC의 순종도가 20 이상일 때','가축 농장에서 PC의 순종도가 20 미만일 때'],
+  '$livestock.obey gte 20':['가축 농장에서 PC의 Obedience가 20 이상일 때','가축 농장에서 PC의 Obedience가 20 미만일 때'],
   '["clothing"].includes($gwylan.request.event)':['Gwylan의 부탁이 옷에 관한 것일 때','Gwylan의 부탁이 옷에 관한 것이 아닐 때'],
   '_passout is "cold"':['추위로 쓰러졌을 때','추위로 쓰러진 게 아닐 때'], '_passout is "heat"':['더위로 쓰러졌을 때','더위로 쓰러진 게 아닐 때'],
   '_dryheaving is true':['PC가 헛구역질하며 깼을 때 (현재 버전에서는 나오지 않음)','늘 맞음'],
@@ -1753,7 +1753,7 @@ Object.assign(window.COND_EXACT, {
   '_avery_housework_bedroom':['오늘 맡은 집안일이 침실 정리일 때','오늘 맡은 집안일이 침실 정리가 아닐 때'],
   '_avery.mouth is "thigh"':['Avery가 입으로 PC의 허벅지를 노릴 때','Avery가 허벅지를 노리지 않을 때'],
   '_averyEnjoyedSelfDialogue':['Avery가 즐거워할 때','Avery가 즐거워하지 않을 때'],
-  '_daddy':['PC가 상대를 Daddy라고 부를 때 (아주 순종적일 때 가끔)','PC가 Daddy라고 부르지 않을 때'],
+  '_daddy':['PC가 상대를 Daddy라고 부를 때 (Submissiveness가 아주 높을 때 가끔)','PC가 Daddy라고 부르지 않을 때'],
   '_hasFormalUpper':['격식 있는 상의를 가지고 있을 때','격식 있는 상의가 없을 때'],
   '_hasFormalLower':['격식 있는 하의를 가지고 있을 때','격식 있는 하의가 없을 때'],
   '_overOutfit':['겉옷을 입고 있을 때','겉옷을 입고 있지 않을 때'],
@@ -1783,7 +1783,7 @@ Object.assign(window.COND_EXACT, {
   '["reunion", "badEndReady"].includesAny(_gwylanStatus)':['Gwylan과 다시 만났거나 나쁜 결말이 코앞일 때','Gwylan이 그런 상태가 아닐 때'],
   '["headPet", "slow", "fast", "headPush", "hairPlay", "hairPull", "cooperate"].includes($sexRitual.actionLast)':['Gwylan 의식에서 PC가 방금 머리를 쓰다듬거나 속도를 바꾸거나 머리·머리카락을 다루거나 맞춰 줬을 때','Gwylan 의식에서 PC가 방금 그런 행동을 하지 않았을 때'],
   '$sexRitual.action isnot "kissPull"':['Gwylan 의식에서 PC가 키스하려 끌어당기지 않았을 때','Gwylan 의식에서 PC가 키스하려 끌어당겼을 때'],
-  '$sexRitual.arousal gte 180':['Gwylan 의식에서 PC의 흥분이 아주 높을 때','Gwylan 의식에서 PC의 흥분이 아주 높지는 않을 때'],
+  '$sexRitual.arousal gte 180':['Gwylan 의식에서 PC의 Arousal이 아주 높을 때','Gwylan 의식에서 PC의 Arousal이 아주 높지는 않을 때'],
   '$sexRitual.end':['Gwylan 의식이 끝났을 때','Gwylan 의식이 아직 이어질 때'],
   '$sexRitual.firstAction':['Gwylan 의식에서 PC가 이미 한 번 움직였을 때','Gwylan 의식에서 PC가 처음 움직일 때'],
   '$sexRitual.hypnosis isnot "Gwylan"':['Gwylan 의식에서 Gwylan이 최면을 걸지 않았을 때','Gwylan 의식에서 Gwylan이 최면을 걸었을 때'],
@@ -1966,7 +1966,7 @@ Object.assign(window.COND_EXACT, {
   'Math.max(10, $bullytimer) gte $rng':yn('Whitney 패거리를 마주칠 확률에 걸렸을 때 (최소 10%, 오래 안 마주칠수록 높아짐)','Whitney 패거리를 마주칠 확률에 걸리지 않았을 때'),
   'C.npc.Whitney.lust gte $whitneyRng':yn('Whitney의 Lust가 무작위 기준보다 높을 때','Whitney의 Lust가 무작위 기준에 못 미칠 때'),
   'random(1,100) lte (C.npc.Whitney.dom * 5)':yn('Whitney의 Dominance에 따른 확률에 걸렸을 때 (Dominance 1당 5%)','Whitney의 Dominance에 따른 확률에 걸리지 않았을 때'),
-  'random(3 * C.npc.Whitney.dom, 200) gte $arousal / $arousalmax * 100':yn('Whitney의 Dominance에 비해 PC의 흥분이 낮을 때 (무작위)','PC의 흥분이 Whitney의 Dominance를 넘을 때 (무작위)'),
+  'random(3 * C.npc.Whitney.dom, 200) gte $arousal / $arousalmax * 100':yn('Whitney의 Dominance에 비해 PC의 Arousal이 낮을 때 (무작위)','PC의 Arousal이 Whitney의 Dominance를 넘을 때 (무작위)'),
   'C.npc.Whitney.pronoun is C.npc.Doren.pronoun':yn('Whitney와 Doren의 성별이 같을 때','Whitney와 Doren의 성별이 다를 때'),
   '$player.sex is C.npc.Whitney.pronoun':yn('PC와 Whitney의 성별이 같을 때','PC와 Whitney의 성별이 다를 때'),
   '$player.sex is _whitney.pronoun':yn('PC와 Whitney의 성별이 같을 때','PC와 Whitney의 성별이 다를 때'),
@@ -2093,12 +2093,12 @@ Object.assign(window.COND_EXACT, {
   '$milk_volume gte 2000':yn('PC의 젖이 많이 차 있을 때','PC의 젖이 많지 않을 때'),
   '$semen_amount lt 0.1':yn('PC의 정액이 거의 바닥났을 때','PC의 정액이 남아 있을 때'),
   '$drunk gte 1':yn('PC가 술에 취했을 때','PC가 취하지 않았을 때'),
-  '$earSlime.corruption gte (currentSkillValue(\'willpower\') / 10)':yn('귀의 슬라임 타락도가 PC의 Willpower를 이길 때','PC의 Willpower가 귀의 슬라임을 이길 때'),
-  'random(0,200) gte 150 - $earSlime.corruption':yn('귀의 슬라임이 PC를 휘두를 확률에 걸렸을 때 (타락도가 높을수록 높아짐)','귀의 슬라임 확률에 걸리지 않았을 때'),
+  '$earSlime.corruption gte (currentSkillValue(\'willpower\') / 10)':yn('귀의 슬라임 Corruption이 PC의 Willpower를 이길 때','PC의 Willpower가 귀의 슬라임을 이길 때'),
+  'random(0,200) gte 150 - $earSlime.corruption':yn('귀의 슬라임이 PC를 휘두를 확률에 걸렸을 때 (Corruption이 높을수록 높아짐)','귀의 슬라임 확률에 걸리지 않았을 때'),
   '$exhibitionism lte 75':yn('PC의 Exhibitionism이 75 이하일 때','PC의 Exhibitionism이 75를 넘을 때'),
   '$cool gte (($coolmax / 5) * 2)':yn('PC의 Status가 중간 이상일 때','PC의 Status가 중간에 못 미칠 때'),
   'random(1, 400) gte $cool':yn('PC의 Status가 낮을수록 높은 확률에 걸렸을 때','Status에 따른 확률에 걸리지 않았을 때'),
-  '$arousal gte $arousalmax * (3 / 4)':yn('PC의 흥분이 4분의 3 이상일 때','PC의 흥분이 4분의 3에 못 미칠 때'),
+  '$arousal gte $arousalmax * (3 / 4)':yn('PC의 Arousal이 4분의 3 이상일 때','PC의 Arousal이 4분의 3에 못 미칠 때'),
   '$orgasmcurrent gte $combat_player_orgasm_target':yn('PC가 이번 관계에서 정해진 만큼 절정했을 때','PC가 아직 정해진 만큼 절정하지 않았을 때'),
   '$undergroundbrothel.water gte 1':yn('지하 매음굴 수조에 물이 차 있을 때','지하 매음굴 수조에 물이 없을 때'),
   '$plants_known.includes("carnation")':yn('PC가 카네이션을 알 때','PC가 카네이션을 모를 때'),
@@ -2274,7 +2274,7 @@ Object.assign(window.COND_EXACT, {
      const r=rest[i-3]||''; const sk=/skulduggery/.test(r)?'Skulduggery':'Tending';
      return n?`${sk} 기술에 따른 확률에 걸리지 않았을 때`:`${sk} 기술이 높을수록 잘 걸리는 확률에 걸렸을 때`; }],
   [/^\(\[ currentSkillValue\("science"\) gte random\(600, 800\), currentSkillValue\("tending"\) gte random\(600, 800\) \]\)\[(0|1)\]$/, (m,n)=>{ const s=m[1]==='0'?'Science':'Tending'; return n?`${s} 기술에 따른 확률에 걸리지 않았을 때`:`${s} 기술이 높을수록 잘 걸리는 확률에 걸렸을 때 (600 이하면 0%, 800이면 100%)`; }],
-  [/^\$allure gte (\d+) \* \$settings\.allureModifier$/, (m,n)=> n?`PC의 매력(Allure)이 ${m[1]} 미만일 때 (게임 설정 배율 적용)`:`PC의 매력(Allure)이 ${m[1]} 이상일 때 (게임 설정 배율 적용)`],
+  [/^\$allure gte (\d+) \* \$settings\.allureModifier$/, (m,n)=> n?`PC의 Allure가 ${m[1]} 미만일 때 (게임 설정 배율 적용)`:`PC의 Allure가 ${m[1]} 이상일 때 (게임 설정 배율 적용)`],
   [/^\$farm_work\.(\w+) lt (\d+)$/, (m,n)=>{ const c=CHORE[m[1]]; return c? (n?`오늘 ${c}를 이미 마쳤을 때`:`오늘 ${c}를 아직 다 하지 않았을 때`).replace('주기를','주기를').replace('빗질를','빗질을').replace('점검를','점검을'):null; }],
   [/^\$farm_work\.(\w+) gte 1$/, (m,n)=>{ const p=PANIC[m[1]]; return p? (n?`${p}들이 진정해 있을 때`:`${p}들이 겁에 질려 날뛰고 있을 때`):null; }],
   [/^\$farm_work\.cattle_milked lt (\d+)$/, (m,n)=> n?`오늘 소 젖 짜기를 ${m[1]}마리 넘게 마쳤을 때`:`오늘 젖을 짠 소가 ${m[1]}마리 미만일 때`],
@@ -2352,8 +2352,8 @@ Object.assign(window.COND_EXACT, {
   '$plants_known.includes("sunflower")':['이미 해바라기를 기를 줄 알 때','아직 해바라기를 기를 줄 모를 때'],
   '$phase is "cuddleDesk"':['책상에서 일하는 Alex 옆에 붙어 앉았을 때','책상에서 Alex 옆에 앉은 게 아닐 때'],
   '$panicparalysis gte 1':['겁에 질려 몸이 굳었을 때','겁에 질려 굳지 않았을 때'],
-  '$foodstuff["wild_carrot"].amount gte (Math.ceil((_requestedValue * 0.10 * _respectModifier) / setup.foodstuff["wild_carrot"].shop.sell_price))':['돼지들이 원하는 만큼 야생 당근을 가지고 있을 때 (채집한 값의 약 10%어치, 돼지들의 존중도에 따라 달라짐)','돼지들이 원하는 만큼 야생 당근이 없을 때'],
-  '$foodstuff["potato"].amount gte (Math.ceil((_requestedValue * 0.08 * _respectModifier) / setup.foodstuff["potato"].shop.sell_price))':['돼지들이 원하는 만큼 감자를 가지고 있을 때 (채집한 값의 약 8%어치, 돼지들의 존중도에 따라 달라짐)','돼지들이 원하는 만큼 감자가 없을 때'],
+  '$foodstuff["wild_carrot"].amount gte (Math.ceil((_requestedValue * 0.10 * _respectModifier) / setup.foodstuff["wild_carrot"].shop.sell_price))':['돼지들이 원하는 만큼 야생 당근을 가지고 있을 때 (채집한 값의 약 10%어치, 돼지들의 Respect에 따라 달라짐)','돼지들이 원하는 만큼 야생 당근이 없을 때'],
+  '$foodstuff["potato"].amount gte (Math.ceil((_requestedValue * 0.08 * _respectModifier) / setup.foodstuff["potato"].shop.sell_price))':['돼지들이 원하는 만큼 감자를 가지고 있을 때 (채집한 값의 약 8%어치, 돼지들의 Respect에 따라 달라짐)','돼지들이 원하는 만큼 감자가 없을 때'],
   '$fields_damaged.length gte 2':['습격으로 불탄 밭이 두 곳 이상일 때','습격으로 불탄 밭이 두 곳 미만일 때'],
   '$fields_damaged.length gte 1':['습격으로 불탄 밭이 있을 때','습격으로 불탄 밭이 없을 때'],
   '$fields_damaged.includes($bus)':['지금 있는 밭이 불타고 있을 때','지금 있는 밭은 불타지 않았을 때'],
@@ -2566,7 +2566,7 @@ Object.assign(window.COND_EXACT, {
   '$worn.over_head.name isnot "naked"':['머리 위에 무언가 덧쓰고 있을 때','머리 위에 덧쓴 것이 없을 때'],
   '_middleNaked':['몸통을 가린 옷이 없을 때','몸통을 가린 옷이 있을 때'],
   'random(0,100) gte 95 - ($earSlime.growth / 25)':['귀 속 슬라임이 클수록 잘 걸리는 확률에 걸렸을 때','그 확률에 걸리지 않았을 때'],
-  'random(0,200) gte 175 - $earSlime.corruption':['귀 속 슬라임의 타락도가 높을수록 잘 걸리는 확률에 걸렸을 때','그 확률에 걸리지 않았을 때'],
+  'random(0,200) gte 175 - $earSlime.corruption':['귀 속 슬라임의 Corruption이 높을수록 잘 걸리는 확률에 걸렸을 때','그 확률에 걸리지 않았을 때'],
   '$robinhistory isnot "missing"':['Robin이 역사 시험을 보러 나왔을 때','Robin이 역사 시험에 나오지 않았을 때'],
   '$winterromance is 1':['Winter와 연인 사이일 때 (게임에서 실제로 일어나지 않는 조건)','Winter와 연인 사이가 아닐 때'],
   '$worn.neck.photo is "Robin"':['목에 건 love locket에 Robin 사진이 들어 있을 때','love locket에 Robin 사진이 없을 때'],
@@ -2798,7 +2798,7 @@ Object.assign(window.COND_EXACT, {
 /* 14차: Sydney */
 (function(){
  const E = window.COND_EXACT, R = window.COND_RX;
- const SP={Arousal:'흥분',Pain:'고통'};
+ const SP={Arousal:'Arousal',Pain:'Pain'};
  const SA={Hit:'채찍을 대신 맞아 준',Hold:'붙잡아 준',Plead:'사정해 본',Stop:'정조대 진동을 멈춘',Touch:'몸을 더듬은'};
  const TS={blindfolds:'눈가리개',canisters:'통',chastity:'정조대',figures:'조각상',gags:'재갈',paddles:'패들'};
  R.unshift(
@@ -2876,8 +2876,8 @@ Object.assign(window.COND_EXACT, {
   '_acceptMessage':['몸을 받아들이게 됐다는 문구가 나올 때','그 문구가 나오지 않을 때'],
   '_people gte 15':['예배당에 사람이 15명 이상 있을 때','예배당에 사람이 15명 미만일 때'],
   '$weekly.templeVigil':['이번 주에 이미 철야 기도를 했을 때','이번 주에 아직 철야 기도를 하지 않았을 때'],
-  "(currentSkillValue('willpower') / 10) gte ($pain + random(0, 10))":['PC의 Willpower가 높고 고통이 낮을수록 잘 걸리는 확률에 걸렸을 때','그 확률에 걸리지 않았을 때'],
-  "(currentSkillValue('willpower') / 10) gte (($pain - 10) + random(0, 10))":['PC의 Willpower가 높고 고통이 낮을수록 잘 걸리는 확률에 걸렸을 때 (조금 더 쉬움)','그 확률에 걸리지 않았을 때'],
+  "(currentSkillValue('willpower') / 10) gte ($pain + random(0, 10))":['PC의 Willpower가 높고 Pain이 낮을수록 잘 걸리는 확률에 걸렸을 때','그 확률에 걸리지 않았을 때'],
+  "(currentSkillValue('willpower') / 10) gte (($pain - 10) + random(0, 10))":['PC의 Willpower가 높고 Pain이 낮을수록 잘 걸리는 확률에 걸렸을 때 (조금 더 쉬움)','그 확률에 걸리지 않았을 때'],
   '$sydney_toy isnot _args[0]':['Sydney와 이 장난감을 처음 써 볼 때','Sydney와 이 장난감을 써 본 적 있을 때'],
   '_sydney.hairColour isnot "strawberryblond"':['Sydney 머리가 원래 색(딸기 금발)이 아닐 때','Sydney 머리가 원래 색일 때'],
   '$money gte _currentCost + (_sydney.hairColour isnot "strawberryblond" ? 3000 : 6000)':['PC 몫과 Sydney 몫 손질 비용을 낼 돈이 있을 때','두 사람 몫 비용을 낼 돈이 모자랄 때'],
@@ -3452,7 +3452,7 @@ Object.assign(window.COND_EXACT, {
   '(either(_apparelArr)) is _apparelArr[0]':['무작위로 첫 번째 속옷이 나올 때','다른 것이 나올 때'], '(either(_apparelArr)) is _apparelArr[_apparelArr.length]':['(코드상 늘 거짓)','(코드상 늘 이쪽)'],
   '(playerHeatMinArousal() + playerRutMinArousal()) gte 1':['발정기일 때','발정기가 아닐 때'], 'playerHeatMinArousal() gte 1':['암컷 발정기일 때','암컷 발정기가 아닐 때'], 'playerRutMinArousal() gte 1':['수컷 발정기일 때','수컷 발정기가 아닐 때'],
   '(setup.sextoys.find(toy => toy.name is $phase)).name is "strap-on horse cock"':['고른 장난감이 말 모양 딜도일 때','말 모양 딜도가 아닐 때'], '(setup.sextoys.find(toy => toy.name is $phase)).name is "strap-on knotted cock"':['고른 장난감이 매듭 달린 딜도일 때','매듭 달린 딜도가 아닐 때'],
-  '150 - $submissive / 20 lt C.npc.Eden.dom':['Eden의 Dominance가 높고 PC가 순종적일수록 잘 일어날 때','그렇지 않을 때'],
+  '150 - $submissive / 20 lt C.npc.Eden.dom':['Eden의 Dominance와 PC의 Submissiveness가 높을수록 잘 일어날 때','그렇지 않을 때'],
   'C.beastSettingTypes.some(type => monsterCanAppearForType(type))':['설정에서 짐승 사람이 나올 수 있을 때','짐승 사람이 나오지 않게 설정했을 때'], 'C.namedBeasts.some(beast => V.settings.namedBeasts[beast].monsterChance >= 1)':['이름 있는 짐승이 짐승 사람으로 나올 수 있을 때','그렇게 설정하지 않았을 때'],
   'Object.keys(T.tf).find(ear => ear.includes("Ears"))':['변신 귀가 있을 때','변신 귀가 없을 때'], 'Object.keys(T.tf).find(tail => tail.includes("Tail") and tail !== "demonTail_colour")':['변신 꼬리가 있을 때','변신 꼬리가 없을 때'],
   'Object.values($tentacles).some(tentacle => tentacle.head is "vaginaimminent" or (tentacle.head is "penisimminent" and !playerHasStrapon()))':['촉수가 질이나 음경을 막 파고들려 할 때','그런 촉수가 없을 때'],
@@ -3643,7 +3643,7 @@ Object.assign(window.COND_EXACT, {
   '_barkbark gt 0':['개 짖는 소리가 났을 때','짖는 소리가 없을 때'], '_bound.length':['묶인 곳이 있을 때','묶인 곳이 없을 때'], '_buyMore.length gte 1':['더 살 물건이 있을 때','더 살 게 없을 때'],
   '_can_mark_count gt 0':['카드에 표시할 수 있을 때','표시할 수 없을 때'], '_can_mark_count gt 1':['카드 2장 이상에 표시할 수 있을 때','1장 이하일 때'], '_cards_desire is "kiss"':['상대가 입맞춤을 원할 때','다른 걸 원할 때'], '_cards_orgasm is true':['카드 게임 중 절정했을 때','절정하지 않았을 때'],
   '_caught_phase eq 1':['막 들켰을 때','막 들킨 게 아닐 때'], '_clothes.length':['고를 옷이 있을 때','옷이 없을 때'], '_dealer_distracted':['딜러가 한눈팔 때','딜러가 지켜볼 때'], '_dreaming':['꿈속일 때','꿈이 아닐 때'],
-  '_extra_english gt 0':['English 덕분에 더해질 때','더해지지 않을 때'], '_extra_sub gt 0':['순종 덕분에 더해질 때','더해지지 않을 때'], '_extra_wren gt 0':['Wren 덕분에 더해질 때','더해지지 않을 때'], '_full.length gte 1':['가득 찬 것이 있을 때','가득 찬 게 없을 때'],
+  '_extra_english gt 0':['English 덕분에 더해질 때','더해지지 않을 때'], '_extra_sub gt 0':['Submissiveness 덕분에 더해질 때','더해지지 않을 때'], '_extra_wren gt 0':['Wren 덕분에 더해질 때','더해지지 않을 때'], '_full.length gte 1':['가득 찬 것이 있을 때','가득 찬 게 없을 때'],
   '_key is "blackjackHelp"':['블랙잭 도움말일 때','다른 도움말일 때'], '_leak.includes("held")':['참고 있던 것이 샐 때','새지 않을 때'], '_leave':['떠날 때','머물 때'],
   '_marked_card_show_sus_warning':['표시 카드가 의심받을 수 있다는 경고가 나올 때','경고가 없을 때'], '_marked_count gte _consts__max_marked':['카드를 최대한 표시했을 때','더 표시할 수 있을 때'], '_marked_count lt _consts__max_marked':['카드를 더 표시할 수 있을 때','최대한 표시했을 때'],
   '_outOfStock.includes("condom dispenser")':['콘돔 자판기가 품절일 때','품절이 아닐 때'], '_outOfStock.length gte 1':['품절된 게 있을 때','품절된 게 없을 때'],
@@ -3674,6 +3674,6 @@ Object.assign(window.COND_EXACT, {
   '$phase is "exam"':['벌로 검사를 받을 때','검사가 아닐 때'], '$phase2 is "finish"':['처녀 쇼를 끝까지 할 때','끝까지 하지 않을 때'],
   '_black_money':['검은돈이 있을 때','검은돈이 없을 때'], '$hc.day is 1':['Hopeless Cycle 첫날일 때','첫날이 아닐 때'], '$hc.dogs':['개들이 풀려 있을 때','개들이 풀려 있지 않을 때'],
   '$arousal gte $arousal_max':['(코드 오타로 늘 거짓)','(코드 오타로 늘 이쪽)'], '_clothes':['갈아입을 옷이 있을 때','갈아입을 옷이 없을 때'],
-  '(_extra_english + _extra_wren + _extra_sub) gt 0':['English·Wren·순종 덕분에 더해지는 게 있을 때','더해지는 게 없을 때']
+  '(_extra_english + _extra_wren + _extra_sub) gt 0':['English·Wren·Submissiveness 덕분에 더해지는 게 있을 때','더해지는 게 없을 때']
  });
 })();
