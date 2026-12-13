@@ -421,6 +421,7 @@ const UI_TEXT = [
 const TERM_GROUPS = [
   ['흐름', ['← previous choice','continue','see every choice to continue','END','IF','otherwise','one at random','scene {n}','another script','not written yet','plays here, then comes back','(no line here)','shared text']],
   ['선택지가 이어지는 곳', ['encounter','chase','ending','this scene again','back to where you were','depends on the situation','new choice','something changes further down this path','leads to an encounter','leads to a chase','leads to an ending','the game decides where this goes']],
+  ['글 칸 보기', ['dark / light','dark colours','Black','Warm','Slate']],
   ['바뀐 곳 표시', ['added in {v}','edited in {v}','rewritten in {v}','punctuation changed in {v}','a line was removed here in {v}','title changed in {v}','English changed in {v} · click to see','{n} scene(s) removed in {v}','removed from the game in {v}','new {v}','updated {v}','changed in {v}','removed {v}','before {v}','before: {x}','before','English now','click to see the earlier text','click to compare with the English']]];
 { const k=new Set(TERM_GROUPS.flatMap(g=>g[1])); UI_TEXT.forEach(x=>{ if(k.has(x[1])) x[0]='terms'; }); }
 /* 콘솔 TERMS 탭에서 고친 조건 풀이 (cond.js condK가 먼저 봄) */
