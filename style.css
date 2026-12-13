@@ -842,9 +842,18 @@ a.wr-lt:hover{text-decoration:underline}
 /* 게임 버전 표시: 제목 옆 updated/new/removed, 장면 안 바뀐 줄 (보기 설정 changes) */
 .ev-up{color:#2F6B8A}
 .ev-rm{color:var(--muted);text-decoration:line-through}
-.b-win mark.chg,mark.chg{background:rgba(47,107,138,.13);color:inherit;border-bottom:1px dotted #2F6B8A;cursor:pointer;padding:0 1px}
-.b-win mark.chg.open,mark.chg.open{background:rgba(47,107,138,.22)}
-.chg-old{display:block;margin:4px 0 6px;padding:4px 8px;border-left:2px solid var(--faint);color:var(--muted);font-size:.92em;text-decoration:line-through;text-decoration-color:rgba(0,0,0,.25)}
-.chg-old[hidden]{display:none}
+.b-win mark.vc,mark.vc{background:rgba(47,107,138,.11);color:inherit;border-bottom:1px solid rgba(47,107,138,.5);cursor:pointer;padding:0 1px}
+.b-win mark.vc.open,mark.vc.open,mark.vc:focus-visible{background:rgba(47,107,138,.2);outline:none}
+.b-win mark.vc-k,mark.vc-k{background:rgba(168,108,30,.11);border-bottom-color:rgba(168,108,30,.55)}
+.b-win mark.vc-k.open,mark.vc-k.open{background:rgba(168,108,30,.2)}
+.vc-tag{font-size:.7em;color:#2F6B8A;margin-left:5px;white-space:nowrap;vertical-align:1px;font-weight:500}
+mark.vc-k .vc-tag{color:#8a5a1a}
+.vc-old{display:block;margin:4px 0 10px;padding:6px 10px;border-left:2px solid #2F6B8A;background:rgba(0,0,0,.03);font-size:.93em}
+.vc-old[hidden]{display:none}
+.vc-e{display:block}.vc-e+.vc-e{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(0,0,0,.12)}.vc-e[hidden]{display:none}
+.vc-v{display:block;font-size:.76em;color:#2F6B8A;letter-spacing:.03em}
+.vc-t{display:block;color:inherit}
+.vc-mb{margin-top:6px;font-size:.8em}
+.vc-list{margin-top:6px;font-size:1.2em}
 .pl-chg{font-size:.8em;color:#2F6B8A;margin:0 0 8px}
 .bk-hold{margin-top:10px}

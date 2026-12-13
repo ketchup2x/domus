@@ -1130,7 +1130,7 @@ async function bulkRun(W, items, newN, msg){ W.hold=[]; const todo=items.filter(
             for(const kk of ['since','upd','rem']) if(p.head[kk]) h[kk]=String(p.head[kk]);
             if(Array.isArray(p.head.hist)) h.hist=p.head.hist;
             if(it.place){ h.place=it.place; if(p.head.lead) h.lead=p.head.lead; if(p.head.ment) h.ment=p.head.ment; if(p.head.ev) h.ev=String(p.head.ev); if(p.head.gord!==undefined && p.head.gord!=='') h.gord=/=/.test(String(p.head.gord))?String(p.head.gord):+p.head.gord; }
-            const same=it.act==='new'?null:it.act==='over'?(rows.find(r=>r.id===it.target)||null):W.over?(rows.find(r=>p.head.passage && low(L(r.head?.passage,'en'))===low(p.head.passage)) || rows.find(r=>low(L(r.head?.title,'en'))===low(p.head.title) || low(L(r.head?.title,'ko'))===low(p.head.title))):null;
+            const same=it.act==='new'?null:it.act==='over'?(rows.find(r=>r.id===it.target)||it.moved||null):W.over?(rows.find(r=>p.head.passage && low(L(r.head?.passage,'en'))===low(p.head.passage)) || rows.find(r=>low(L(r.head?.title,'en'))===low(p.head.title) || low(L(r.head?.title,'ko'))===low(p.head.title))):null;
             let merged=false, body={scenes:p.scenes.map(x=>({...x, title:x.title?LSet('',EDL,x.title):'', text:LSet('',EDL,x.text), choices:x.choices.map(c=>({...c, text:LSet('',EDL,c.text)}))}))};
             if(same){ /* 같은 스크립트를 다른 언어로 올리면 그 언어 칸만 채우고 나머지 언어는 그대로 둠 */
               const old=(await api.scriptGet(same.id).catch(()=>null))||{}, os=old.body?.scenes||[], ns=p.scenes, oh=old.head||same.head||{};
@@ -1163,7 +1163,7 @@ async function bulkRun(W, items, newN, msg){ W.hold=[]; const todo=items.filter(
               body, links:[]};
             row.links=linksOf(row); row.find=findText(row, L(n.name));
             row.body.scenes.forEach(x=>[...(x.choices||[]),...(x.outs||[])].forEach(c=>{ (c.cond||[]).forEach(z=>addT(t.cond,z.n)); (c.res||[]).forEach(z=>addT(t.res,z.n)); })); (h.chars||[]).forEach(z=>addT(t.cast,z));
-            if(!same) rows.push(row); const id=await api.saveScript(auth.pw, row); row.id=id; scrDrop(n.id); firstSid=firstSid||id; }
+            if(!same) rows.push(row); const id=await api.saveScript(auth.pw, row); row.id=id; scrDrop(n.id); if(same?.npc && same.npc!==n.id) scrDrop(same.npc); firstSid=firstSid||id; }
           else { const p=it.p, lg=it.lang||EDL, h={tags:p.head.tags||[]}; for(const kk of ['date','credit','ref']) if(p.head[kk]) h[kk]=p.head[kk];
             const same=it.act==='new'?null:it.act==='over'?(rows.find(r=>r.id===it.target)||null):(W.over&&h.ref)?rows.find(r=>r.head?.ref===h.ref):null, os=same?.body?.steps||[], keep=os.length===p.steps.length;
             const row={id:same?same.id:null, npc:n.id, grp:(p.head.grp||same?.grp||last?.grp||'').toUpperCase(), ord:same?same.ord:(last?last.ord:0)+1, head:same?{...same.head, ...h}:h,
@@ -1210,6 +1210,8 @@ async function bulkCheck(items){
     const rows=n?.id ? await rowsOf(n.id, it.kind) : [];
     /* 내보낸 파일(ID 줄)을 다시 올리면 묻지 않고 그 스크립트의 지금 언어 칸만 채움 */
     if(it.kind==='script' && it.p.head.sid && rows.some(r=>r.id===it.p.head.sid)){ it.act='over'; it.target=it.p.head.sid; continue; }
+    /* 게임에서 장소·NPC가 바뀐 글: ID로 찾아 그 글을 옮김 (새로 하나 더 만들지 않음) */
+    if(it.kind==='script' && it.p.head.sid){ const g=await api.scriptGet(it.p.head.sid).catch(()=>null); if(g){ it.act='over'; it.target=g.id; it.moved=g; continue; } }
     const rt=r=>it.kind==='qa'?String(L(r.body?.steps?.[0]?.q,'en')||'').split('\n')[0]:String(L(r.head?.title,'en')||''), rtk=r=>it.kind==='qa'?LGet(r.body?.steps?.[0]?.q,'ko'):LGet(r.head?.title,'ko');
     const same=rows.filter(r=>(it.kind==='script' && it.p.head.passage && low(L(r.head?.passage,'en'))===low(it.p.head.passage)) || low(rt(r))===low(t) || (rtk(r) && low(rtk(r))===low(t)));
     const like=same.length?[]:rows.filter(r=>{ const a=tNorm(rt(r)); return a===nt || tSim(a,nt)>=0.85; });
