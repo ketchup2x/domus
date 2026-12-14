@@ -831,7 +831,11 @@ function drawAlbum(box, list, turned){
       if(p){ const src=safeSrc(p.data.thumb), af=safeSrc(effStyle(p).images?.['album-frame']); return `<div role="listitem" style="display:flex;flex-direction:column;gap:8px"><a class="ph" data-img="album-frame"${af?` data-src="${esc(af)}"`:''} href="#file/${esc(p.id)}" aria-label="Open file ${no}, ${esc(nameOf(p))}" style="transform:rotate(${tilt})">${src?`<img src="${esc(src)}" alt="">`:''}</a><span class="ph-n"><b>${esc(surname(nameOf(p)))}</b><span>${esc(p.data.caseNo||no)}</span></span></div>`; }
       return `<div role="listitem" style="display:flex;flex-direction:column;gap:8px"><div class="ph" data-img="album-frame" aria-hidden="true" style="transform:rotate(${tilt});opacity:${vac?1:.55}">${vac?`<svg viewBox="0 0 120 160" style="filter:blur(${i%2?2:5}px)"><circle cx="60" cy="64" r="24" fill="#2A1A16" fill-opacity="0.7"></circle><path d="M12 160c4-36 22-54 48-54s44 18 48 54z" fill="#2A1A16" fill-opacity="0.7"></path></svg>`:''}</div><span class="ph-n"><b>${vac?'vacant':''}</b><span>${no}</span></span></div>`; }).join('')}</div>
     <p style="margin:30px 0 0;font-size:9.5px;color:var(--muted);letter-spacing:.06em">PHOTOGRAPHS TAKEN ON ADMISSION. NOT TO BE REMOVED FROM THIS SHEET.</p>${albPg>0?`<button type="button" class="pcorner prev" data-apg="-1" aria-label="Previous sheet" title="Previous sheet"></button>`:''}${albPg<last?`<button type="button" class="pcorner next" data-apg="1" aria-label="Next sheet" title="Next sheet"></button>`:''}</div></div>`;
-  box.querySelectorAll('[data-apg]').forEach(b=>b.onclick=()=>{ const d=b.dataset.apg; albPg+=+d; drawAlbum(box, list, true); box.querySelector(`[data-apg="${d}"]`)?.focus(); });
+  /* 누르면 모서리가 크게 들리며 넘어간 뒤 다음 장 (움직임 줄이기 설정이면 바로) */
+  box.querySelectorAll('[data-apg]').forEach(b=>b.onclick=()=>{ const d=b.dataset.apg, alb=box.querySelector('.alb'); if(alb.dataset.turning) return;
+    const go=()=>{ albPg+=+d; drawAlbum(box, list, true); box.querySelector(`[data-apg="${d}"]`)?.focus(); };
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches) return go();
+    alb.dataset.turning='1'; alb.classList.add(+d>0?'peel-next':'peel-prev'); setTimeout(go, 300); });
 }
 
 /* ----- 04 파일 열람 ----- */

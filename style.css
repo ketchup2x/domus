@@ -1002,3 +1002,9 @@ mark.vc.vc-ed .vc-w{border-bottom:1.5px dashed color-mix(in srgb,var(--hl2) 55%,
 .tx-sws input:focus-visible+i{outline:2px dashed var(--ink);outline-offset:2px}
 /* find 줄 「in: all entries ↵」 한 줄 유지 */
 .sq-in{white-space:nowrap}
+/* 앨범 장 넘김: 다음/앞 장이 있다는 걸 알 수 있게 처음부터 모서리가 조금 접혀 있고, 마우스를 올리면 더 들리고, 누르면 크게 들리며 넘어감 */
+.alb .pcorner::before,.alb .pcorner::after{width:16px;height:16px}
+.alb .pcorner:hover::before,.alb .pcorner:hover::after,.alb .pcorner:focus-visible::before,.alb .pcorner:focus-visible::after{width:38px;height:38px}
+.alb.peel-next .pcorner.next::before,.alb.peel-next .pcorner.next::after,.alb.peel-prev .pcorner.prev::before,.alb.peel-prev .pcorner.prev::after{width:150px;height:150px;transition:width .26s ease-in,height .26s ease-in}
+.alb.peel-next>:not(.pcorner),.alb.peel-prev>:not(.pcorner){transition:opacity .2s .1s;opacity:.15}
+@media (prefers-reduced-motion:reduce){.alb .pcorner::before,.alb .pcorner::after{transition:none}}
