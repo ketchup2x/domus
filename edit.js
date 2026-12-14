@@ -2121,7 +2121,7 @@ async function writeTerms(){
     const q=TM.q.trim().toLowerCase(), hit=en=>!q||[en,cur(en,'en'),cur(en,'ko')].some(v=>String(v).toLowerCase().includes(q));
     const body=TERM_GROUPS.map(([g,l])=>{ const rows=l.filter(hit); return rows.length?`<tr class="tm-g"><th colspan="3">${esc(g)}</th></tr>`+rows.map(en=>`<tr class="${TM.ui[en]?'sel':''}"><td class="tm-k">${esc(en)}</td><td><input type="text" class="tm-in" data-tmu="${esc(en)}" data-l="en" value="${esc(cur(en,'en'))}" placeholder="${esc(en)}" aria-label="영어"></td><td><input type="text" class="tm-in" data-tmu="${esc(en)}" data-l="ko" value="${esc(cur(en,'ko'))}" placeholder="(비우면 영어)" aria-label="한국어"></td></tr>`).join(''):''; }).join('');
     const bar=`<div class="ct-bar">${tabs}<input type="search" class="b-in" data-tmq value="${esc(TM.q)}" placeholder="용어 검색" aria-label="검색"></div>`;
-    f=page(`<tr><th>기본</th><th>ENGLISH</th><th>한국어</th></tr>`, body||'<tr><td colspan="3" class="mute">해당하는 용어가 없습니다.</td></tr>', 'TERMS', bar, '');
+    f=page(`<tr><th>기본</th><th>ENGLISH</th><th>한국어</th></tr>`, body||'<tr><td colspan="3" class="mute">해당하는 용어가 없습니다.</td></tr>', 'TERMS', bar, ''); f.querySelectorAll('table').forEach(t=>t.setAttribute('data-noui','')); /* 기본·ENGLISH 칸이 화면 글자 자동 바꾸기로 한국어가 되지 않게 */
     $$('[data-tmu]',f).forEach(x=>x.oninput=()=>{ const en=x.dataset.tmu, d={...(TM.ui[en]||{})}; d[x.dataset.l]=x.value.trim();
       if(['en','ko'].every(l=>d[l]==null||d[l]===base(en,l))) delete TM.ui[en]; else TM.ui[en]=d;
       x.closest('tr').classList.toggle('sel',!!TM.ui[en]); tmFoot(f); });

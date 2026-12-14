@@ -1000,7 +1000,5 @@ mark.vc.vc-ed .vc-w{border-bottom:1.5px dashed color-mix(in srgb,var(--hl2) 55%,
 .tx-sws i.s-d{--sw-bg:var(--txd-bg);--sw-side:color-mix(in srgb,var(--txd-ink) 6%,var(--txd-bg));--sw-ink:var(--txd-ink)}
 .tx-sws input:checked+i{outline:2px solid var(--ink);outline-offset:2px}
 .tx-sws input:focus-visible+i{outline:2px dashed var(--ink);outline-offset:2px}
-/* find 줄 「in: all entries ↵」: 한국어로 바뀌어도 글자 수에 따라 filter 위치가 움직이지 않게 영어 폭으로 고정 */
-.sq-in{display:inline-block;min-width:18.5ch;white-space:nowrap}
-/* find 줄 filter 버튼: 글자(언어·고른 개수)가 바뀌어도 아이콘·옆 글자 위치가 그대로 있게 영어 「filter 9」 폭으로 고정 */
-#bFind .sf-btn{min-width:9ch;justify-content:flex-start}
+/* find 줄 「in: all entries ↵」 한 줄 유지 */
+.sq-in{white-space:nowrap}
