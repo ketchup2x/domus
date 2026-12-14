@@ -896,20 +896,23 @@ a.wr-lt:hover{text-decoration:underline}
 /* 어두운 색 세 가지 */
 .txd-slate{--txd-bg:#1B1E24;--txd-ink:#D9DDE4;--txd-muted:#8C93A0}
 .txd-black{--txd-bg:#151515;--txd-ink:#E4E2DC;--txd-muted:#8F8C86}
-.txd-warm{--txd-bg:#1F1C18;--txd-ink:#E9E1D2;--txd-muted:#A39A8A}
-/* 밝은 색: 게임 설정 Style의 Light, Catppuccin Latte 색 값 그대로 (--900 배경, --100 글자, --link 등) */
-:is(.b-pane,.b-tool).txl-light{--l-bg:hsl(218 27% 92%);--l-hd:hsl(219 28% 88%);--l-ink:hsl(222 16% 28%);--l-muted:hsl(219 5% 45%);--l-rule:hsl(219 5% 66%);--l-link:hsl(213 32% 52%);
-  --g-red:hsl(354 42% 56%);--g-green:hsl(92 28% 50%);--g-blue:hsl(213 32% 52%);--g-purple:#aa4bc8;--g-pink:hsl(311 40% 56%);--g-teal:hsl(179 25% 65%);--g-gold:hsl(30 50% 50%);--g-yellow:hsl(44 68% 47%);--g-orange:hsl(14 51% 63%);--g-lewd:#e04880;--g-meek:#c44b8b;--g-brat:#b75d41;--g-def:#d20000}
-:is(.b-pane,.b-tool).txl-latte{--l-bg:hsl(220 23% 95%);--l-hd:hsl(220 22% 92%);--l-ink:hsl(233 13% 41%);--l-muted:hsl(232 10% 53%);--l-rule:hsl(223 16% 83%);--l-link:hsl(220 91% 54%);
+.txd-zen{--txd-bg:hsl(0 0% 22%);--txd-ink:hsl(60 9% 81.4%);--txd-muted:hsl(60 3% 66%)} /* 게임 Zenburn */
+.txd-mono{--txd-bg:hsl(24 8% 12%);--txd-ink:hsl(50 6% 84%);--txd-muted:hsl(50 6% 64%)} /* 게임 Monokai */
+/* 밝은 색: White(양옆 옅은 회색 + 밝은 글 칸), Latte(게임 Catppuccin Latte 색 값 그대로), Dim(바탕 한 단계 어둡게). 게임 글자 효과 색은 게임 Light·Latte 값 */
+.txl-white{--l-bg:#FAFAF8;--l-hd:#ECECE9;--l-ink:#161616;--l-muted:#5C5C5C;--l-rule:#C9C9C6;--l-link:#1F4E9A}
+.txl-dim{--l-bg:#DCDBD7;--l-hd:#CFCEC9;--l-ink:#1C1C1C;--l-muted:#53524D;--l-rule:#B1AFA9;--l-link:#2F5C9E}
+.txl-white,.txl-dim{
+--g-red:hsl(354 42% 56%);--g-green:hsl(92 28% 50%);--g-blue:hsl(213 32% 52%);--g-purple:#aa4bc8;--g-pink:hsl(311 40% 56%);--g-teal:hsl(179 25% 65%);--g-gold:hsl(30 50% 50%);--g-yellow:hsl(44 68% 47%);--g-orange:hsl(14 51% 63%);--g-lewd:#e04880;--g-meek:#c44b8b;--g-brat:#b75d41;--g-def:#d20000}
+.txl-latte{--l-bg:hsl(220 23% 95%);--l-hd:hsl(220 22% 92%);--l-ink:hsl(233 13% 41%);--l-muted:hsl(232 10% 53%);--l-rule:hsl(223 16% 83%);--l-link:hsl(220 91% 54%);
   --g-red:hsl(347 87% 44%);--g-green:hsl(109 58% 40%);--g-blue:hsl(220 91% 54%);--g-purple:hsl(266 85% 58%);--g-pink:hsl(316 73% 69%);--g-teal:hsl(183 74% 35%);--g-gold:hsl(35 77% 49%);--g-yellow:hsl(35 77% 49%);--g-orange:hsl(22 99% 52%);--g-lewd:hsl(0 60% 67%);--g-meek:hsl(316 73% 69%);--g-brat:hsl(22 99% 52%);--g-def:hsl(347 87% 44%)}
-.b-pane.txl-light .b-head,.b-pane.txl-latte .b-head{background:var(--l-hd);color:var(--l-ink)}
-.b-pane.txl-light .b-scroll,.b-pane.txl-latte .b-scroll{background:var(--l-bg);color:var(--l-ink);--ink:var(--l-ink);--muted:var(--l-muted);--line:var(--l-rule);--faint:var(--l-rule);--paper:var(--l-bg)}
-.b-pane:is(.txl-light,.txl-latte) .pl-opt .pl-t,.b-pane:is(.txl-light,.txl-latte) .b-scroll .lk{color:var(--l-link)}
-.b-pane:is(.txl-light,.txl-latte) .pl-opt.seen .pl-t{color:var(--l-muted)}
-.b-pane:is(.txl-light,.txl-latte) .dx-red{color:var(--g-red)}.b-pane:is(.txl-light,.txl-latte) .dx-green{color:var(--g-green)}.b-pane:is(.txl-light,.txl-latte) .dx-blue,.b-pane:is(.txl-light,.txl-latte) .dx-lblue{color:var(--g-blue)}
-.b-pane:is(.txl-light,.txl-latte) .dx-purple,.b-pane:is(.txl-light,.txl-latte) .dx-sub{color:var(--g-purple)}.b-pane:is(.txl-light,.txl-latte) .dx-pink{color:var(--g-pink)}.b-pane:is(.txl-light,.txl-latte) .dx-teal{color:var(--g-teal)}
-.b-pane:is(.txl-light,.txl-latte) .dx-gold{color:var(--g-gold)}.b-pane:is(.txl-light,.txl-latte) .dx-yellow{color:var(--g-yellow)}.b-pane:is(.txl-light,.txl-latte) :is(.dx-orange,.dx-tangerine){color:var(--g-orange)}
-.b-pane:is(.txl-light,.txl-latte) .dx-lewd{color:var(--g-lewd)}.b-pane:is(.txl-light,.txl-latte) .dx-meek{color:var(--g-meek)}.b-pane:is(.txl-light,.txl-latte) .dx-brat{color:var(--g-brat)}.b-pane:is(.txl-light,.txl-latte) .dx-def{color:var(--g-def)}
+.b-pane.txl-on .b-head{background:var(--l-hd);color:var(--l-ink)}
+.b-pane.txl-on .b-scroll{background:var(--l-bg);color:var(--l-ink);--ink:var(--l-ink);--muted:var(--l-muted);--line:var(--l-rule);--faint:var(--l-rule);--paper:var(--l-bg)}
+.b-pane.txl-on .pl-opt .pl-t,.b-pane.txl-on .b-scroll .lk{color:var(--l-link)}
+.b-pane.txl-on .pl-opt.seen .pl-t{color:var(--l-muted)}
+.b-pane.txl-on .dx-red{color:var(--g-red)}.b-pane.txl-on .dx-green{color:var(--g-green)}.b-pane.txl-on .dx-blue,.b-pane.txl-on .dx-lblue{color:var(--g-blue)}
+.b-pane.txl-on .dx-purple,.b-pane.txl-on .dx-sub{color:var(--g-purple)}.b-pane.txl-on .dx-pink{color:var(--g-pink)}.b-pane.txl-on .dx-teal{color:var(--g-teal)}
+.b-pane.txl-on .dx-gold{color:var(--g-gold)}.b-pane.txl-on .dx-yellow{color:var(--g-yellow)}.b-pane.txl-on :is(.dx-orange,.dx-tangerine){color:var(--g-orange)}
+.b-pane.txl-on .dx-lewd{color:var(--g-lewd)}.b-pane.txl-on .dx-meek{color:var(--g-meek)}.b-pane.txl-on .dx-brat{color:var(--g-brat)}.b-pane.txl-on .dx-def{color:var(--g-def)}
 /* 어두운 글 칸 (시안 A): 배경·글자·흐린 글자 세 색(디자인 변수)에서 나머지를 만듦. 기본은 D3 */
 :is(.b-pane,.b-tool).tx-dark{--d-bg:var(--txd-bg);--d-ink:var(--txd-ink);--d-muted:var(--txd-muted);
   --d-hd:color-mix(in srgb,var(--txd-ink) 6%,var(--txd-bg));--d-hdink:color-mix(in srgb,var(--txd-ink) 88%,var(--txd-bg));
@@ -976,10 +979,24 @@ mark.vc.vc-ed .vc-w{border-bottom:1.5px dashed color-mix(in srgb,var(--hl2) 55%,
 /* 「Whole window」: 탐색기 창 전체에 테마 (시안 C — find·view 줄은 머리 줄 색, 양옆 두 칸은 한 톤 다르게) */
 .tx-menu .tx-sep{border-top:1px solid var(--line);margin:10px 0 6px}
 .b-tool.tx-dark{background:var(--d-hd);color:var(--d-hdink);--ink:var(--d-hdink);--muted:var(--d-muted);--line:var(--d-rule2);--faint:var(--d-rule2);border-color:var(--d-rule2)}
-.b-tool:is(.txl-light,.txl-latte){background:var(--l-hd);color:var(--l-ink);--ink:var(--l-ink);--muted:var(--l-muted);--line:var(--l-rule);--faint:var(--l-rule);border-color:var(--l-rule)}
-.b-tool:is(.tx-dark,.txl-light,.txl-latte) :is(input,select){background:transparent;color:inherit;border-color:var(--line)}
+.b-tool.txl-on{background:var(--l-hd);color:var(--l-ink);--ink:var(--l-ink);--muted:var(--l-muted);--line:var(--l-rule);--faint:var(--l-rule);border-color:var(--l-rule)}
+.b-tool:is(.tx-dark,.txl-on) :is(input,select){background:transparent;color:inherit;border-color:var(--line)}
 .b-panes.tx-all .b-pane.tx-dark:not(:has([data-txth])) .b-scroll{background:var(--d-hd)}
-.b-panes.tx-all .b-pane:is(.txl-light,.txl-latte):not(:has([data-txth])) .b-scroll{background:var(--l-hd)}
-.b-pane:is(.tx-dark,.txl-light,.txl-latte) button.b-item[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.b-panes.tx-all .b-pane.txl-on:not(:has([data-txth])) .b-scroll{background:var(--l-hd)}
+.b-pane:is(.tx-dark,.txl-on) button.b-item[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 .b-pane.tx-dark button.b-item:hover{background:color-mix(in srgb,var(--d-ink) 8%,transparent)}
-.b-pane:is(.txl-light,.txl-latte) button.b-item:hover{background:color-mix(in srgb,var(--l-ink) 8%,transparent)}
+.b-pane.txl-on button.b-item:hover{background:color-mix(in srgb,var(--l-ink) 8%,transparent)}
+/* 게임 Zenburn·Monokai 링크 색 */
+:is(.b-pane,.b-tool).tx-dark.txd-zen{--d-link:hsl(201 38% 75%)}:is(.b-pane,.b-tool).tx-dark.txd-mono{--d-link:hsl(261 100% 75%)}
+/* ▾ 목록: 색 견본 칸 (시안 M-c). 견본 = 작은 창(왼쪽 띠 = 양옆 칸 색, 나머지 = 글 칸 색) */
+.tx-menu{width:228px}
+.tx-sws{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 2px}
+.sf-body .tx-sws label{flex-direction:column;gap:3px;padding:0;font-size:10px;letter-spacing:0;text-align:center;position:relative}
+.tx-sws input{position:absolute;opacity:0;pointer-events:none}
+.tx-sws i{display:flex;align-items:center;justify-content:center;width:34px;height:24px;box-sizing:border-box;border:1px solid #9A9A98;font-style:normal;font-size:11px;
+  background:linear-gradient(90deg,var(--sw-side) 0 30%,var(--sw-bg) 30%);color:var(--sw-ink)}
+.tx-sws i.s-paper{--sw-bg:var(--paper);--sw-side:var(--paper);--sw-ink:var(--ink)}
+.tx-sws i.s-l{--sw-bg:var(--l-bg);--sw-side:var(--l-hd);--sw-ink:var(--l-ink)}
+.tx-sws i.s-d{--sw-bg:var(--txd-bg);--sw-side:color-mix(in srgb,var(--txd-ink) 6%,var(--txd-bg));--sw-ink:var(--txd-ink)}
+.tx-sws input:checked+i{outline:2px solid var(--ink);outline-offset:2px}
+.tx-sws input:focus-visible+i{outline:2px dashed var(--ink);outline-offset:2px}
