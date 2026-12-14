@@ -819,15 +819,19 @@ function drawStack(box, list, onDrawer){
   build(drawerNo, false); layout(); setHint();
   cleanups.push(()=>{ cancelAnimationFrame(raf); cancelAnimationFrame(anim); clearTimeout(snapT); clearTimeout(overT); });
 }
-function drawAlbum(box, list){
+/* 앨범: 한 장에 5 × 3 = 15장. 다음 장 = 오른쪽 아래 들린 모서리, 앞장 = 왼쪽 위 (파일 페이지 넘김과 같음) */
+const ALB_PER = 15; let albPg = 0;
+function drawAlbum(box, list, turned){
   const tilts=['-0.6deg','0.4deg','-0.2deg','0.7deg','-0.5deg','0.3deg','-0.8deg','0.5deg','-0.3deg','0.6deg','-0.4deg','0.2deg','-0.7deg','0.4deg','-0.2deg'];
-  const slots=list.length; /* 등록된 고아만 (빈 칸 없음) */
-  box.innerHTML = `<div class="albw"><div class="alb" data-img="album"><div class="holes deco" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-    <div class="alb-h"><span>DOMUS ORPHANAGE — WARD PHOTOGRAPHS / DRAWER A</span><span class="mute">SHEET 01</span></div>
-    <div class="alb-g" role="list" aria-label="Ward photographs">${Array.from({length:slots},(_,i)=>{ const p=list[i], no=pad(i+1,3), tilt=tilts[i%15], vac=!p&&i<list.length+5;
+  const last=Math.max(0,Math.ceil(list.length/ALB_PER)-1); albPg=Math.min(Math.max(0,albPg),last);
+  const from=albPg*ALB_PER, slots=Math.min(ALB_PER,list.length-from); /* 등록된 고아만 (빈 칸 없음) */
+  box.innerHTML = `<div class="albw"><div class="alb${turned?' pturn':''}" data-img="album"><div class="holes deco" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <div class="alb-h"><span>DOMUS ORPHANAGE — WARD PHOTOGRAPHS / DRAWER A</span><span class="mute">SHEET ${pad(albPg+1,2)}</span></div>
+    <div class="alb-g" role="list" aria-label="Ward photographs">${Array.from({length:slots},(_,k)=>{ const i=from+k, p=list[i], no=pad(i+1,3), tilt=tilts[i%15], vac=!p&&i<list.length+5;
       if(p){ const src=safeSrc(p.data.thumb), af=safeSrc(effStyle(p).images?.['album-frame']); return `<div role="listitem" style="display:flex;flex-direction:column;gap:8px"><a class="ph" data-img="album-frame"${af?` data-src="${esc(af)}"`:''} href="#file/${esc(p.id)}" aria-label="Open file ${no}, ${esc(nameOf(p))}" style="transform:rotate(${tilt})">${src?`<img src="${esc(src)}" alt="">`:''}</a><span class="ph-n"><b>${esc(surname(nameOf(p)))}</b><span>${esc(p.data.caseNo||no)}</span></span></div>`; }
       return `<div role="listitem" style="display:flex;flex-direction:column;gap:8px"><div class="ph" data-img="album-frame" aria-hidden="true" style="transform:rotate(${tilt});opacity:${vac?1:.55}">${vac?`<svg viewBox="0 0 120 160" style="filter:blur(${i%2?2:5}px)"><circle cx="60" cy="64" r="24" fill="#2A1A16" fill-opacity="0.7"></circle><path d="M12 160c4-36 22-54 48-54s44 18 48 54z" fill="#2A1A16" fill-opacity="0.7"></path></svg>`:''}</div><span class="ph-n"><b>${vac?'vacant':''}</b><span>${no}</span></span></div>`; }).join('')}</div>
-    <p style="margin:30px 0 0;font-size:9.5px;color:var(--muted);letter-spacing:.06em">PHOTOGRAPHS TAKEN ON ADMISSION. NOT TO BE REMOVED FROM THIS SHEET.</p></div></div>`;
+    <p style="margin:30px 0 0;font-size:9.5px;color:var(--muted);letter-spacing:.06em">PHOTOGRAPHS TAKEN ON ADMISSION. NOT TO BE REMOVED FROM THIS SHEET.</p>${albPg>0?`<button type="button" class="pcorner prev" data-apg="-1" aria-label="Previous sheet" title="Previous sheet"></button>`:''}${albPg<last?`<button type="button" class="pcorner next" data-apg="1" aria-label="Next sheet" title="Next sheet"></button>`:''}</div></div>`;
+  box.querySelectorAll('[data-apg]').forEach(b=>b.onclick=()=>{ const d=b.dataset.apg; albPg+=+d; drawAlbum(box, list, true); box.querySelector(`[data-apg="${d}"]`)?.focus(); });
 }
 
 /* ----- 04 파일 열람 ----- */

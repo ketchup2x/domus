@@ -137,7 +137,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .holes{position:absolute;left:22px;top:40px;bottom:40px;display:flex;flex-direction:column;justify-content:space-between}
 .holes span{width:16px;height:16px;border-radius:50%;background:#CFCFCF;box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
 .alb-h{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding-bottom:10px;margin-bottom:26px;border-bottom:1px solid #1C1C1C;font-size:10px;letter-spacing:.08em}
-.alb-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:30px 20px}
+.alb-g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:30px 20px} /* 한 장 5 × 3 */
 .ph{display:block;position:relative;aspect-ratio:3/4;background:#CFCFCC;border:4px solid #FAFAFA;box-shadow:0 1px 2px rgba(0,0,0,.25);overflow:hidden}
 .ph img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;display:block}
 .ph svg{position:absolute;inset:0;width:100%;height:100%}
