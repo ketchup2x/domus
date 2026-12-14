@@ -1002,9 +1002,18 @@ mark.vc.vc-ed .vc-w{border-bottom:1.5px dashed color-mix(in srgb,var(--hl2) 55%,
 .tx-sws input:focus-visible+i{outline:2px dashed var(--ink);outline-offset:2px}
 /* find 줄 「in: all entries ↵」 한 줄 유지 */
 .sq-in{white-space:nowrap}
-/* 앨범 장 넘김: 다음/앞 장이 있다는 걸 알 수 있게 처음부터 모서리가 조금 접혀 있고, 마우스를 올리면 더 들리고, 누르면 크게 들리며 넘어감 */
-.alb .pcorner::before,.alb .pcorner::after{width:16px;height:16px}
-.alb .pcorner:hover::before,.alb .pcorner:hover::after,.alb .pcorner:focus-visible::before,.alb .pcorner:focus-visible::after{width:38px;height:38px}
-.alb.peel-next .pcorner.next::before,.alb.peel-next .pcorner.next::after,.alb.peel-prev .pcorner.prev::before,.alb.peel-prev .pcorner.prev::after{width:150px;height:150px;transition:width .26s ease-in,height .26s ease-in}
-.alb.peel-next>:not(.pcorner),.alb.peel-prev>:not(.pcorner){transition:opacity .2s .1s;opacity:.15}
+/* 앨범 장 넘김: 네 모서리 모두 넘김(왼쪽 = 앞장, 오른쪽 = 다음 장). 처음에는 왼쪽 아래·오른쪽 아래만 조금 접혀 있어 다음/앞 장이 있다는 걸 알림.
+   마우스를 올린 모서리는 더 들리고, 누르면 그 모서리가 크게 들리며 넘어감 */
+.pcorner.next.tr{top:0;bottom:auto;filter:drop-shadow(-1px 1px 2px rgba(0,0,0,.22))}
+.pcorner.next.tr::before{background:linear-gradient(to bottom left,var(--und1,#DCDCD8) 50%,transparent 50%);top:0;right:0;bottom:auto}
+.pcorner.next.tr::after{clip-path:polygon(0 0,0 100%,100% 100%);background:linear-gradient(to top right,#FBFBF8 20%,#D9D9D4 100%);top:0;right:0;bottom:auto}
+.pcorner.prev.bl{top:auto;bottom:0;filter:drop-shadow(1px -1px 2px rgba(0,0,0,.22))}
+.pcorner.prev.bl::before{background:linear-gradient(to top right,var(--und1,#DCDCD8) 50%,transparent 50%);top:auto;bottom:0;left:0}
+.pcorner.prev.bl::after{clip-path:polygon(0 0,100% 0,100% 100%);background:linear-gradient(to bottom left,#FBFBF8 20%,#D9D9D4 100%);top:auto;bottom:0;left:0}
+.alb .pcorner::before,.alb .pcorner::after{width:0;height:0}
+.alb .pcorner.bl::before,.alb .pcorner.bl::after,.alb .pcorner.next:not(.tr)::before,.alb .pcorner.next:not(.tr)::after{width:16px;height:16px}
+.alb.alb .pcorner:hover::before,.alb.alb .pcorner:hover::after,.alb.alb .pcorner:focus-visible::before,.alb.alb .pcorner:focus-visible::after{width:38px;height:38px}
+.alb.alb .pcorner.peeling::before,.alb.alb .pcorner.peeling::after{width:150px;height:150px;transition:width .26s ease-in,height .26s ease-in}
+.alb.peel>:not(.pcorner){transition:opacity .2s .1s;opacity:.15}
+@media (hover:none){.alb .pcorner.bl::before,.alb .pcorner.bl::after,.alb .pcorner.next:not(.tr)::before,.alb .pcorner.next:not(.tr)::after{width:26px;height:26px}}
 @media (prefers-reduced-motion:reduce){.alb .pcorner::before,.alb .pcorner::after{transition:none}}
