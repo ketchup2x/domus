@@ -898,9 +898,9 @@ a.wr-lt:hover{text-decoration:underline}
 .txd-black{--txd-bg:#151515;--txd-ink:#E4E2DC;--txd-muted:#8F8C86}
 .txd-warm{--txd-bg:#1F1C18;--txd-ink:#E9E1D2;--txd-muted:#A39A8A}
 /* 밝은 색: 게임 설정 Style의 Light, Catppuccin Latte 색 값 그대로 (--900 배경, --100 글자, --link 등) */
-.b-pane.txl-light{--l-bg:hsl(218 27% 92%);--l-hd:hsl(219 28% 88%);--l-ink:hsl(222 16% 28%);--l-muted:hsl(219 5% 45%);--l-rule:hsl(219 5% 66%);--l-link:hsl(213 32% 52%);
+:is(.b-pane,.b-tool).txl-light{--l-bg:hsl(218 27% 92%);--l-hd:hsl(219 28% 88%);--l-ink:hsl(222 16% 28%);--l-muted:hsl(219 5% 45%);--l-rule:hsl(219 5% 66%);--l-link:hsl(213 32% 52%);
   --g-red:hsl(354 42% 56%);--g-green:hsl(92 28% 50%);--g-blue:hsl(213 32% 52%);--g-purple:#aa4bc8;--g-pink:hsl(311 40% 56%);--g-teal:hsl(179 25% 65%);--g-gold:hsl(30 50% 50%);--g-yellow:hsl(44 68% 47%);--g-orange:hsl(14 51% 63%);--g-lewd:#e04880;--g-meek:#c44b8b;--g-brat:#b75d41;--g-def:#d20000}
-.b-pane.txl-latte{--l-bg:hsl(220 23% 95%);--l-hd:hsl(220 22% 92%);--l-ink:hsl(233 13% 41%);--l-muted:hsl(232 10% 53%);--l-rule:hsl(223 16% 83%);--l-link:hsl(220 91% 54%);
+:is(.b-pane,.b-tool).txl-latte{--l-bg:hsl(220 23% 95%);--l-hd:hsl(220 22% 92%);--l-ink:hsl(233 13% 41%);--l-muted:hsl(232 10% 53%);--l-rule:hsl(223 16% 83%);--l-link:hsl(220 91% 54%);
   --g-red:hsl(347 87% 44%);--g-green:hsl(109 58% 40%);--g-blue:hsl(220 91% 54%);--g-purple:hsl(266 85% 58%);--g-pink:hsl(316 73% 69%);--g-teal:hsl(183 74% 35%);--g-gold:hsl(35 77% 49%);--g-yellow:hsl(35 77% 49%);--g-orange:hsl(22 99% 52%);--g-lewd:hsl(0 60% 67%);--g-meek:hsl(316 73% 69%);--g-brat:hsl(22 99% 52%);--g-def:hsl(347 87% 44%)}
 .b-pane.txl-light .b-head,.b-pane.txl-latte .b-head{background:var(--l-hd);color:var(--l-ink)}
 .b-pane.txl-light .b-scroll,.b-pane.txl-latte .b-scroll{background:var(--l-bg);color:var(--l-ink);--ink:var(--l-ink);--muted:var(--l-muted);--line:var(--l-rule);--faint:var(--l-rule);--paper:var(--l-bg)}
@@ -911,7 +911,7 @@ a.wr-lt:hover{text-decoration:underline}
 .b-pane:is(.txl-light,.txl-latte) .dx-gold{color:var(--g-gold)}.b-pane:is(.txl-light,.txl-latte) .dx-yellow{color:var(--g-yellow)}.b-pane:is(.txl-light,.txl-latte) :is(.dx-orange,.dx-tangerine){color:var(--g-orange)}
 .b-pane:is(.txl-light,.txl-latte) .dx-lewd{color:var(--g-lewd)}.b-pane:is(.txl-light,.txl-latte) .dx-meek{color:var(--g-meek)}.b-pane:is(.txl-light,.txl-latte) .dx-brat{color:var(--g-brat)}.b-pane:is(.txl-light,.txl-latte) .dx-def{color:var(--g-def)}
 /* 어두운 글 칸 (시안 A): 배경·글자·흐린 글자 세 색(디자인 변수)에서 나머지를 만듦. 기본은 D3 */
-.b-pane.tx-dark{--d-bg:var(--txd-bg);--d-ink:var(--txd-ink);--d-muted:var(--txd-muted);
+:is(.b-pane,.b-tool).tx-dark{--d-bg:var(--txd-bg);--d-ink:var(--txd-ink);--d-muted:var(--txd-muted);
   --d-hd:color-mix(in srgb,var(--txd-ink) 6%,var(--txd-bg));--d-hdink:color-mix(in srgb,var(--txd-ink) 88%,var(--txd-bg));
   --d-rule:color-mix(in srgb,var(--txd-ink) 13%,var(--txd-bg));--d-rule2:color-mix(in srgb,var(--txd-ink) 24%,var(--txd-bg));
   --d-link:#86ABF0;--d-hlb:color-mix(in srgb,var(--hl2) 19%,transparent);--d-hlw:color-mix(in srgb,var(--hl2) 42%,transparent);--d-hlc:color-mix(in srgb,var(--txd-ink) 55%,#fff);
@@ -972,3 +972,14 @@ mark.vc.vc-ed .vc-w{border-bottom:1.5px dashed color-mix(in srgb,var(--hl2) 55%,
 .tm-t td{vertical-align:top}
 .tm-t td.tm-ex{width:30%}.tm-t td.tm-ed{width:30%}
 .tm-t td.tm-raw{color:#a33}
+
+/* 「Whole window」: 탐색기 창 전체에 테마 (시안 C — find·view 줄은 머리 줄 색, 양옆 두 칸은 한 톤 다르게) */
+.tx-menu .tx-sep{border-top:1px solid var(--line);margin:10px 0 6px}
+.b-tool.tx-dark{background:var(--d-hd);color:var(--d-hdink);--ink:var(--d-hdink);--muted:var(--d-muted);--line:var(--d-rule2);--faint:var(--d-rule2);border-color:var(--d-rule2)}
+.b-tool:is(.txl-light,.txl-latte){background:var(--l-hd);color:var(--l-ink);--ink:var(--l-ink);--muted:var(--l-muted);--line:var(--l-rule);--faint:var(--l-rule);border-color:var(--l-rule)}
+.b-tool:is(.tx-dark,.txl-light,.txl-latte) :is(input,select){background:transparent;color:inherit;border-color:var(--line)}
+.b-panes.tx-all .b-pane.tx-dark:not(:has([data-txth])) .b-scroll{background:var(--d-hd)}
+.b-panes.tx-all .b-pane:is(.txl-light,.txl-latte):not(:has([data-txth])) .b-scroll{background:var(--l-hd)}
+.b-pane:is(.tx-dark,.txl-light,.txl-latte) button.b-item[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.b-pane.tx-dark button.b-item:hover{background:color-mix(in srgb,var(--d-ink) 8%,transparent)}
+.b-pane:is(.txl-light,.txl-latte) button.b-item:hover{background:color-mix(in srgb,var(--l-ink) 8%,transparent)}
