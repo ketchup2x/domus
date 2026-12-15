@@ -281,6 +281,13 @@ const safeColor = c => /^#[0-9a-f]{3,8}$/i.test(c||'') ? c : '';
 const safeSrc = u => (typeof u==='string' && (/^data:image\//.test(u) || /^https:\/\//.test(u) || /^img\/[\w.-]+$/.test(u))) ? u : '';
 const num = (v,d,lo,hi) => { v=+v; if(!isFinite(v)) v=d; return Math.max(lo,Math.min(hi,v)); };
 let S = {}, PCS = [], OWNERS = {}, page = '', cleanups = [];
+/* 폰: 맨 위에서 아래로 끌면 머리(.hd)가 끈 만큼 내려오고, 손을 떼면 접힘 */
+(()=>{ const mq=matchMedia('(max-width:560px)'); let y0=null, H=0, hd=null;
+  addEventListener('touchstart',e=>{ y0=null; if(!mq.matches||scrollY>0||e.touches.length>1) return; hd=document.querySelector('.frame .hd'); if(!hd) return; y0=e.touches[0].clientY; H=hd.scrollHeight; },{passive:true});
+  addEventListener('touchmove',e=>{ if(y0==null||!hd) return; const d=e.touches[0].clientY-y0; hd.classList.add('drag'); hd.style.setProperty('--pull', Math.max(0,Math.min(H, d*.6))+'px'); },{passive:true});
+  const end=()=>{ if(!hd) return; hd.classList.remove('drag'); hd.style.removeProperty('--pull'); y0=null; };
+  addEventListener('touchend',end,{passive:true}); addEventListener('touchcancel',end,{passive:true});
+})();
 function toast(m){ const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(),2800); }
 const nameOf = p => p?.data?.name || 'Unnamed';
 const surname = n => { const w=String(n||'').trim().split(/\s+/); return w.length>1 ? w[w.length-1] : w[0]||''; };
@@ -409,7 +416,7 @@ const UI_TEXT = [
   ['script','F3=EXIT'],['script','F5=FIND'],['script','F5=RFIND'],['script','F7=UP'],['script','F8=DOWN'],['script','F10=PREV MEMBER'],
   ['script','F11=NEXT MEMBER'],['script','F12=CANCEL'],
   ['script','← previous choice'],['script','continue'],['script','see every choice to continue'],['script','END'],['script','CAST'],['script','FROM'],
-  ['script','loading…'],['script','scene {n}'],['script','another script'],['script','not written yet'],['script','one at random'],['script','otherwise'],['script','plays here, then comes back'],['script','find in all scripts'],['script','no results'],['script','{n} results'],
+  ['script','loading…'],['script','scene {n}'],['script','another script'],['script','not written yet'],['script','Moved to linked script'],['script','CONTINUED FROM'],['script','one at random'],['script','otherwise'],['script','plays here, then comes back'],['script','find in all scripts'],['script','no results'],['script','{n} results'],
   ['script','view:'],['script','scripts'],['script','Q&A'],['script','\\\\DOMUS\\RECORDS\\QA\\'],['script','find in all Q&A'],['script','TAGS'],
   ['script','no Q&A yet'],['script','{n} linked'],['script','Q&A · {n} entries'],['script','npc Q&A · {n} data sets'],['script','RCS Q&A EXPLORER'],['script','RCS Q&A EXPLORER — SEARCH'],
   ['script','Q&A LIBRARY · VOL DOM002'],['script','One data set per NPC. Each member is one question with its follow-ups.'],['script','END OF QUESTION {id}'],
@@ -430,7 +437,7 @@ window.condOvr = c => { const o=S.condKo&&S.condKo[c]; return o||''; };
 const UI_KO = {
   /* 2026-12-14 스크립트·Q&A 탐색기 화면 글자 한국어 (다른 페이지 한국어는 관리자가 직접 넣음) */
   "format:":"형식:","viewer":"뷰어","register":"명부","explorer":"탐색기","terminal":"단말기","One entry per character. Each entry holds the full script — every event, line and branch — in a single document you read top to bottom.":"캐릭터마다 한 항목입니다. 항목 하나에 모든 이벤트, 대사, 갈래가 담긴 스크립트 전체가 한 문서로 들어 있어 위에서 아래로 읽습니다.","not yet":"아직 없음","find:":"검색:","in: all entries":"범위: 전체","entry text only — read it in the text pane.":"본문만 있음 — 글 칸에서 읽으세요.","not written":"아직 없음","close search":"검색 닫기","no hits.":"결과 없음","↑ top of entry":"↑ 맨 위로","requires {x}":"조건: {x}","One data set per NPC. Each member is one event, stored in full and read with BROWSE.":"NPC마다 데이터 세트 하나입니다. 멤버 하나가 이벤트 하나이며, 전체가 저장되어 있어 BROWSE로 읽습니다.","F11 continues with {id} — the whole data set reads straight through.":"F11을 누르면 {id}로 이어집니다 — 데이터 세트 전체를 끝까지 읽을 수 있습니다.","loading…":"불러오는 중…","find in all scripts":"전체 스크립트에서 검색","no results":"결과 없음","{n} results":"{n}건","find in all Q&A":"전체 Q&A에서 검색","no Q&A yet":"아직 Q&A 없음","{n} linked":"연결 {n}개","One data set per NPC. Each member is one question with its follow-ups.":"NPC마다 데이터 세트 하나입니다. 멤버 하나가 질문 하나와 그 뒤 이어지는 질문입니다.","earlier versions ({n})":"이전 버전 ({n})","now":"지금","removed":"삭제됨","by":"기준","you":"PC","npc":"NPC","changes":"변경","all":"전체","appears":"등장","mentioned":"언급","latest":"최신","hide":"숨기기","view":"보기","show":"표시",
-  'dark / light':'어둡게 / 밝게','Whole window':'창 전체','TEXT PANE':'테마','LIGHT':'밝게','DARK':'어둡게','Paper':'기본','White':'흰색','Dim':'회색','Black':'검정','Slate':'청회색','← previous choice':'← 이전 선택지','continue':'계속','see every choice to continue':'선택지를 모두 보면 이어집니다','END':'끝','IF':'조건','otherwise':'그 밖의 경우','one at random':'무작위로 하나','scene {n}':'{n}번 장면','another script':'다른 스크립트','not written yet':'아직 없음','plays here, then comes back':'여기서 보고 돌아옴','(no line here)':'(이 줄 없음)','shared text':'공통 글',
+  'dark / light':'어둡게 / 밝게','Whole window':'창 전체','Moved to linked script':'연결된 스크립트로 이동','CONTINUED FROM':'이전 스크립트','TEXT PANE':'테마','LIGHT':'밝게','DARK':'어둡게','Paper':'기본','White':'흰색','Dim':'회색','Black':'검정','Slate':'청회색','← previous choice':'← 이전 선택지','continue':'계속','see every choice to continue':'선택지를 모두 보면 이어집니다','END':'끝','IF':'조건','otherwise':'그 밖의 경우','one at random':'무작위로 하나','scene {n}':'{n}번 장면','another script':'다른 스크립트','not written yet':'아직 없음','plays here, then comes back':'여기서 보고 돌아옴','(no line here)':'(이 줄 없음)','shared text':'공통 글',
   'encounter':'인카운터','chase':'추격','ending':'엔딩','this scene again':'이 장면 다시','back to where you were':'원래 있던 곳으로','depends on the situation':'상황에 따라 다름','new choice':'새 선택지','something changes further down this path':'이 길 뒤쪽에 바뀐 곳이 있음','leads to an encounter':'인카운터로 이어짐','leads to a chase':'추격으로 이어짐','leads to an ending':'엔딩으로 이어짐','the game decides where this goes':'갈 곳은 게임이 정함',
   'added in {v}':'{v} 추가','edited in {v}':'{v} 수정','rewritten in {v}':'{v} 새로 씀','punctuation changed in {v}':'{v} 문장 부호 수정','a line was removed here in {v}':'{v} 이 자리 줄 삭제','title changed in {v}':'{v} 제목 변경','English changed in {v} · click to see':'{v} 영어 변경 · 눌러서 보기','{n} scene(s) removed in {v}':'{v} 장면 {n}개 삭제','removed from the game in {v}':'{v} 게임에서 삭제','new {v}':'{v} 신규','updated {v}':'{v} 업데이트','changed in {v}':'{v} 변경','removed {v}':'{v} 삭제','before {v}':'{v} 이전','before: {x}':'이전: {x}','before':'이전','English now':'지금 영어','click to see the earlier text':'눌러서 이전 글 보기','click to compare with the English':'눌러서 영어와 비교',
   'filter':'필터','FILTER':'필터','SEARCH IN':'검색 범위','titles and text':'제목 + 본문','titles only':'제목','any of them':'하나라도 포함','all of them':'모두 포함','reset':'초기화','close':'닫기',
@@ -585,13 +592,15 @@ const sealSVG = id => `<svg class="deco" viewBox="0 0 60 60" role="img" aria-lab
 /* 헤더는 모든 페이지에서 같은 줄 구성 · 같은 위치. 네 번째 줄만 페이지에 따라 메뉴(nav) 또는 COPY */
 function header(nav){
   const lang = `<span class="lang" role="group" aria-label="Content language">${['en','ko'].map(l=>`<button type="button" data-lang="${l}" aria-pressed="${l===LANG}">${l===LANG?`[${l}]`:l}</button>`).join('')}</span>`;
-  const n = nav ? `<nav class="nav" aria-label="Primary">${[['wards','#wards'],['notices','#notices'],['script','#script','scripts']].filter(([k])=>k!=='script'||!auth||canScripts()).map(([k,h,t=k])=>k===nav?`<a href="${h}" class="on">[${t}]</a>`:`<a href="${h}">${t}</a>`).join('')}${lang}</nav>`
+  const items = nav ? [['wards','#wards'],['notices','#notices'],['script','#script','scripts']].filter(([k])=>k!=='script'||!auth||canScripts()).map(([k,h,t=k])=>k===nav?`<a href="${h}" class="on">[${t}]</a>`:`<a href="${h}">${t}</a>`).join('') : '';
+  const n = nav ? `<nav class="nav" aria-label="Primary">${items}${lang}</nav>`
     : `<span class="mute mt6">COPY</span><span class="mt6">${txt('terminal')}</span><span></span><span class="mt6">${lang}</span>`;
   return `<div class="gl-v"></div><div class="gl-h"></div><div class="screw"></div>
 <header class="hd"><a class="hd-home" href="#" aria-label="Domus Orphanage — back to the gate"></a>
 <div class="hd-l"><span class="seal" data-img="seal">${sealSVG('sealRing')}</span>
 <div class="kv"><span>Telephone:</span><span>${txt('phone')}</span><span>Cable:</span><span>${txt('cable')}</span><span></span><span>${txt('town')}</span><span class="mt6">Guardian:</span><span class="mt6">${txt('guardian')}</span></div></div>
-<div class="hd-r"><span class="mute">LAST MODIFIED</span><span>${lastMod()}</span><span class="mute">CLASSIFICATION</span><span>SECURED</span><span class="mute">ACCESS</span><span class="acc"><span data-acc>${accessLine()}</span>${auth?'<a href="#" data-act="logout">log out</a>':page==='access'?'':'<a href="#access" data-act="login">log in</a>'}</span>${n}</div></header>`;
+<div class="hd-r"><span class="mute">LAST MODIFIED</span><span>${lastMod()}</span><span class="mute">CLASSIFICATION</span><span>SECURED</span><span class="mute">ACCESS</span><span class="acc"><span data-acc>${accessLine()}</span>${auth?'<a href="#" data-act="logout">log out</a>':page==='access'?'':'<a href="#access" data-act="login">log in</a>'}</span>${n}</div></header>
+<div class="mhd">${nav?`<div class="mhd-r1"><nav class="mhd-nv" aria-label="Primary">${items}</nav>${lang}</div>`:`<div class="mhd-r1"><span>${auth?'<a href="#" data-act="logout">log out</a>':page==='access'?'':'<a href="#access" data-act="login">log in</a>'}</span>${lang}</div>`}</div>`;
 }
 const footer = (l,r) => `<div class="ft-wrap"><div class="ft"><span>${l}</span><span>${r}</span></div></div>`;
 const adminBar = () => isAdmin() ? `<div class="adm"><button class="mk" data-act="design">[page design — colour · type · size · images]</button></div>` : '';
@@ -599,6 +608,7 @@ function mount(pg, cls, html, imgs){
   page = pg; pageImgs = imgs || {};
   app.innerHTML = `<div class="frame ${cls}">${html}${adminBar()}</div>`;
   const f = app.firstElementChild; applyFrame(f, pg);
+  alignCrease(f);
   $$('[data-act=logout]', f).forEach(a=>a.onclick=e=>{ e.preventDefault(); logout(); });
   $$('[data-act=login]', f).forEach(a=>a.onclick=e=>{ e.preventDefault(); toLogin(); });
   $$('[data-act=design]', f).forEach(a=>a.onclick=()=>openDesign());
@@ -606,6 +616,12 @@ function mount(pg, cls, html, imgs){
   if(location.hash!==lastHash){ lastHash=location.hash; window.scrollTo(0,0); }
   return f;
 }
+/* 바탕 가로 접힌 선(.gl-h): 출입 화면 가운데 선(.g-rule) 높이에 맞춤. 다른 화면은 같은 창 크기에서 잰 높이를 씀 */
+function alignCrease(f){ const g=f.querySelector('.gl-h'); if(!g) return; const k='domus-crease-'+innerWidth+'x'+innerHeight, r=f.querySelector('.g-rule');
+  if(!r){ let t=null; try { t=localStorage.getItem(k); } catch(e){} if(t) g.style.top=t+'px'; return; }
+  const m=()=>{ if(!r.isConnected) return; const t=Math.round(parseFloat(getComputedStyle(g).top)+r.getBoundingClientRect().top-g.getBoundingClientRect().top); if(t>0){ g.style.top=t+'px'; try { localStorage.setItem(k,t); } catch(e){} } };
+  requestAnimationFrame(m); document.fonts?.ready.then(m); }
+addEventListener('resize', ()=>{ const f=app.firstElementChild; if(f) alignCrease(f); });
 function refreshFrame(){ const f=app.firstElementChild; if(f) applyFrame(f, page); }
 
 /* ================= 7) 화면 ================= */
@@ -682,7 +698,7 @@ pages.wards = async () => {
   list.forEach(p=>noteFonts(effStyle(p))); loadFonts();
   const acts = isAdmin() ? '<button class="mk" data-act="accounts">[manage wards]</button>' : auth ? '<button class="mk" data-act="mine">[my wards]</button>' : '<button class="mk" data-act="register">[register a ward]</button>';
   const f = mount('wards','', `${header('wards')}<main class="mainw">
-    <div class="crumb"><span><a href="#">← back</a>&nbsp;&nbsp;&nbsp;\\\\DOMUS\\RECORDS\\WARDS\\<span id="dpath">${TT('DRAWER-{d}',{d:'A'})}</span>\\</span>
+    <div class="crumb"><span><a href="#">← back</a><span class="cgap">&nbsp;&nbsp;&nbsp;</span><span class="cpath">\\\\DOMUS\\RECORDS\\WARDS\\<span id="dpath">${TT('DRAWER-{d}',{d:'A'})}</span>\\</span></span>
       <span style="display:flex;align-items:baseline;gap:18px">${acts}
       <span class="view" role="group" aria-label="View"><span>view:</span><button type="button" data-v="folders">folders</button><button type="button" data-v="album">album</button></span></span></div>
     <div id="wv"></div></main>${footer(`<span id="dft">${wardsFt(0,1,list.length)}</span>`, txt('wards-addr'))}`);
@@ -887,7 +903,7 @@ function drawFile(p){
   const name=nameOf(p), es=effStyle(p);
   noteFonts(es); loadFonts();
   const f = mount('file','', `${header('wards')}<main class="mainw">
-    <div class="crumb"><span><a href="#wards">← back</a>&nbsp;&nbsp;&nbsp;${TT(P_WARDS)}${esc(d.caseNo||'')}\\</span><span>${esc(fileName(name))} · ${TT('{n} sections',{n:pad(secList(d).length)})}</span></div>
+    <div class="crumb"><span><a href="#wards">← back</a><span class="cgap">&nbsp;&nbsp;&nbsp;</span><span class="cpath">${TT(P_WARDS)}${esc(d.caseNo||'')}\\</span></span><span>${esc(fileName(name))} · ${TT('{n} sections',{n:pad(secList(d).length)})}</span></div>
     ${recDesk(v,me,es)}${recMob(v,me,es)}</main>`, es.images);
   applyFE(f, es);
   $$('[data-sec]',f).forEach(b=>b.onclick=()=>{ recSec=+b.dataset.sec; imgPg=0; drawFile(p); });
@@ -1233,7 +1249,7 @@ function drawTapes(p){
       <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:18px"><span style="font-size:8.5px;letter-spacing:.06em">TRANSCRIBED BY ________</span>
         ${t.stamp?`<span aria-hidden="true" style="border:2px solid var(--accent);color:var(--accent);padding:2px 9px;font-family:var(--f-mono);font-weight:600;font-size:11px;letter-spacing:.16em;transform:rotate(-7deg);opacity:.8;mix-blend-mode:multiply">${esc(t.stamp)}</span>`:''}</div></article></div>` : '';
   const f = mount('tapes','', `${header('wards')}<main class="mainw" style="${lookVars(es.look||{})}">
-    <div class="crumb"><span><a href="#file/${esc(p.id)}">← back</a>&nbsp;&nbsp;&nbsp;${TT(P_WARDS)}${cn}\\${TT('AUDIO')}\\</span><span>${esc(fileName(nameOf(p)))} · ${what}</span></div>
+    <div class="crumb"><span><a href="#file/${esc(p.id)}">← back</a><span class="cgap">&nbsp;&nbsp;&nbsp;</span><span class="cpath">${TT(P_WARDS)}${cn}\\${TT('AUDIO')}\\</span></span><span>${esc(fileName(nameOf(p)))} · ${what}</span></div>
     <div style="margin-top:clamp(48px,7vw,96px);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px 40px;border-bottom:1px solid var(--ink);padding-bottom:10px">
       <div style="display:flex;align-items:baseline;gap:16px;flex-wrap:wrap"><span style="font-family:var(--f-narrow);font-weight:700;font-size:20px;letter-spacing:.03em">${TT('AUDIO — {id}',{id:cn})}</span><span style="font-family:var(--f-hand);font-size:24px;line-height:1">${esc(nameOf(p))}</span></div>
       <span>${me?'<button class="mk" data-act="edit-tapes" style="margin-right:18px">[edit]</button>':''}${what}${kinds.length===1&&n?' · '+MEDIA[kinds[0]][2]:''} · ${TT('box {n} of {total}',{n:1,total:1})}</span></div>
@@ -1254,7 +1270,7 @@ pages.notices = () => {
   const paras = c ? String(c.body||'').split(/\n\s*\n/).filter(x=>x.trim()) : [];
   const fields = c ? String(c.fields||'').split('\n').filter(x=>x.trim()).map(l=>{ const i=l.indexOf('|'); return i<0?[l.trim(),'']:[l.slice(0,i).trim(),l.slice(i+1).trim()]; }) : [];
   const f = mount('notices','', `${header('notices')}<main class="mainw">
-    <div class="crumb"><span><a href="#">← back</a>&nbsp;&nbsp;&nbsp;\\\\DOMUS\\NOTICES\\</span><span>${isAdmin()?'<button class="mk" data-act="edit-notice" style="margin-right:18px">[edit]</button>':''}${TT('{n} on file',{n:list.length})}</span></div>
+    <div class="crumb"><span><a href="#">← back</a><span class="cgap">&nbsp;&nbsp;&nbsp;</span><span class="cpath">\\\\DOMUS\\NOTICES\\</span></span><span>${isAdmin()?'<button class="mk" data-act="edit-notice" style="margin-right:18px">[edit]</button>':''}${TT('{n} on file',{n:list.length})}</span></div>
     <div class="n-body" style="padding-top:clamp(48px,7vw,96px);display:flex;flex-wrap:wrap;gap:56px 72px;align-items:flex-start">
       <div class="n-rail" role="tablist" aria-label="Notices on file" style="flex:1 1 240px;max-width:300px;display:flex;flex-direction:column;gap:16px">${list.map((it,i)=>{ const on=i===noticeSel;
         return `<button class="n-strip" type="button" role="tab" data-n="${i}" data-img="n-strip" aria-selected="${on}" style="width:100%;display:flex;align-items:flex-start;gap:16px;padding:16px 18px 18px;background:${safeColor(it.paper)||'var(--paper)'};box-shadow:0 1px 2px rgba(0,0,0,0.2);color:var(--ink);text-align:left;transform:translateX(${on?'12px':'0'}) rotate(${tilts[i%6]});transition:transform 140ms ease-out">
@@ -1557,7 +1573,7 @@ const dynTip = (to, name) => { if(!to || to[0]!=='!') return ''; const n=String(
 const toLabel = (it, to, name) => !to ? '' : to[0]==='!' ? '→ '+dynName(name||to.slice(1)) : to[0]==='@' ? '→ '+(name||T('another script')) : (()=>{ const j=it.sc.findIndex(x=>x.id===to); return j<0 ? '' : '→ '+(it.sc[j].title||TT('scene {n}',{n:pad(j+1)},1)); })();
 function playAct(K, act, i){
   const row=SCR.full[K]; if(!row) return; const it=playItems({_id:K}); if(it.loading||it.empty) return; const st=PLAY[K];
-  const go = (to, name) => { if(!to) return; if(to[0]==='!'){ st.path.push('#end'); return; } if(to==='@'){ findTitle(name).then(id=>id?goScript(id):toast(T('not written yet'))); return; } if(to[0]==='@'){ goScript(to.slice(1)); return; } if(it.sc.some(x=>x.id===to)) st.path.push(to); };
+  const go = (to, name) => { if(!to) return; if(to[0]==='!'){ st.path.push('#end'); return; } if(to==='@'){ findTitle(name).then(id=>id?jumpTo(id,K):toast(T('not written yet'))); return; } if(to[0]==='@'){ jumpTo(to.slice(1),K); return; } if(it.sc.some(x=>x.id===to)) st.path.push(to); };
   if(act==='b'){ if(st.path.length>1) st.path.pop(); }
   else if(act==='c'||act==='o'){ const o=it.opts.find(x=>x.k===act && x.i===+i); if(!o) return; st.seen[it.cur.id+':'+act+o.i]=1; if(!o.to && sceneEnd(it.cur)!=='all') st.path.push('#end'); else go(o.to, o.toName); if(o.to&&o.to[0]==='@') return; }
   else if(act==='n'){ if(it.next&&it.next.ready) go(it.next.to, it.next.toName); if(it.next?.to?.[0]==='@') return; }
@@ -1566,7 +1582,7 @@ function playAct(K, act, i){
 /* 붙여넣기에서 아직 없던 @제목: 누를 때 제목이 같은 스크립트를 찾아 이동 */
 /* 끼워 넣는 장면 링크, 공통 문구 펼치기 (화면을 다시 그려도 한 번만 걸면 됨) */
 const PHR = {};
-document.addEventListener('click', e=>{ const b=e.target.closest?.('[data-gott]'); if(!b) return; e.preventDefault(); findTitle(b.dataset.gott).then(id=>id?goScript(id):toast(T('not written yet'))); });
+document.addEventListener('click', e=>{ const b=e.target.closest?.('[data-gott]'); if(!b) return; e.preventDefault(); const K=b.closest('[data-plk]')?.dataset.plk; findTitle(b.dataset.gott).then(id=>id?jumpTo(id,K):toast(T('not written yet'))); });
 document.addEventListener('focusin', e=>{ const c=e.target.closest?.('.ch-p'); if(!c || c.dataset.ld) return; c.dataset.ld='1'; const name=c.dataset.phr;
   const fill = html => { document.querySelectorAll(`.ch-p[data-phr="${CSS.escape(name)}"] .ch-l`).forEach(x=>x.innerHTML=html); };
   if(PHR[name]){ fill(PHR[name]); return; }
@@ -1574,7 +1590,14 @@ document.addEventListener('focusin', e=>{ const c=e.target.closest?.('.ch-p'); i
     const row=await api.scriptGet(id).catch(()=>null); const t=row?(loc(row.body||{}).scenes||[])[0]?.text||'':''; PHR[name]=`<span class="ch-i">${rich(t)}</span>`; fill(PHR[name]); }); });
 async function findTitle(name){ name=String(name||'').trim().toLowerCase(); if(!name) return null;
   const hits=(await api.scriptFind(name).catch(()=>[])).filter(r=>['en','ko'].some(l=>String(L(r.head?.title,l)||'').trim().toLowerCase()===name)); return hits.length?hits[0].id:null; }
+/* 읽던 스크립트에서 다른 스크립트로 넘어감: 짧은 알림 + 새 글 위에 「이전 페이지」 줄 */
+let SCR_FROM=null;
+function jumpTo(id, fromK){ if(fromK && id!==fromK){ SCR_FROM={to:id, from:fromK}; toast(T('Moved to linked script')); } goScript(id); }
+function mPaneTop(f){ const p=$('.b-panes[data-ms]',f); if(!p || !matchMedia('(max-width:760px)').matches) return; requestAnimationFrame(()=>{ const t=p.getBoundingClientRect().top; if(t<0) window.scrollBy(0,t-8); }); }
+/* 폰(좁은 화면) 탐색기: 한 번에 한 칸 — 0 목록, 1 장면 목록, 2 글 */
+let MSTEP=0;
 async function goScript(sid){
+  if(SCR_FROM && SCR_FROM.to!==sid) SCR_FROM=null;
   let r=SCR.full[sid]; if(!r){ try { r=await api.scriptGet(sid); if(r) SCR.full[sid]=r; } catch(e){ console.error(e); } }
   if(!r){ toast(T('no results')); return; }
   if(!SCR.idx){ try { SCR.idx=await api.scriptIndex(); } catch(e){ SCR.idx=[]; } }
@@ -1583,7 +1606,7 @@ async function goScript(sid){
   if(k<0){ scriptBy=byNow()==='place'?'npc':'place'; lst=scriptBy==='place'?placeList():npcs(); k=has(lst); }
   if(k<0) return;
   const j=lst[k].events.findIndex(e=>e._id===sid); delete PLAY[sid];
-  scriptSel=k; scriptEv=j+1; scriptQ=''; if(location.hash!=='#script/'+k) location.hash='#script/'+k; else pages.script(k);
+  scriptSel=k; scriptEv=j+1; scriptQ=''; MSTEP=2; if(location.hash!=='#script/'+k) location.hash='#script/'+k; else pages.script(k);
   requestAnimationFrame(()=>document.getElementById('ev-'+j)?.scrollIntoView({block:'start'}));
 }
 /* 이 스크립트로 이어지는 스크립트 (처음 장면일 때만 보여 줌) */
@@ -1596,6 +1619,8 @@ function playDoc(e, pre){
   if(it.empty) return head+'<p class="ph-t">[not written]</p>';
   const fr=it.first?fromOf(e):[];
   let h=head+(fr.length?`<div class="pl-from">${esc(T('FROM'))} ${fr.map(r=>`<button class="lk" data-gos="${esc(r.id)}">${esc(fromName(r))}</button>`).join(', ')}</div>`:'');
+  if(SCR_FROM && SCR_FROM.to!==e._id && SCR_FROM.from!==e._id) SCR_FROM=null;
+  if(SCR_FROM && SCR_FROM.to===e._id){ const fr0=SCR.full[SCR_FROM.from]; h=`<div class="pl-moved"><span><small>${esc(T('CONTINUED FROM'))}</small><b>${esc(fr0?String(L(fr0.head?.title)||''):'')}</b></span><button type="button" class="lk" data-gos="${esc(SCR_FROM.from)}">${esc(T('← back'))}</button></div>`+h; }
   if(it.back) h+=`<button class="pl-back" data-pl="${K}|b">${esc(T('← previous choice'))}</button>`;
   const txt=koFill(e, it.cur.id, it.text), sg=sceneChg(e, it.cur.id, txt), body=blocksHTML(markChanged(txt, SCR.full[e._id]?.head, it.cur.id, chgEn(e, it.cur.id)), pre);
   h+=sg?`<div class="vc-wrap">${sg.bar}${body}${sg.list}</div>`:body;
@@ -1714,7 +1739,7 @@ async function goQa(qid){
   const r=[...Object.values(QA.find), ...Object.values(QA.list)].flat().find(x=>x.id===qid); if(!r) return;
   const k=npcsRaw().findIndex(n=>n.id===r.npc); if(k<0) return;
   if(!QA.list[r.npc]){ try { QA.list[r.npc]=await api.qaList(r.npc); } catch(e){ QA.list[r.npc]=[]; } }
-  scriptSel=k; qaEv=QA.list[r.npc].findIndex(x=>x.id===qid)+1; qaQ=''; if(location.hash!=='#qa/'+k) location.hash='#qa/'+k; else pages.qa(k);
+  scriptSel=k; qaEv=QA.list[r.npc].findIndex(x=>x.id===qid)+1; qaQ=''; MSTEP=2; if(location.hash!=='#qa/'+k) location.hash='#qa/'+k; else pages.qa(k);
 }
 /* 본문: 질문 → 답, 이어지는 질문은 차례대로 */
 const qaTags = e => e.tags.length ? `<div class="qa-tags"><span>${esc(T('TAGS'))}</span>${e.tags.map(t=>`<button type="button" class="lk" data-qtag="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
@@ -1762,7 +1787,7 @@ function scriptPage(mode, id){
   const body = qa ? (f0==='terminal' ? scriptC(list,true) : qaB(list)) : f0==='terminal' ? scriptC(list) : scriptB(list);
   const re = () => pages[mode](location.hash.split('/')[1]);
   const f = mount('script','', `${header('script')}<main class="mainw">
-    <div class="crumb"><span><a href="${scriptSel>=0&&f0==='terminal'?'#'+mode:'#'}">← back</a>&nbsp;&nbsp;&nbsp;${body.path.replace(P_SCRIPTS,()=>TT(P_SCRIPTS)).replace(P_QA,()=>TT(P_QA))}</span><span style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px">${ed}${f0==='terminal'?vw:''}<span>${body.note}</span></span></div>
+    <div class="crumb"><span><a href="${scriptSel>=0&&f0==='terminal'?'#'+mode:'#'}">← back</a><span class="cgap">&nbsp;&nbsp;&nbsp;</span><span class="cpath">${body.path.replace(P_SCRIPTS,()=>TT(P_SCRIPTS)).replace(P_QA,()=>TT(P_QA))}</span></span><span style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px">${ed}${f0==='terminal'?vw:''}<span>${body.note}</span></span></div>
     ${body.html}</main>${footer(txt('script-ft'), txt('office'))}`);
   $('[data-fmtsel]',f)?.addEventListener('change',scrG(e=>{ scriptFmt=e.target.value; try { localStorage.setItem('domus-script-format',scriptFmt); } catch(e){} if(scriptSel<0) scriptSel=0; re(); }));
   $('[data-bysel]',f)?.addEventListener('change',scrG(e=>{ scriptBy=e.target.value; try { localStorage.setItem('domus-script-by',scriptBy); } catch(x){} scriptSel=0; scriptEv=0; if(location.hash==='#script/0'||location.hash==='#script') re(); else location.hash='#script/0'; }));
@@ -1773,10 +1798,10 @@ function scriptPage(mode, id){
   $('[data-chgsel]',f)?.addEventListener('change',scrG(e=>{ chgShow=e.target.value; try { localStorage.setItem('domus-chg',chgShow); } catch(x){} re(); }));
   $('[data-viewsel]',f)?.addEventListener('change',scrG(e=>{ location.hash='#'+e.target.value+(scriptSel>=0?'/'+scriptSel:''); }));
   $('[data-act=edit-script]',f)?.addEventListener('click', ()=>editScriptSettings());
-  $$('[data-npc]',f).forEach(b=>b.onclick=scrG(()=>{ const k=+b.dataset.npc; scriptSel=k; scriptEv=0; qaEv=0; scriptFil=''; if(location.hash==='#'+mode+'/'+k) pages[mode](k); else location.hash='#'+mode+'/'+k; }));
-  $$('[data-ev]',f).forEach(b=>b.onclick=scrG(()=>{ scriptEv=+b.dataset.ev; scriptQ=''; pages.script(scriptSel); }));
-  $$('[data-qe]',f).forEach(b=>b.onclick=scrG(()=>{ qaEv=+b.dataset.qe; qaQ=''; pages.qa(scriptSel); }));
-  $$('[data-goto]',f).forEach(b=>b.onclick=scrG(()=>{ const k=+b.dataset.goto.slice(1)-1; scriptEv=k+1; pages.script(scriptSel); }));
+  $$('[data-npc]',f).forEach(b=>b.onclick=scrG(()=>{ MSTEP=0; const k=+b.dataset.npc; scriptSel=k; scriptEv=0; qaEv=0; scriptFil=''; if(location.hash==='#'+mode+'/'+k) pages[mode](k); else location.hash='#'+mode+'/'+k; }));
+  $$('[data-ev]',f).forEach(b=>b.onclick=scrG(()=>{ MSTEP=(b.closest('.b-pane')?.matches(':first-child')&&+b.dataset.ev>0)?1:2; scriptEv=+b.dataset.ev; scriptQ=''; pages.script(scriptSel); }));
+  $$('[data-qe]',f).forEach(b=>b.onclick=scrG(()=>{ MSTEP=b.closest('.b-pane')?.matches(':first-child')?1:2; qaEv=+b.dataset.qe; qaQ=''; pages.qa(scriptSel); }));
+  $$('[data-goto]',f).forEach(b=>b.onclick=scrG(()=>{ MSTEP=2; const k=+b.dataset.goto.slice(1)-1; scriptEv=k+1; pages.script(scriptSel); }));
   $$('[data-jump]',f).forEach(b=>b.onclick=()=>document.getElementById(b.dataset.jump)?.scrollIntoView({behavior:'smooth'}));
   $$('[data-pl]',f).forEach(b=>b.onclick=()=>{ const [K,a,i]=b.dataset.pl.split('|'); playAct(K,a,i); });
   $$('[data-gos]',f).forEach(b=>b.onclick=scrG(()=>goScript(b.dataset.gos)));
@@ -1784,8 +1809,10 @@ function scriptPage(mode, id){
   $$('[data-qtag]',f).forEach(b=>b.onclick=scrG(()=>{ qaQ=b.dataset.qtag; re(); }));
   $$('[data-sqf]',f).forEach(fm=>fm.onsubmit=e=>{ e.preventDefault(); const v=fm.querySelector('[data-sq]').value.trim(); if(qa) qaQ=v; else scriptQ=v; re(); });
   $$('[data-sqx]',f).forEach(b=>b.onclick=()=>{ if(qa) qaQ=''; else scriptQ=''; re(); });
-  $$('.s-hit[data-hit]',f).forEach(b=>b.onclick=()=>{ const [k,j]=b.dataset.hit.split(':').map(Number); scriptQ=''; scriptSel=k; scriptEv=j+1; location.hash='#script/'+k; pages.script(k); requestAnimationFrame(()=>document.getElementById('ev-'+j)?.scrollIntoView({block:'start'})); });
+  $$('.s-hit[data-hit]',f).forEach(b=>b.onclick=()=>{ MSTEP=2; const [k,j]=b.dataset.hit.split(':').map(Number); scriptQ=''; scriptSel=k; scriptEv=j+1; location.hash='#script/'+k; pages.script(k); requestAnimationFrame(()=>document.getElementById('ev-'+j)?.scrollIntoView({block:'start'})); });
   body.bind && body.bind(f);
+  $$('.b-mback',f).forEach(b=>b.onclick=()=>{ MSTEP=+b.dataset.ms; const p=$('.b-panes',f); if(p) p.dataset.ms=MSTEP; mPaneTop(f); });
+  mPaneTop(f);
   if(scrEdOpen()) f.addEventListener('keydown', e=>{ if(e.key==='Escape' && !e.defaultPrevented && scrLeave()) re(); });
 }
 
@@ -1885,14 +1912,14 @@ function scriptB(list){
     <div class="b-bar"><span>${esc(T(scriptQ?'RCS SCRIPT EXPLORER — SEARCH':'RCS SCRIPT EXPLORER'))}</span><span>${esc(c.name)} › ${where}</span><span>${scrEdOpen()?'EDITING':'READ ONLY'}</span></div>
     <form class="b-tool sq-wrap${txAllCls()}" id="bFind"><label style="display:flex;align-items:center;gap:8px;flex:1 1 260px"><span>${LENS} ${esc(T('find:'))}</span><input type="search" class="b-in" id="bQ" value="${esc(scriptQ)}" aria-label="Search all entries"></label>${sqBtn()}<span class="mute sq-in">${esc(T('in: all entries'))} ↵</span>${sqPop()}</form>
     <div class="b-tool b-opt${txAllCls()}">${scrOpts()}</div>
-    ${scriptQ?results:`<div class="b-panes${txAllOn()?' tx-all':''}">
+    ${scriptQ?results:`<div class="b-panes${txAllOn()?' tx-all':''}" data-ms="${MSTEP}">
       <div class="b-pane sf-wrap${txAllCls()}"><div class="b-head"><span>ENTRIES</span><span>${sfBtn()} ${canEd?(scrRen!==null?'<button type="button" class="lk" data-sgok>save</button> <button type="button" class="lk b-x" data-sgno title="닫기" aria-label="닫기">close ✕</button> ':'<button type="button" class="lk" data-sgren>edit</button> '):''}${scrRen!==null?'':pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div>${sfPop(list)}</div>
-      <div class="b-pane${txAllCls()}"><div class="b-head"><span>${cur?esc(curG.name):'PROFILE'}</span><span>${canEd?'<button type="button" class="lk" data-snew title="새 스크립트">+</button> ':''}${cur?TT('{n} events',{n:pad(curG.events.length)}):''}</span></div><div class="b-scroll">${evList}</div></div>
-      <div class="b-pane${txCls()}"><div class="b-head"><span>${scrNew?'TEXT · NEW':TT('TEXT · {id}',{id:cur?cur.id:esc(T('PROFILE'))})}</span><span>${txBtn()}${scrNew?'<button type="button" class="lk" data-snup>upload</button> <button type="button" class="lk b-x" data-sncancel title="닫기" aria-label="닫기">close ✕</button>':edRow?'<button type="button" class="lk" data-sisave>save</button> <button type="button" class="lk b-x" data-sicancel title="닫기" aria-label="닫기">close ✕</button>':prEd?'<button type="button" class="lk" data-prsave>save</button> <button type="button" class="lk b-x" data-prcancel title="닫기" aria-label="닫기">close ✕</button>':(canEd&&cur&&cur._id&&SCR.full[cur._id]?`<button type="button" class="lk" data-sexp="${esc(cur._id)}">export</button> <button type="button" class="lk" data-sedit>edit</button> `:canEd&&!cur?`<button type="button" class="lk" data-sexpn="${scriptSel}">export</button> <button type="button" class="lk" data-predit>edit</button> `:'')+TT('{n} lines',{n:pad(nlines)})}</span></div><div class="b-scroll"><div class="b-text">${text}</div></div></div></div>`}
+      <div class="b-pane${txAllCls()}"><button type="button" class="b-mback" data-ms="0">‹ ENTRIES</button><div class="b-head"><span>${cur?esc(curG.name):'PROFILE'}</span><span>${canEd?'<button type="button" class="lk" data-snew title="새 스크립트">+</button> ':''}${cur?TT('{n} events',{n:pad(curG.events.length)}):''}</span></div><div class="b-scroll">${evList}</div></div>
+      <div class="b-pane${txCls()}"><button type="button" class="b-mback" data-ms="${cur?1:0}">‹ ${cur?esc(curG.name):'ENTRIES'}</button><div class="b-head"><span>${scrNew?'TEXT · NEW':TT('TEXT · {id}',{id:cur?cur.id:esc(T('PROFILE'))})}</span><span>${txBtn()}${scrNew?'<button type="button" class="lk" data-snup>upload</button> <button type="button" class="lk b-x" data-sncancel title="닫기" aria-label="닫기">close ✕</button>':edRow?'<button type="button" class="lk" data-sisave>save</button> <button type="button" class="lk b-x" data-sicancel title="닫기" aria-label="닫기">close ✕</button>':prEd?'<button type="button" class="lk" data-prsave>save</button> <button type="button" class="lk b-x" data-prcancel title="닫기" aria-label="닫기">close ✕</button>':(canEd&&cur&&cur._id&&SCR.full[cur._id]?`<button type="button" class="lk" data-sexp="${esc(cur._id)}">export</button> <button type="button" class="lk" data-sedit>edit</button> `:canEd&&!cur?`<button type="button" class="lk" data-sexpn="${scriptSel}">export</button> <button type="button" class="lk" data-predit>edit</button> `:'')+TT('{n} lines',{n:pad(nlines)})}</span></div><div class="b-scroll"><div class="b-text">${text}</div></div></div></div>`}
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:5px 12px;border-top:1px solid var(--ink);color:var(--muted)"><span>${no} ${esc(c.name)} › ${where}</span><span>${scrEdOpen()?'editing':'read only'}</span></div></section></div>`,
     bind:f=>{ $('#bFind',f).onsubmit=e=>{ e.preventDefault(); if(!scrLeave()) return; scriptQ=$('#bQ',f).value.trim(); pages.script(scriptSel); };
       $('[data-clear]',f)?.addEventListener('click',()=>{ scriptQ=''; pages.script(scriptSel); });
-      $$('[data-hit]',f).forEach(b=>b.onclick=()=>{ const [k,j]=b.dataset.hit.split(':').map(Number); scriptQ=''; scriptSel=k; scriptEv=j+1; location.hash='#script/'+k; pages.script(k); });
+      $$('[data-hit]',f).forEach(b=>b.onclick=()=>{ MSTEP=2; const [k,j]=b.dataset.hit.split(':').map(Number); scriptQ=''; scriptSel=k; scriptEv=j+1; location.hash='#script/'+k; pages.script(k); });
       /* 관리자: 묶음 이름 바꾸기, 본문 고치기 (탐색기 안에서) */
       const again=()=>pages.script(scriptSel);
       $('[data-sgren]',f)?.addEventListener('click',()=>{ if(!scrLeave()) return; scrRen=scriptSel; again(); setTimeout(()=>{ const x=$('[data-sgn]'); if(x){ x.focus(); x.select(); } },0); });
@@ -1905,7 +1932,7 @@ function scriptB(list){
       $$('[data-sgn]',f).forEach(x=>x.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); ren(); } if(e.key==='Escape'){ e.preventDefault(); if(scrLeave()) again(); } }));
       $('[data-sedit]',f)?.addEventListener('click',()=>{ if(!scrLeave()) return; scrEd=cur._id; again(); });
       $('[data-predit]',f)?.addEventListener('click',()=>{ if(!scrLeave()) return; prEd=true; again(); });
-      $('[data-snew]',f)?.addEventListener('click',()=>{ if(!scrLeave()) return; scrNew={k:scriptSel, grp:curG?curG.name:''}; again(); setTimeout(()=>$('[data-sntxt]')?.focus(),0); });
+      $('[data-snew]',f)?.addEventListener('click',()=>{ if(!scrLeave()) return; MSTEP=2; scrNew={k:scriptSel, grp:curG?curG.name:''}; again(); setTimeout(()=>$('[data-sntxt]')?.focus(),0); });
       if(scrNew) scrNewBind(f, c.name, scrNew.grp, ()=>{ scrNew=null; again(); });
       if(edRow) scrInlineBind(f, scrEd, c.name, ()=>{ scrEd=null; again(); });
       if(prEd) prInlineBind(f, scriptSel, ()=>{ prEd=false; again(); }); } };
@@ -1936,17 +1963,17 @@ function qaB(list){
     <div class="b-bar"><span>${esc(T(qaQ?'RCS Q&A EXPLORER — SEARCH':'RCS Q&A EXPLORER'))}</span><span>${esc(c.name)} › ${where}</span><span>${scrEdOpen()?'EDITING':'READ ONLY'}</span></div>
     <form class="b-tool${txAllCls()}" id="bFind"><label style="display:flex;align-items:center;gap:8px;flex:1 1 260px"><span>${LENS} ${esc(T('find:'))}</span><input type="search" class="b-in" id="bQ" value="${esc(qaQ)}" aria-label="${esc(T('find in all Q&A'))}"></label><span class="mute sq-in">${esc(T('in: all entries'))} ↵</span></form>
     <div class="b-tool b-opt${txAllCls()}">${scrOpts(true)}</div>
-    ${qaQ?results:`<div class="b-panes${txAllOn()?' tx-all':''}">
+    ${qaQ?results:`<div class="b-panes${txAllOn()?' tx-all':''}" data-ms="${MSTEP}">
       <div class="b-pane${txAllCls()}"><div class="b-head"><span>ENTRIES</span><span>${pad(list.length)}</span></div><div class="b-scroll" role="tree" aria-label="Entries">${tree}</div></div>
-      <div class="b-pane${txAllCls()}"><div class="b-head"><span>${cur?esc(curG.name):''}</span><span>${canEd?'<button type="button" class="lk" data-qnew title="새 Q&amp;A">+</button> ':''}${cur?pad(curG.items.length):''}</span></div><div class="b-scroll">${qList}</div></div>
-      <div class="b-pane${txCls()}"><div class="b-head"><span>${qaNew?'TEXT · NEW':TT('TEXT · {id}',{id:cur?cur.id:'—'})}</span><span>${txBtn()}${qaNew?'<button type="button" class="lk" data-snup>upload</button> <button type="button" class="lk b-x" data-sncancel title="닫기" aria-label="닫기">close ✕</button>':edQ?'<button type="button" class="lk" data-qsave>save</button> <button type="button" class="lk b-x" data-qcancel title="닫기" aria-label="닫기">close ✕</button>':(canEd&&cur?'<button type="button" class="lk" data-qedit>edit</button> ':'')+TT('{n} lines',{n:pad(nlines)})}</span></div><div class="b-scroll"><div class="b-text">${text}</div></div></div></div>`}
+      <div class="b-pane${txAllCls()}"><button type="button" class="b-mback" data-ms="0">‹ ENTRIES</button><div class="b-head"><span>${cur?esc(curG.name):''}</span><span>${canEd?'<button type="button" class="lk" data-qnew title="새 Q&amp;A">+</button> ':''}${cur?pad(curG.items.length):''}</span></div><div class="b-scroll">${qList}</div></div>
+      <div class="b-pane${txCls()}"><button type="button" class="b-mback" data-ms="${curG?1:0}">‹ ${curG?esc(curG.name):'ENTRIES'}</button><div class="b-head"><span>${qaNew?'TEXT · NEW':TT('TEXT · {id}',{id:cur?cur.id:'—'})}</span><span>${txBtn()}${qaNew?'<button type="button" class="lk" data-snup>upload</button> <button type="button" class="lk b-x" data-sncancel title="닫기" aria-label="닫기">close ✕</button>':edQ?'<button type="button" class="lk" data-qsave>save</button> <button type="button" class="lk b-x" data-qcancel title="닫기" aria-label="닫기">close ✕</button>':(canEd&&cur?'<button type="button" class="lk" data-qedit>edit</button> ':'')+TT('{n} lines',{n:pad(nlines)})}</span></div><div class="b-scroll"><div class="b-text">${text}</div></div></div></div>`}
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:5px 12px;border-top:1px solid var(--ink);color:var(--muted)"><span>${no} ${esc(c.name)} › ${where}</span><span>${scrEdOpen()?'editing':'read only'}</span></div></section></div>`,
     bind:f=>{ $('#bFind',f).onsubmit=e=>{ e.preventDefault(); if(!scrLeave()) return; qaQ=$('#bQ',f).value.trim(); pages.qa(scriptSel); };
       $('[data-clear]',f)?.addEventListener('click',()=>{ qaQ=''; pages.qa(scriptSel); });
       /* 관리자: Q&A 고치기 · 새 Q&A (탐색기 안에서) */
       const again=()=>pages.qa(scriptSel);
       $('[data-qedit]',f)?.addEventListener('click',()=>{ if(!scrLeave()) return; qaEd=cur._id; again(); });
-      $('[data-qnew]',f)?.addEventListener('click',()=>{ if(!scrLeave()) return; qaNew={k:scriptSel, grp:curG?curG.name:''}; again(); setTimeout(()=>$('[data-sntxt]')?.focus(),0); });
+      $('[data-qnew]',f)?.addEventListener('click',()=>{ if(!scrLeave()) return; MSTEP=2; qaNew={k:scriptSel, grp:curG?curG.name:''}; again(); setTimeout(()=>$('[data-sntxt]')?.focus(),0); });
       if(qaNew) scrNewBind(f, c.name, qaNew.grp, ok=>{ qaNew=null; if(ok){ Object.keys(QA.list).forEach(qaDrop); qaEv=0; } again(); });
       if(edQ) qaInlineBind(f, edQ, c.name, ()=>{ qaEd=null; again(); }); } };
 }
@@ -2029,7 +2056,7 @@ function scriptC(list, qa){
     bind:f=>bindCmd(f, u=>{ const m=u.match(/^(PRO|E\d+)$/); if(!m) return false; const k=u==='PRO'?0:+u.slice(1); if(k<=evs.length){ scriptEv=k; pages.script(scriptSel); } return true; }) };
 }
 
-function notFound(){ mount('wards','', `${header('wards')}<main class="mainw"><div class="crumb"><span><a href="#wards">← back</a>&nbsp;&nbsp;&nbsp;\\\\DOMUS\\RECORDS\\</span><span>file not found</span></div><p style="margin-top:96px;text-align:center">This file is not in the drawer.</p></main>${footer('','')}`); }
+function notFound(){ mount('wards','', `${header('wards')}<main class="mainw"><div class="crumb"><span><a href="#wards">← back</a><span class="cgap">&nbsp;&nbsp;&nbsp;</span><span class="cpath">\\\\DOMUS\\RECORDS\\</span></span><span>file not found</span></div><p style="margin-top:96px;text-align:center">This file is not in the drawer.</p></main>${footer('','')}`); }
 
 /* ================= 10) 길 안내 ================= */
 /* #(게이트) → #access(로그인) → 로딩 → #wards → #file/아이디 → #tapes/아이디, 그리고 #notices, #script */

@@ -1295,7 +1295,7 @@ function writeBulk(){
       ${x.hit.rows.length?`<button type="button" class="lk" data-bdiff="${i}">비교</button>`:''}<div data-bdf="${i}"></div></div>`;
   const allBtns = (k, lab) => `<span class="bk-all">${lab} 모두: ${k!=='dup'?`<button type="button" class="lk" data-ball="${k}|over">덮어쓰기</button> · `:''}<button type="button" class="lk" data-ball="${k}|new">따로 추가</button> · <button type="button" class="lk" data-ball="${k}|skip">건너뛰기</button></span>`;
   const f = wrMount('up','script','wr-page', `${header('script')}<main class="mainw">
-    <div class="crumb"><span><a href="#${viewNow}" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}UPLOAD\\</span>${wrLang()}</div>
+    <div class="crumb"><span><a href="#${viewNow}" data-wback>← back</a><span class="cgap">&nbsp;&nbsp;&nbsp;</span><span class="cpath">${TT(P_SCRIPTS)}UPLOAD\\</span></span>${wrLang()}</div>
     <div class="wr">
       ${mgrNav(-2,true)}
       <p class="wr-help">스크립트와 Q&amp;A를 여러 편 한 번에 넣습니다. 편마다 <b>=====</b> 줄로 나누고, 첫 편에 <b>NPC:</b> 줄을 씁니다. NPC: 줄은 다음 NPC: 줄이 나올 때까지 이어집니다. 지금 쓰는 언어(${EDL==='ko'?'한국어':'English'}) 칸에 들어갑니다.</p>
@@ -1443,7 +1443,7 @@ async function writeNpc(k, mode='n'){
   const qPager = qpn>1 ? `<div class="ct-pg"><button type="button" class="lk" data-qpg="-1" ${qp?'':'disabled'}>‹ 이전</button><span>${qp+1} / ${qpn}</span><button type="button" class="lk" data-qpg="1" ${qp<qpn-1?'':'disabled'}>다음 ›</button></div>` : '';
   const old = (e, j) => `<div class="wr-li old"><b>${evId(j)}</b><span>${esc(L(e.group))}</span><span class="wr-lt">${esc(L(e.title)||'(제목 없음)')}</span><span class="wr-tools"><button type="button" data-odel="${j}" title="삭제">✕</button></span></div>`;
   const f = wrMount('n','script','wr-page', `${header('script')}<main class="mainw">
-    <div class="crumb"><span><a href="${back}" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}CONSOLE\\${({g:'GROUPS',q:'Q&A',n:'NPC'})[mode]}\\${isNew?'NEW':esc(String(L(c.name)||'').replace(/\s+/g,'-'))}\\</span>${mode==='n'?wrLang():''}</div>
+    <div class="crumb"><span><a href="${back}" data-wback>← back</a><span class="cgap">&nbsp;&nbsp;&nbsp;</span><span class="cpath">${TT(P_SCRIPTS)}CONSOLE\\${({g:'GROUPS',q:'Q&A',n:'NPC'})[mode]}\\${isNew?'NEW':esc(String(L(c.name)||'').replace(/\s+/g,'-'))}\\</span></span>${mode==='n'?wrLang():''}</div>
     <div class="wr">
       ${mgrNav(k,false,mode,dirty())}
       ${mode!=='n'?'':`<details class="wr-info" open><summary class="wr-h">NPC 정보</summary>
@@ -1603,7 +1603,7 @@ async function writeNpcs(){
     <span class="cx-state">${n?[chg.length?`고친 NPC ${chg.length}명: ${chg.slice(0,6).map(nm).join(' · ')}${chg.length>6?' …':''}`:'', ord?'순서 바뀜':'', dels.length?`삭제 ${dels.length}명`:''].filter(Boolean).join(' · '):'바뀐 것 없음'}</span>
     <span class="wr-msg" role="status"></span><button type="button" class="lk" data-nrev ${n?'':'disabled'}>되돌리기</button><button type="button" class="btn" data-nsave ${n?'':'disabled'}>저장</button></div>`;
   const f = wrMount('n','script','wr-page', `${header('script')}<main class="mainw">
-    <div class="crumb"><span><a href="#script" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}CONSOLE\\NPC\\</span>${CV==='b'?'':wrLang()}</div>
+    <div class="crumb"><span><a href="#script" data-wback>← back</a><span class="cgap">&nbsp;&nbsp;&nbsp;</span><span class="cpath">${TT(P_SCRIPTS)}CONSOLE\\NPC\\</span></span>${CV==='b'?'':wrLang()}</div>
     <div class="cx cx-${CV}">${conHead('n', `NPC · ${live.length} entries`, n?`EDITING · ${n} changed`:'READ / EDIT')}${body}${bar}</div></main>`);
   const msg = t => writeMsg(f,t), redraw = () => { const y=window.scrollY; writeNpcs().then(()=>window.scrollTo(0,y)); };
   conHeadBind(f, redraw);
@@ -1670,7 +1670,7 @@ async function writeQaTab(){
     <input type="text" class="b-in" data-cqmv list="cqG" placeholder="묶음" aria-label="묶음" style="width:10ch;flex:0 0 auto"><datalist id="cqG">${grps.map(g=>`<option value="${esc(g)}">`).join('')}</datalist><button type="button" class="lk" data-cqmvok>묶음 옮기기</button>
     <button type="button" class="lk cs-del" data-cqdel>삭제</button><button type="button" class="lk" data-cqclr>선택 해제</button>`:'<span class="cx-state">체크해서 여러 개에 태그를 붙이거나 묶음을 옮길 수 있습니다.</span>'}<a class="lk" href="#write/${nk}/qa-new">+ 새 Q&amp;A</a><span class="wr-msg" role="status"></span></div>`;
   const f = mount('script','wr-page', `${header('script')}<main class="mainw">
-    <div class="crumb"><span><a href="#qa/${nk}" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}CONSOLE\\Q&amp;A\\${esc(nName.replace(/\s+/g,'-'))}\\</span></div>
+    <div class="crumb"><span><a href="#qa/${nk}" data-wback>← back</a><span class="cgap">&nbsp;&nbsp;&nbsp;</span><span class="cpath">${TT(P_SCRIPTS)}CONSOLE\\Q&amp;A\\${esc(nName.replace(/\s+/g,'-'))}\\</span></span></div>
     <div class="cx cx-${CV}">${conHead('q', `Q&amp;A · ${esc(nName)} · ${rows.length}`, n?`${n} selected`:'')}<div class="cx-pad">${bar}</div>
       ${CV==='b'?`<div class="cx-split"><div class="cx-side"><h5>${allck} ${all.length}개</h5><div class="cx-list">${view.map(row).join('')||'<p class="mute">해당하는 Q&amp;A가 없습니다.</p>'}</div>${pager}</div><div class="cx-detail">${detail}</div></div>`
         :`<div class="cx-tablewrap"><table class="cx-t"><tr><th class="cx-ck">${allck}</th><th class="cx-n">#</th><th>QUESTION</th><th>TAGS</th><th>GROUP</th><th>DATE</th><th></th></tr>${view.map(row).join('')}</table>${view.length?'':'<p class="wr-help cx-pad">해당하는 Q&amp;A가 없습니다.</p>'}</div>${pager?`<div class="cx-pad">${pager}</div>`:''}`}
@@ -1762,7 +1762,7 @@ async function writeTable(){
     ${places.length?`<select data-tplace aria-label="장소 옮기기"><option value="">장소 옮기기</option>${places.map(p=>`<option value="${esc(p)}">${esc(placeName(p))}</option>`).join('')}</select>`:''}
     ${n<all.length?`<button type="button" class="lk" data-tallres>${all.length}편 모두 선택</button>`:''}<button type="button" class="lk cs-del" data-tdelsel>삭제</button><button type="button" class="lk" data-tclr>선택 해제</button>`:'<span class="cx-state">체크해서 여러 편을 한꺼번에 옮기거나 지울 수 있습니다.</span>'}<button type="button" class="lk" data-texp>${n?`${n}편 내보내기`:`${all.length}편 모두 내보내기`}</button>${n?'':`<a class="lk" href="#write/${nk>=0?nk:Math.max(0,scriptSel)}/new">+ 새 스크립트</a>`}<span class="wr-msg" role="status"></span></div>`;
   const f = mount('script','wr-page', `${header('script')}<main class="mainw">
-    <div class="crumb"><span><a href="#${viewNow}">← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}CONSOLE\\SCRIPTS\\</span></div>
+    <div class="crumb"><span><a href="#${viewNow}">← back</a><span class="cgap">&nbsp;&nbsp;&nbsp;</span><span class="cpath">${TT(P_SCRIPTS)}CONSOLE\\SCRIPTS\\</span></span></div>
     <div class="cx cx-${CV}">${conHead('s', `SCRIPTS · ${all.length}`, n?`${n} selected`:'')}<div class="cx-pad">${bar}</div>
       ${CV==='b'?`<div class="cx-split"><div class="cx-side"><h5>${allck} ${all.length}편</h5><div class="cx-list">${view.map(row).join('')||'<p class="mute">해당하는 스크립트가 없습니다.</p>'}</div>${pn>1?pager:''}</div><div class="cx-detail">${detail}</div></div>`
         :`<div class="cx-tablewrap"><table class="cx-t">${head}${view.map(row).join('')}</table>${view.length?'':'<p class="wr-help cx-pad">해당하는 스크립트가 없습니다.</p>'}</div>${pn>1||all.length>20?`<div class="cx-pad">${pager}</div>`:''}`}
@@ -1849,7 +1849,7 @@ async function writeScript(k, sid){
   const groups=[...new Set(['FIRST MEETING','RECURRING','CONDITIONAL','DIALOGUE POOL','OUTCOMES', row.grp].filter(Boolean))];
   const castNames=[...new Set([...tags.cast, ...npcsRaw().map(x=>L(x.name,'en')).filter(Boolean)])];
   const f = wrMount('s','script','wr-page', `${header('script')}<main class="mainw">
-    <div class="crumb"><span><a href="${back}" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}${esc(String(L(n.name)||'').replace(/\s+/g,'-'))}\\${row.id?'WRITE':'NEW'}\\</span>${wrLang()}</div>
+    <div class="crumb"><span><a href="${back}" data-wback>← back</a><span class="cgap">&nbsp;&nbsp;&nbsp;</span><span class="cpath">${TT(P_SCRIPTS)}${esc(String(L(n.name)||'').replace(/\s+/g,'-'))}\\${row.id?'WRITE':'NEW'}\\</span></span>${wrLang()}</div>
     <div class="wr">
       <details class="wr-drop" ${W.pasteOpen?'open':''} data-paste><summary>글 붙여넣기</summary>
         <p class="wr-help">아래 형식으로 쓴 글을 붙여넣고 [칸 채우기]를 누르면 위의 칸과 장면이 채워집니다. 지금 쓰는 언어(${EDL==='ko'?'한국어':'English'}) 칸에 들어갑니다.<br># 장면, &gt; 선택지, ? 조건별 결과, [ ] 조건, ( ) 결과, → 이어질 곳(장면 번호, @스크립트 제목, 끝)</p>
@@ -1986,7 +1986,7 @@ async function writeQa(k, qid){
       <textarea class="wr-ta" data-qq="${si}" rows="2" placeholder="${esc(ph(x.q)||'질문')}" aria-label="질문">${esc(g(x.q))}</textarea>
       <textarea class="wr-ta" data-qa="${si}" rows="4" placeholder="${esc(ph(x.a)||'답')}" aria-label="답">${esc(g(x.a))}</textarea></section>`;
   const f = wrMount('q','script','wr-page', `${header('script')}<main class="mainw">
-    <div class="crumb"><span><a href="${back}" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_QA)}${esc(String(L(n.name)||'').replace(/\s+/g,'-'))}\\${row.id?'WRITE':'NEW'}\\</span>${wrLang()}</div>
+    <div class="crumb"><span><a href="${back}" data-wback>← back</a><span class="cgap">&nbsp;&nbsp;&nbsp;</span><span class="cpath">${TT(P_QA)}${esc(String(L(n.name)||'').replace(/\s+/g,'-'))}\\${row.id?'WRITE':'NEW'}\\</span></span>${wrLang()}</div>
     <div class="wr">
       <details class="wr-drop" ${W.pasteOpen?'open':''} data-paste><summary>글 붙여넣기</summary>
         <p class="wr-help">아래 형식으로 쓴 글을 붙여넣고 [칸 채우기]를 누르면 칸이 채워집니다. 지금 쓰는 언어(${EDL==='ko'?'한국어':'English'}) 칸에 들어갑니다.<br>Q: 질문, A: 답. Q:가 다시 나오면 이어지는 질문입니다.</p>
@@ -2074,7 +2074,7 @@ function writeSetTab(){
   if(!SETD) SETD={def:scrSetDef(()=>{ SETD=null; writeSetTab(); writeMsg(document,'저장했습니다.'); }), dirty:false};
   const D=SETD.def;
   const f=wrMount('n','script','wr-page', `${header('script')}<main class="mainw">
-    <div class="crumb"><span><a href="#script" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}CONSOLE\\SETTINGS\\</span></div>
+    <div class="crumb"><span><a href="#script" data-wback>← back</a><span class="cgap">&nbsp;&nbsp;&nbsp;</span><span class="cpath">${TT(P_SCRIPTS)}CONSOLE\\SETTINGS\\</span></span></div>
     <div class="cx cx-${CV}">${conHead('set','SETTINGS',SETD.dirty?'• 저장 안 함':'')}<div class="cx-pad cx-set">${D.draw()}</div>
     <div class="cx-foot"><span class="cx-state">조건·결과·등장인물·Q&amp;A 태그 목록과 스크립트 형식</span><button type="button" class="btn" data-setsave>저장</button><button type="button" class="lk" data-setundo>되돌리기</button><span class="wr-msg" role="status"></span></div></div></main>`);
   conHeadBind(f, writeSetTab);
@@ -2111,7 +2111,7 @@ async function writeTerms(){
   const sec=TM.sec, ui=(S.design&&S.design.ui)||{};
   const tabs=`<span class="tm-sec" role="group" aria-label="종류">${[['t','스크립트 용어'],['c','조건 풀이']].map(([k,t])=>`<button type="button" class="lk${k===sec?' on':''}" data-tmsec="${k}" aria-pressed="${k===sec}">${t}</button>`).join('')}</span>`;
   const page = (head, body, info, bar, pager) => mount('script','wr-page', `${header('script')}<main class="mainw">
-    <div class="crumb"><span><a href="#script" data-wback>← back</a>&nbsp;&nbsp;&nbsp;${TT(P_SCRIPTS)}CONSOLE\\TERMS\\</span></div>
+    <div class="crumb"><span><a href="#script" data-wback>← back</a><span class="cgap">&nbsp;&nbsp;&nbsp;</span><span class="cpath">${TT(P_SCRIPTS)}CONSOLE\\TERMS\\</span></span></div>
     <div class="cx cx-${CV}">${conHead('t', info, '')}<div class="cx-pad">${bar}</div>
       <div class="cx-tablewrap"><table class="cx-t tm-t">${head}${body}</table></div>${pager?`<div class="cx-pad">${pager}</div>`:''}<div class="cx-foot">${tmFootHTML()}</div></div></main>`);
   let f;

@@ -1017,3 +1017,39 @@ mark.vc.vc-ed .vc-w{border-bottom:1.5px dashed color-mix(in srgb,var(--hl2) 55%,
 .alb.peel>:not(.pcorner){transition:opacity .2s .1s;opacity:.15}
 @media (hover:none){.alb .pcorner.cbl::before,.alb .pcorner.cbl::after,.alb .pcorner.next:not(.ctr)::before,.alb .pcorner.next:not(.ctr)::after{width:26px;height:26px}}
 @media (prefers-reduced-motion:reduce){.alb .pcorner::before,.alb .pcorner::after{transition:none}}
+
+/* 다른 스크립트로 넘어옴: 글 위 줄 (모든 화면) */
+.pl-moved{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 14px;padding:9px 12px;background:var(--hl,#FFF4C2);border:1px solid rgba(0,0,0,.14);font-size:11px;line-height:1.45;letter-spacing:.03em}
+.pl-moved small{display:block;font-size:9.5px;letter-spacing:.12em;color:var(--muted)}.pl-moved b{font-weight:600}.pl-moved .lk{font:inherit;white-space:nowrap;text-decoration:underline;color:var(--ink)}
+/* 폰 머리: 한 줄(메뉴 · 언어). 머리 전체(.hd)는 위로 당길 때만 나오고, 아래에 옅은 그림자 */
+.mhd{display:none}
+@media (max-width:560px){
+  html{overscroll-behavior-y:none}
+  .screw{display:none}
+  .frame .hd{height:var(--pull,0px)!important;min-height:0!important;overflow:hidden!important;padding:0 12px!important;display:grid!important;grid-template-columns:auto auto!important;justify-content:space-between;align-content:start;gap:0 8px!important;font-size:8.5px!important;transition:height .25s ease-out;position:relative;z-index:1;background:none;box-shadow:0 6px 8px -8px rgba(0,0,0,.22)}
+  .frame .hd.drag{transition:none}
+  .frame .hd .seal,.frame .hd .hd-home,.frame .hd .nav,.frame .hd .lang{display:none!important}
+  .frame .hd .hd-l,.frame .hd .hd-r{padding-top:16px;padding-bottom:14px;font-size:8.5px!important;white-space:normal!important;min-width:0}
+  .frame .hd .hd-r{gap:0 6px;pointer-events:auto}.frame .hd .hd-r>span{white-space:nowrap}.frame .hd .kv{gap:0 6px}.frame .hd .acc{gap:8px}.frame .hd .acc a{pointer-events:auto;white-space:nowrap}
+  .mhd{display:block;position:relative;font-family:var(--f-mono);color:var(--ink)}
+  .mhd::before{content:"";position:absolute;left:10px;top:18.5px;width:11px;height:11px;border-radius:50%;background:#D2D2D0;box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+  .mhd-r1{display:flex;align-items:center;gap:12px;height:48px;padding:0 12px 0 28px;white-space:nowrap}
+  .mhd-nv{display:flex;gap:11px;font-size:10.5px;letter-spacing:.02em;margin-right:auto}
+  .mhd-nv a{color:var(--muted);text-decoration:none;padding:15px 0}.mhd-nv a.on{color:var(--ink)}
+  .mhd .lang{display:flex;gap:3px;font-size:10.5px;letter-spacing:.02em}.mhd .lang button{font:inherit;background:none;border:0;padding:15px 2px;color:var(--muted)}.mhd .lang button[aria-pressed=true]{color:var(--ink)}
+  .mhd-r1>span a{font-size:11px;color:var(--ink);padding:14px 0}.mhd-r1>span{margin-right:auto}
+  /* 뒤로가기 줄: ← back 한 줄, 경로는 아랫줄, 넘치면 … */
+  .crumb>span:first-child{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;max-width:100%}
+  .crumb>span:first-child>a{white-space:nowrap}
+  .crumb .cgap{display:none}
+  .crumb .cpath{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+/* 좁은 화면 탐색기: 한 번에 한 칸(목록 → 장면 → 글), 위 「‹」 줄로 한 단계 뒤로 */
+.b-mback{display:none}
+@media (max-width:760px){
+  .b-panes[data-ms]>.b-pane{display:none}
+  .b-panes[data-ms="0"]>.b-pane:nth-child(1),.b-panes[data-ms="1"]>.b-pane:nth-child(2),.b-panes[data-ms="2"]>.b-pane:nth-child(3){display:flex}
+  .b-panes[data-ms]>.b-pane+.b-pane{border-top:none}
+  .b-panes[data-ms] .b-scroll{max-height:none}
+  .b-mback{display:flex;align-items:center;width:100%;min-height:44px;padding:0 12px;border:0;border-bottom:1px solid var(--ink);background:transparent;font:inherit;letter-spacing:.06em;text-align:left;color:inherit;cursor:pointer}
+}
