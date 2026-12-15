@@ -366,8 +366,6 @@ a.tl:hover{color:var(--act,#2F55B4)}
 @media (max-width:760px){
   .alb{transform:none;padding:28px 14px 32px 46px}
   .alb-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 14px}
-  .lay-mob [role=tablist]{flex-wrap:wrap;overflow:visible!important}
-  .rec-mtab{flex:1 1 auto;min-height:38px;font-size:11.5px;padding:0 10px}
   .n-rail{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible!important}
   .n-strip{min-width:0!important}
   .s-index{max-width:none!important;flex-basis:100%!important}
@@ -1062,3 +1060,11 @@ mark.vc.vc-ed .vc-w{border-bottom:1.5px dashed color-mix(in srgb,var(--hl2) 55%,
   .b-mlist{display:none;border-bottom:1px solid var(--ink)}
   .b-mfold[aria-expanded=true]+.b-mlist{display:block}
 }
+/* 폰 기록지: 인덱스 탭은 종이 오른쪽에 세로로(데스크톱처럼), 서류 글자 90% */
+.rec-mrow{display:flex;align-items:stretch}
+.rec-mrow>article{flex:1 1 auto;min-width:0}
+.rec-mzoom{display:flex;flex-direction:column;flex:1 1 auto;zoom:.9}
+.rec-mtabs{flex:0 0 26px;display:flex;flex-direction:column;gap:3px;margin:22px 0 28px;align-self:flex-start}
+.rec-mtabs .rec-mtab{writing-mode:vertical-rl;width:26px;min-height:0;padding:10px 0;border-radius:0 4px 4px 0;font-size:10px;letter-spacing:.06em;display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.rec-mtabs .rec-mtab[aria-selected=true]{width:28px;margin-left:-2px}
+.rec-mtab i{font-style:normal;font-family:var(--f-type);font-weight:400;font-size:8.5px}

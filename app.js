@@ -1024,7 +1024,7 @@ function sheet(p, z, mob, me){
       const hasPrev = (many && imgPg>0) || recSec>0, hasNext = (many && imgPg<last) || recSec<SL.length-1;
       const nm = k => SL[k] ? String(SL[k][1]||'').replace(/<[^>]+>/g,'') : '';
       return `${hasPrev?`<button type="button" class="pcorner prev" data-ipg="-1" aria-label="Previous page" title="${many&&imgPg>0?'Previous page':esc(nm(recSec-1))}"></button>`:''}${hasNext?`<button type="button" class="pcorner next" data-ipg="1" aria-label="Next page" title="${many&&imgPg<last?'Next page':esc(nm(recSec+1))}"></button>`:''}${many?`<span aria-hidden="true" style="position:absolute;left:50%;bottom:${z(8)};transform:translateX(-50%);font-size:${z(9)};letter-spacing:.06em;color:#7A7A7A">${imgPg+1} / ${last+1}</span>`:''}`; })()}
-    <div style="margin-top:${mob?z(18):'auto'};border-top:${z(2.5)} solid #1C1C1C;padding-top:${z(6)};display:flex;justify-content:space-between;gap:${z(12)};font-size:${z(8.5)}"><span>${TT('No. {id} / Maintained in accordance with the official guidelines for residential care records.',{id:esc(d.caseNo||'')})}</span><span style="white-space:nowrap">${TT('Section {n} / {total}',{n:pad(recSec+1),total:pad(SL.length)})}</span></div>`;
+    ${mob?'<div style="height:18px;flex:none"></div>':''}<div style="margin-top:auto;border-top:${z(2.5)} solid #1C1C1C;padding-top:${z(6)};display:flex;justify-content:space-between;gap:${z(12)};font-size:${z(8.5)}"><span>${TT('No. {id} / Maintained in accordance with the official guidelines for residential care records.',{id:esc(d.caseNo||'')})}</span><span style="white-space:nowrap">${TT('Section {n} / {total}',{n:pad(recSec+1),total:pad(SL.length)})}</span></div>`;
 }
 /* 인덱스 탭 T1~T8 (책상 좌표). 앞에 오는 탭(T3 · T7)은 서류 위에 그림 */
 /* 종이에 붙이는 탭(필름 팁, 스티커 색인, 반달 색인): 펼친 페이지의 탭 하나만 기록지 앞에, 나머지는 뒤 종이에 붙어 있음 */
@@ -1184,8 +1184,9 @@ function recMob(p, me, es){
     <div data-img="rec-attach" style="width:80%;margin:0 auto;background:var(--att,#F2F2EF);transform:rotate(-2deg);box-shadow:${SH(z)};padding:16px 16px 20px;font-family:var(--f-form);color:#1C1C1C">
       <div style="display:flex;justify-content:space-between;border-bottom:2px solid #1C1C1C;padding-bottom:5px;font-size:9px;letter-spacing:.08em"><b>ATTACHMENT A — IMAGE</b><span>${cn}</span></div>
       <div style="max-width:100%;overflow:hidden">${polaroid(p,z).replace('width:252px','width:min(252px,100%)').replace('width:230px','width:100%')}</div></div>
-    <div role="tablist" aria-label="Record items" style="margin-top:34px;display:flex;gap:4px;overflow-x:auto;padding:0 2px">${secList(d).map((x,k)=>`<button type="button" role="tab" class="rec-mtab" data-sec="${k}" data-img="rec-index" data-tint aria-selected="${k===recSec}" style="background-color:${k===recSec?'var(--paper)':ic}">${x[1]}</button>`).join('')}</div>
-    <article data-img="rec-sheet" style="position:relative;background:var(--paper);box-shadow:${SH(z)};padding:26px 16px 18px;color:#1C1C1C;font-family:var(--f-form);display:flex;flex-direction:column;min-height:520px">${sheet(p,z,true,me)}</article>
+    <div class="rec-mrow" style="margin-top:34px">
+    <article data-img="rec-sheet" style="position:relative;background:var(--paper);box-shadow:${SH(z)};padding:26px 16px 18px;color:#1C1C1C;font-family:var(--f-form);display:flex;flex-direction:column;min-height:520px"><div class="rec-mzoom">${sheet(p,z,true,me)}</div></article>
+    <div role="tablist" aria-label="Record items" aria-orientation="vertical" class="rec-mtabs">${secList(d).map((x,k)=>`<button type="button" role="tab" class="rec-mtab" data-sec="${k}" data-img="rec-index" data-tint aria-selected="${k===recSec}" style="background-color:${k===recSec?'var(--paper)':ic}"><i>${pad(k+1)}</i>${x[1]}</button>`).join('')}</div></div>
     <div style="margin-top:40px;display:flex;justify-content:center">${cassetteLink(p, z, 'position:relative;transform:rotate(-6deg)', es)}</div>
   </div></div>`;
 }
