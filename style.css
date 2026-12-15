@@ -1053,3 +1053,12 @@ mark.vc.vc-ed .vc-w{border-bottom:1.5px dashed color-mix(in srgb,var(--hl2) 55%,
   .b-panes[data-ms] .b-scroll{max-height:none}
   .b-mback{display:flex;align-items:center;width:100%;min-height:44px;padding:0 12px;border:0;border-bottom:1px solid var(--ink);background:transparent;font:inherit;letter-spacing:.06em;text-align:left;color:inherit;cursor:pointer}
 }
+/* 좁은 화면 글 칸: ENTRIES · 장면 목록 접는 줄 (하나 열면 다른 하나 닫힘) */
+.b-acc{display:none}
+@media (max-width:760px){
+  .b-acc{display:block}
+  .b-mfold{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 12px;border:0;border-bottom:1px solid var(--ink);background:transparent;font:inherit;letter-spacing:.06em;text-align:left;color:inherit;cursor:pointer}
+  .b-mfold>span+span{color:var(--muted);letter-spacing:.02em}
+  .b-mlist{display:none;border-bottom:1px solid var(--ink)}
+  .b-mfold[aria-expanded=true]+.b-mlist{display:block}
+}
